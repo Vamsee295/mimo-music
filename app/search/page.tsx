@@ -7,6 +7,7 @@ import { GENRES, search, topAlbums } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { recentKey, useLibrary, type Recent } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
+import { pickTop, type Top } from "@/lib/topResult";
 import { TrackList } from "@/components/TrackRow";
 import { Icon } from "@/components/Icon";
 import { Swipe, toast } from "@/components/Swipe";
@@ -29,6 +30,9 @@ export default function SearchPage() {
 
   const res = useData(debounced ? `search:${debounced}` : null, () => search(debounced));
   const remember = useLibrary((s) => s.addRecent);
+  const [filter, setFilter] = useState<Filter>("all");
+  const all = filter === "all";
+  const top = res.data && all ? pickTop(debounced, res.data) : null;
 
   return (
     <>
@@ -55,6 +59,23 @@ export default function SearchPage() {
           </button>
         )}
       </label>
+      {/* Spotify-style filter chips, once there are results */}
+      {res.data && (
+        <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+          {FILTERS.map(([id, label]) => (
+            <button
+              key={id}
+              onClick={() => setFilter(id)}
+              aria-pressed={filter === id}
+              className={`label-cond shrink-0 rounded-full border-2 px-4 py-1.5 text-[15px] ${
+                filter === id ? "border-[var(--ink)] bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       </div>
 
       {!debounced && <RecentSearches onQuery={setQ} />}
@@ -76,7 +97,8 @@ export default function SearchPage() {
 
       {res.data && (
         <>
-          {res.data.artists.length > 0 && (
+          {top && <TopResult top={top} onOpen={remember} />}
+          {all && res.data.artists.length > 0 && (
             <Section title="Artists">
               <Shelf>
                 {res.data.artists.map((a) => (
@@ -93,26 +115,117 @@ export default function SearchPage() {
               </Shelf>
             </Section>
           )}
-          {res.data.songs.length > 0 && (
+          {(all || filter === "songs") && res.data.songs.length > 0 && (
             <Section title="Songs">
               <p className="-mt-2 mb-2 text-[13px] text-ink/45">{playNextOnSwipe ? "Swipe a song right to play it next →" : "Swipe a song right to add it to your queue →"}</p>
-              <TrackList tracks={res.data.songs} single onPick={(track) => remember({ kind: "song", track })} />
+              {/* All: the first few, like Spotify; the Songs chip shows every one */}
+              <TrackList tracks={all ? res.data.songs.slice(0, 5) : res.data.songs} single onPick={(track) => remember({ kind: "song", track })} />
+              {all && res.data.songs.length > 5 && (
+                <button onClick={() => setFilter("songs")} className="label-cond mt-2 text-[15px] text-accent hover:underline">
+                  See all {res.data.songs.length} songs →
+                </button>
+              )}
             </Section>
           )}
-          {res.data.albums.length > 0 && (
+          {filter === "artists" && (
+            <ul className="mt-2">
+              {res.data.artists.map((a) => (
+                <li key={a.id}>
+                  <Link
+                    prefetch={false}
+                    href={`/artist?id=${a.id}`}
+                    onClick={() => remember({ kind: "artist", id: a.id, name: a.name })}
+                    className="tap flex items-center gap-3 py-2"
+                  >
+                    <ArtistAvatar name={a.name} className="size-14 shrink-0 bg-gradient-to-br from-ink/20 to-ink/5" textClass="text-xl font-bold" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[15px]">{a.name}</span>
+                      <span className="block truncate text-[13px] text-ink/50">Artist{a.genre ? ` · ${a.genre}` : ""}</span>
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          {(all || filter === "albums") && res.data.albums.length > 0 && (
             <Section title="Albums">
-              <Shelf>
-                {res.data.albums.map((a) => (
-                  <div key={a.id} onClickCapture={() => remember({ kind: "album", album: a })}>
-                    <AlbumCard album={a} />
-                  </div>
-                ))}
-              </Shelf>
+              {all ? (
+                <Shelf>
+                  {res.data.albums.map((a) => (
+                    <div key={a.id} onClickCapture={() => remember({ kind: "album", album: a })}>
+                      <AlbumCard album={a} />
+                    </div>
+                  ))}
+                </Shelf>
+              ) : (
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5 [&_a]:w-full">
+                  {res.data.albums.map((a) => (
+                    <div key={a.id} onClickCapture={() => remember({ kind: "album", album: a })}>
+                      <AlbumCard album={a} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </Section>
           )}
         </>
       )}
     </>
+  );
+}
+
+const FILTERS = [
+  ["all", "All"],
+  ["songs", "Songs"],
+  ["artists", "Artists"],
+  ["albums", "Albums"],
+] as const;
+type Filter = (typeof FILTERS)[number][0];
+
+/** Spotify's big "Top result" card: an artist opens, a song plays, an album opens (lib/topResult.ts picks it). */
+function TopResult({ top, onOpen }: { top: NonNullable<Top>; onOpen: (r: Recent) => void }) {
+  const router = useRouter();
+  const playList = usePlayer((s) => s.playList);
+  const [title, sub, art] =
+    top.kind === "artist"
+      ? [top.artist.name, "Artist", ""]
+      : top.kind === "song"
+        ? [top.track.title, `Song · ${top.track.artist}`, top.track.art]
+        : [top.album.title, `Album · ${top.album.artist}`, top.album.art];
+
+  const open = () => {
+    if (top.kind === "artist") {
+      onOpen({ kind: "artist", id: top.artist.id, name: top.artist.name });
+      router.push(`/artist?id=${top.artist.id}`);
+    } else if (top.kind === "song") {
+      onOpen({ kind: "song", track: top.track });
+      playList([top.track], 0); // Autoplay lines up related songs
+    } else {
+      onOpen({ kind: "album", album: top.album });
+      router.push(`/album?id=${top.album.id}`);
+    }
+  };
+
+  return (
+    <Section title="Top result">
+      <button onClick={open} className="brut brut-hover relative flex w-full flex-col items-start gap-4 rounded-2xl bg-card p-4 text-left md:max-w-md">
+        {art ? (
+          <img src={art.replace("600x600", "300x300")} alt="" className="size-24 rounded-xl border-2 border-[var(--line)] object-cover" />
+        ) : (
+          <ArtistAvatar name={title} className="size-24 bg-gradient-to-br from-ink/20 to-ink/5" textClass="display text-[40px]" />
+        )}
+        <span className="min-w-0 max-w-full pr-14">
+          <span className="display line-clamp-2 block text-[30px] leading-none">{title}</span>
+          <span className="label-cond mt-1.5 block truncate text-[15px] text-ink/60">{sub}</span>
+        </span>
+        <span
+          aria-hidden
+          className="absolute bottom-4 right-4 grid size-12 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent text-paper shadow-[2px_3px_0_var(--hard)]"
+        >
+          <Icon name={top.kind === "song" ? "play" : "right"} className="size-6" />
+        </span>
+      </button>
+    </Section>
   );
 }
 

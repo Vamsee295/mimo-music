@@ -3,6 +3,8 @@ import { useSearchParams } from "next/navigation";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { useState } from "react";
 import { getArtist, getDiscography } from "@/lib/api";
+import { aboutMusician, artistPhotos } from "@/lib/artistPhoto";
+import { getBio } from "@/lib/extras";
 import { useData } from "@/lib/useData";
 import { TrackList } from "@/components/TrackRow";
 import { AlbumCard, ErrorNote, PlayShuffle, Section, Shelf, Skeleton } from "@/components/ui";
@@ -10,11 +12,14 @@ import { useLibrary } from "@/lib/library";
 import { toast } from "@/components/Swipe";
 import { Icon } from "@/components/Icon";
 import { useRouter } from "next/navigation";
-import type { Track } from "@/lib/store";
+import { usePlayer, type Track } from "@/lib/store";
 
 export default function ArtistPage() {
   const id = useSearchParams().get("id") ?? "";
   const { data, error } = useData(id ? `artist:${id}` : null, () => getArtist(id));
+  const name = data?.artist.name ?? "";
+  const { data: photo } = useData(name ? `photo:${name}` : null, () => artistPhotos(name)); // same key as ArtistAvatar: one lookup
+  const dataSaver = useLibrary((s) => s.settings.dataSaver);
 
   if (error) return <ErrorNote />;
   if (!data) return <Skeleton className="h-72 w-full" />;
@@ -26,19 +31,39 @@ export default function ArtistPage() {
   return (
     <>
       {/* no artist photos in the free API → hero built from their latest artwork */}
-      <div className="theme-dark relative -mx-4 -mt-5 mb-10 flex min-h-80 flex-col justify-end overflow-hidden border-b-[2.4px] border-[var(--ink)] bg-paper text-ink md:-mx-8 md:-mt-8 md:min-h-96">
-        {cover && <img src={cover} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-50" />}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-        <div className="relative mx-4 mb-6 mt-16 flex flex-wrap items-end justify-between gap-4 md:mx-8">
-          <div>
-            <ArtistAvatar name={artist.name} className="mb-4 size-24 border-[2.4px] border-[var(--ink)] bg-accent text-paper shadow-[4px_5px_0_var(--hard)] md:size-32" textClass="display text-5xl" />
-            <p className="eyebrow mb-2">{artist.genre} · artist</p>
-            <h1 className="display break-words text-[clamp(34px,11vw,52px)] md:text-[clamp(56px,6.5vw,96px)]"><span className="hl">{artist.name}</span></h1>
+      {/* With a photo (Apple Music / Spotify): it fills the header, name over it. Without one: the blurred latest
+          artwork, the round monogram beside the name, compact so Top Songs show on the first screen.
+          One row of round buttons on phones; wide screens keep the poster layout. */}
+      <div
+        className={`theme-dark relative -mx-4 -mt-5 mb-8 flex flex-col justify-end overflow-hidden border-b-[2.4px] border-[var(--ink)] bg-paper text-ink md:-mx-8 md:-mt-8 md:mb-10 md:min-h-96 ${
+          photo ? "max-md:min-h-[min(92vw,440px)]" : ""
+        }`}
+      >
+        {photo ? (
+          <img src={dataSaver ? photo.small : photo.large} alt="" className="absolute inset-0 size-full object-cover object-[50%_25%]" />
+        ) : (
+          cover && <img src={cover} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-50" />
+        )}
+        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+        <div className="relative mx-4 mb-5 mt-16 flex flex-wrap items-end justify-between gap-4 md:mx-8 md:mb-6">
+          <div className="flex min-w-0 items-end gap-4 md:block">
+            <ArtistAvatar
+              name={artist.name}
+              className={`size-20 shrink-0 border-[2.4px] border-[var(--ink)] bg-accent text-paper shadow-[4px_5px_0_var(--hard)] md:mb-4 md:size-32 ${photo ? "max-md:hidden" : ""}`}
+              textClass="display text-4xl md:text-5xl"
+            />
+            <div className="min-w-0">
+              <p className="eyebrow mb-1.5 md:mb-2">{artist.genre} · artist</p>
+              <h1 className="display break-words text-[clamp(26px,8vw,40px)] md:text-[clamp(56px,6.5vw,96px)]">
+                <span className="hl">{artist.name}</span>
+              </h1>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="hidden flex-wrap items-center gap-2 md:flex">
             <HeroSave artistId={id} name={artist.name} top={songs} />
             <PlayShuffle tracks={songs} />
           </div>
+          <PhoneActions artistId={id} name={artist.name} top={songs} />
         </div>
       </div>
 
@@ -55,8 +80,29 @@ export default function ArtistPage() {
           <Shelf>{singles.map((a) => <AlbumCard key={a.id} album={a} />)}</Shelf>
         </Section>
       )}
+      <About name={artist.name} />
       <AllSongs artistId={id} name={artist.name} />
     </>
+  );
+}
+
+/** Spotify's "About": the artist's Wikipedia summary, only when that page is clearly about a musician. */
+function About({ name }: { name: string }) {
+  const { data: bio } = useData(`bio:${name}`, () => getBio(name));
+  const [open, setOpen] = useState(false);
+  if (!bio || !aboutMusician(bio.extract)) return null;
+  return (
+    <Section title="About">
+      <div className="brut rounded-2xl bg-card p-5 md:max-w-2xl">
+        <button onClick={() => setOpen((o) => !o)} className="block text-left" aria-expanded={open}>
+          <p className={`text-[15px] leading-relaxed text-ink/80 ${open ? "" : "line-clamp-4"}`}>{bio.extract}</p>
+          <span className="label-cond mt-2 block text-[15px] text-accent">{open ? "Show less" : "Read more"}</span>
+        </button>
+        <a href={bio.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[13px] text-ink/50 underline-offset-2 hover:underline">
+          From Wikipedia ↗
+        </a>
+      </div>
+    </Section>
   );
 }
 
@@ -109,7 +155,7 @@ function AllSongs({ artistId, name }: { artistId: string; name: string }) {
 
 /** "Add to Library" for a whole artist: a playlist with all their songs (the language filter applies). Saving
  *  again refreshes that playlist with the latest songs instead of making a copy. */
-function SaveAsPlaylist({ name, tracks }: { name: string; tracks: Track[] }) {
+function SaveAsPlaylist({ name, tracks, round }: { name: string; tracks: Track[]; round?: boolean }) {
   const router = useRouter();
   const save = () => {
     const lib = useLibrary.getState();
@@ -120,19 +166,48 @@ function SaveAsPlaylist({ name, tracks }: { name: string; tracks: Track[] }) {
     toast(old ? `Updated “${name}” · ${tracks.length} songs` : `Saved “${name}” to your Library · ${tracks.length} songs`);
     router.push(`/playlist?id=${id}`);
   };
+  if (round)
+    return (
+      <button onClick={save} disabled={!tracks.length} aria-label="Add to Library" className={ROUND}>
+        <Icon name="plus" className="size-5" />
+      </button>
+    );
   return (
     <button
       onClick={save}
       disabled={!tracks.length}
-      className="label-cond flex h-10 items-center gap-1.5 rounded-full border-2 border-[var(--line)] px-4 text-[15px] hover:bg-ink/[0.06] disabled:opacity-40"
+      className="label-cond flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[var(--line)] px-4 text-[15px] hover:bg-ink/[0.06] disabled:opacity-40"
     >
       <Icon name="plus" className="size-4" /> Add to Library
     </button>
   );
 }
 
+const ROUND = "grid size-11 shrink-0 place-items-center rounded-full border-2 border-[var(--line)] hover:bg-ink/[0.08] disabled:opacity-40";
+
+/** Phones, Spotify's row: Add to Library and Shuffle as round icons, a big Play on the right. */
+function PhoneActions({ artistId, name, top }: { artistId: string; name: string; top: Track[] }) {
+  const playList = usePlayer((s) => s.playList);
+  return (
+    <div className="flex w-full items-center gap-2.5 md:hidden">
+      <HeroSave artistId={artistId} name={name} top={top} round />
+      <button disabled={!top.length} onClick={() => playList(top, -1, true)} aria-label="Shuffle" className={ROUND}>
+        <Icon name="shuffle" className="size-5" />
+      </button>
+      <button
+        disabled={!top.length}
+        onClick={() => playList(top, -1, false)}
+        aria-label={`Play ${name}`}
+        className="brut brut-press ml-auto grid size-14 place-items-center rounded-full bg-accent text-paper disabled:opacity-50"
+      >
+        <Icon name="play" className="size-7" />
+      </button>
+    </div>
+  );
+}
+
 /** The hero's "Add to Library": all of the artist's songs (their full list once it has loaded, top songs till then). */
-function HeroSave({ artistId, name, top }: { artistId: string; name: string; top: Track[] }) {
+function HeroSave({ artistId, name, top, round }: { artistId: string; name: string; top: Track[]; round?: boolean }) {
   const { data } = useData(`discography:${artistId}`, () => getDiscography(artistId));
-  return <SaveAsPlaylist name={`All ${name} songs`} tracks={data ?? top} />;
+  return <SaveAsPlaylist name={`All ${name} songs`} tracks={data ?? top} round={round} />;
 }

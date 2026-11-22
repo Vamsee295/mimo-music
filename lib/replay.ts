@@ -7,13 +7,37 @@ export type PlayLog = [string, number, number?][];
 /** days since 1970 in local time, so "this week" follows your clock, not UTC */
 export const dayOf = (ms = Date.now()) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60_000) / 86_400_000);
 
+// Calendar periods, like Account's "Listening time" (November = 1 Nov → today). They used to be the last 7/30/365
+// days, so Replay's "Monthly" and Account's month were two different numbers.
 export const RANGES = [
-  ["week", "Weekly", 7],
-  ["month", "Monthly", 30],
-  ["year", "Yearly", 365],
-  ["all", "Lifetime", Infinity],
+  ["week", "This week"],
+  ["month", "This month"],
+  ["year", "This year"],
+  ["all", "Lifetime"],
 ] as const;
 export type Range = (typeof RANGES)[number][0];
+
+/** First day (dayOf) of the period that contains `now`. Weeks start on Monday. */
+export function rangeStart(range: Range, now = new Date()): number {
+  const today = dayOf(now.getTime());
+  if (range === "week") return today - ((today + 3) % 7); // day 0 (1 Jan 1970) was a Thursday
+  if (range === "month") return dayOf(new Date(now.getFullYear(), now.getMonth(), 1).getTime());
+  if (range === "year") return dayOf(new Date(now.getFullYear(), 0, 1).getTime());
+  return 0;
+}
+
+/** Seconds heard in the period from the monthly listening totals (lib/library `listening`: every second that played,
+ *  skips included; the same numbers Account shows). Weeks aren't kept there → null. */
+export function heardSeconds(listening: Record<string, { seconds: number }>, range: Range, now = new Date()): number | null {
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const keys = Object.keys(listening);
+  if (range === "week") return null;
+  const pick = range === "month" ? keys.filter((k) => k === ym) : range === "year" ? keys.filter((k) => k.startsWith(`${now.getFullYear()}-`)) : keys;
+  return pick.reduce((n, k) => n + listening[k].seconds, 0);
+}
+
+/** Minutes as people read them: "45 min" under an hour, then "7h 28m" (448 min was hard to picture). */
+export const hm = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`);
 
 const mainArtist = (a: string) => a.split(/,|&/)[0].trim();
 

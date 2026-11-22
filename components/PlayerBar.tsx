@@ -1086,12 +1086,13 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
           on={s.repeat !== "off"}
           onClick={() => {
             s.cycleRepeat();
-            // cycle is off → all → one → off
-            toast(s.repeat === "off" ? "Repeat all — the queue loops" : s.repeat === "all" ? "Repeat one — this song loops" : "Repeat off");
+            // cycle is off → this song → all → off
+            toast(s.repeat === "off" ? "Repeat this song — it plays again and again" : s.repeat === "one" ? "Repeat all — the whole queue loops" : "Repeat off");
           }}
         />
         {s.repeat === "one" && (
-          <span className="pointer-events-none absolute -right-1 -top-1 grid size-4 place-items-center rounded-full border-[1.5px] border-[var(--ink)] bg-paper font-mono text-[9px] font-bold text-ink">
+          // "this song" vs "all": both fill the button, so the 1 has to be easy to see
+          <span className="pointer-events-none absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent font-mono text-[11px] font-bold text-paper">
             1
           </span>
         )}
@@ -1683,12 +1684,30 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
           <Icon name="shuffle" className="size-6 text-white/80" /> Shuffle
           <span className={`ml-auto text-[14px] ${s.shuffle ? "text-white" : "text-white/40"}`}>{s.shuffle ? "On" : "Off"}</span>
         </button>
-        <button onClick={() => s.cycleRepeat()} className={row}>
-          <Icon name="repeat" className="size-6 text-white/80" /> Repeat
-          <span className={`ml-auto text-[14px] ${s.repeat !== "off" ? "text-white" : "text-white/40"}`}>
-            {s.repeat === "off" ? "Off" : s.repeat === "all" ? "All" : "This song"}
+        {/* three plain choices instead of one row that cycles: tapping once used to mean "all" (the queue loops,
+            the song moves on), which looked like repeat not working */}
+        <div className={row} role="radiogroup" aria-label="Repeat">
+          <Icon name="repeat" className="size-6 shrink-0 text-white/80" /> Repeat
+          <span className="ml-auto flex gap-1 rounded-full bg-white/10 p-1">
+            {(
+              [
+                ["off", "Off"],
+                ["one", "This song"],
+                ["all", "All"],
+              ] as const
+            ).map(([r, label]) => (
+              <button
+                key={r}
+                role="radio"
+                aria-checked={s.repeat === r}
+                onClick={() => s.setRepeat(r)}
+                className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${s.repeat === r ? "bg-white text-black" : "text-white/60"}`}
+              >
+                {label}
+              </button>
+            ))}
           </span>
-        </button>
+        </div>
         {line}
         <Link prefetch={false} href="/party" onClick={() => (onClose(), closePlayer())} className={row}>
           <Icon name="radio" className="size-6 shrink-0 text-white/80" />

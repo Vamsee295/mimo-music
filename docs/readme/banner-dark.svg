@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 420" width="1280" height="420" role="img" aria-label="Mimo — music, everywhere">
+  <style>
+    .display { font-family: Impact, "Haettenschweiler", "Arial Narrow Bold", "Arial Black", sans-serif; }
+    .mono { font-family: "JetBrains Mono", Consolas, "SFMono-Regular", Menlo, monospace; letter-spacing: 4px; }
+    .hand { font-family: "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+    .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: eq 1.1s ease-in-out infinite alternate; }
+    .b2 { animation-duration: .8s; animation-delay: -.3s } .b3 { animation-duration: 1.3s; animation-delay: -.6s }
+    .b4 { animation-duration: .95s; animation-delay: -.1s } .b5 { animation-duration: 1.2s; animation-delay: -.8s }
+    @keyframes eq { from { transform: scaleY(.25) } to { transform: scaleY(1) } }
+    .spin { transform-box: fill-box; transform-origin: center; animation: spin 9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg) } }
+    @media (prefers-reduced-motion: reduce) { .bar, .spin { animation: none } }
+  </style>
+  <defs>
+    <pattern id="dots" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#f5efe6" opacity=".10"/></pattern>
+  </defs>
+
+  <rect width="1280" height="420" rx="28" fill="#121110"/>
+  <rect width="1280" height="420" rx="28" fill="url(#dots)"/>
+
+  <!-- left: wordmark -->
+  <text x="84" y="96" class="mono" font-size="17" fill="#c8603a">MUSIC · EVERYWHERE · FREE</text>
+  <text x="80" y="214" class="display" font-size="132" fill="#f5efe6">MIMO</text>
+  <g transform="rotate(-2 80 290)">
+    <rect x="76" y="232" width="470" height="84" rx="10" fill="#000"/>
+    <rect x="82" y="238" width="470" height="84" rx="10" fill="#c8603a" stroke="#f5efe6" stroke-width="3"/>
+    <text x="104" y="302" class="display" font-size="62" fill="#f5efe6">MOVES YOU.</text>
+  </g>
+  <text x="86" y="364" class="hand" font-size="22" fill="#7fc6c9">every chart, every album, every artist ↓</text>
+
+  <!-- equalizer -->
+  <g transform="translate(600 300)" fill="#f5efe6">
+    <rect class="bar" x="0" y="-70" width="14" height="70" rx="4"/>
+    <rect class="bar b2" x="22" y="-70" width="14" height="70" rx="4" fill="#c8603a"/>
+    <rect class="bar b3" x="44" y="-70" width="14" height="70" rx="4"/>
+    <rect class="bar b4" x="66" y="-70" width="14" height="70" rx="4"/>
+    <rect class="bar b5" x="88" y="-70" width="14" height="70" rx="4" fill="#c8603a"/>
+  </g>
+
+  <!-- right: tilted record stack -->
+  <g transform="translate(990 214)">
+    <g transform="rotate(-10) translate(-30 -30)">
+      <rect x="-118" y="-118" width="236" height="236" rx="22" fill="#000"/>
+      <rect x="-124" y="-124" width="236" height="236" rx="22" fill="#2f6f73" stroke="#f5efe6" stroke-width="3.5"/>
+    </g>
+    <g transform="rotate(6) translate(36 -18)">
+      <rect x="-118" y="-118" width="236" height="236" rx="22" fill="#000"/>
+      <rect x="-124" y="-124" width="236" height="236" rx="22" fill="#e9b949" stroke="#f5efe6" stroke-width="3.5"/>
+    </g>
+    <g transform="rotate(-3)">
+      <rect x="-118" y="-118" width="236" height="236" rx="22" fill="#000"/>
+      <rect x="-124" y="-124" width="236" height="236" rx="22" fill="#c8603a" stroke="#f5efe6" stroke-width="3.5"/>
+      <g class="spin" transform="translate(-6 -6)">
+        <circle r="86" fill="#000"/>
+        <circle r="70" fill="none" stroke="#f5efe6" stroke-opacity=".14" stroke-width="2"/>
+        <circle r="54" fill="none" stroke="#f5efe6" stroke-opacity=".14" stroke-width="2"/>
+        <circle r="30" fill="#f5efe6"/>
+        <path d="M-8 -12 L14 0 L-8 12 Z" fill="#c8603a"/>
+      </g>
+    </g>
+    <g transform="translate(-176 128) rotate(-4)">
+      <rect x="4" y="4" width="212" height="58" rx="10" fill="#000"/>
+      <rect x="0" y="0" width="212" height="58" rx="10" fill="#121110" stroke="#f5efe6" stroke-width="3"/>
+      <text x="16" y="24" class="mono" font-size="11" fill="#c8603a">NOW PLAYING</text>
+      <text x="16" y="46" class="display" font-size="20" fill="#f5efe6">LISTEN TOGETHER</text>
+    </g>
+  </g>
+</svg>

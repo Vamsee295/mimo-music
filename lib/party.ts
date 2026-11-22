@@ -8,7 +8,8 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { useLibrary } from "./library";
-import { usePlayer, type Track } from "./store";
+import { setGuestGuard, usePlayer, type Track } from "./store";
+import { toast } from "@/components/Swipe";
 
 export const MAX_MEMBERS = 10;
 const HEARTBEAT = 3000; // host re-sends its state this often (covers seeks, drift, late joiners)
@@ -73,6 +74,17 @@ const videos = new Map<string, string>(); // guest: track id → the host's vide
 let timers: ReturnType<typeof setInterval>[] = [];
 let unsub: (() => void) | null = null;
 let lastSeek = 0;
+let hostPlaying: boolean | null = null; // guest: the host's play state in its last update
+
+/** Guest: songs you pick anywhere in the app go to the host as requests (lib/store.ts setGuestGuard). The toast
+ *  waits a tick so it replaces the screen's own "Added to queue" message, which would be untrue in a party. */
+const GUEST_GUARD = {
+  request: (t: Track) => {
+    requestSong(t);
+    setTimeout(() => toast(`Sent “${t.title}” to the host`), 0);
+  },
+  refuse: () => setTimeout(() => toast("The host picks the songs. Send a request instead"), 0),
+};
 let awayTimer: ReturnType<typeof setTimeout> | null = null;
 const HOST_GRACE = 45_000; // how long guests wait for a dropped host before the party ends
 
@@ -135,6 +147,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
   me = rejoinAs ?? crypto.randomUUID();
   samples.length = 0;
   offset = 0;
+  hostPlaying = null;
   videos.clear();
   useParty.setState({ code, role, status: "connecting", error: "", members: [], requests: [], sent: {}, host: null, hostAway: false });
   channel = client.channel(`mimo-party:${code}`, { config: { broadcast: { self: false }, presence: { key: me } } });
@@ -228,6 +241,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
     for (let i = 0; i < 5; i++) setTimeout(ping, i * 300);
     timers.push(setInterval(ping, 20_000)); // clocks drift and networks change: re-measure now and then
     timers.push(setInterval(correct, 1000));
+    setGuestGuard(GUEST_GUARD);
     send("hello", { from: me });
   }
 }
@@ -239,16 +253,20 @@ function follow(s: HostState) {
   videos.set(s.track.id, s.videoId);
   const st = usePlayer.getState();
   const cur = st.queue[st.index];
-  if (cur?.id !== s.track.id) {
-    // a new song (or you wandered off to another one): back to the host's, with its Up Next
-    usePlayer.getState().playList([s.track, ...s.upNext], 0, false);
+  const newSong = cur?.id !== s.track.id;
+  if (newSong) {
+    // a new song: the host's, with its Up Next. Set directly: playList() is guarded for guests (lib/store.ts).
+    usePlayer.setState({ queue: [s.track, ...s.upNext], index: 0, playing: s.playing, manual: 0, turn: st.turn + 1 });
     lastSeek = Date.now(); // the new song loads at the right spot via correct()
   } else {
     // keep Up Next in step without restarting the song
     const ids = (q: Track[]) => q.map((t) => t.id).join();
     if (ids(st.queue.slice(st.index + 1)) !== ids(s.upNext)) usePlayer.setState({ queue: [...st.queue.slice(0, st.index + 1), ...s.upNext], manual: 0 });
+    // follow the host's play / pause only when the host changes it. Comparing every 3 s update with your own
+    // state un-paused a guest who paused (a phone call) within 3 seconds.
+    if (hostPlaying !== null && s.playing !== hostPlaying) usePlayer.getState().setPlaying(s.playing);
   }
-  if (st.playing !== s.playing) usePlayer.getState().setPlaying(s.playing);
+  hostPlaying = s.playing;
 }
 
 /** Guest, every second: jump to the host's position if we drifted (buffering, an ad, a late start). */
@@ -270,6 +288,7 @@ function correct() {
 function end(error = "") {
   timers.forEach(clearInterval);
   timers = [];
+  setGuestGuard(null); // out of the party: your picks play for you again
   if (awayTimer) clearTimeout(awayTimer);
   awayTimer = null;
   save(null); // a party that ended (or that you left) isn't rejoined after a reload

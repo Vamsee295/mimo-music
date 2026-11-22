@@ -12,7 +12,7 @@ export async function saveTextFile(name: string, text: string, mime = "applicati
     const { Filesystem, Directory, Encoding } = await import("@capacitor/filesystem");
     const { Share } = await import("@capacitor/share");
     const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 });
-    await Share.share({ title: name, url: uri, dialogTitle: "Save your Mimo backup" });
+    await Share.share({ title: name, url: uri, dialogTitle: "Save your Mimo backup" }).catch(ignoreCancel);
     return;
   }
   const a = document.createElement("a");
@@ -211,12 +211,21 @@ export const storageUse = () => (isNative() ? MimoMedia.storage().catch(() => nu
 export const clearAudioCache = () => (isNative() ? MimoMedia.clearCache().catch(() => {}) : Promise.resolve());
 
 /** Share a PNG (data: URL): the Android share sheet in the app; the browser's share or a download on the web. */
+/** Backing out of a share sheet rejects with "Share canceled": a choice, not an error. Anything else still throws. */
+const ignoreCancel = (e: unknown) => {
+  if (!/cancel|abort/i.test(String((e as Error)?.message ?? e))) throw e;
+};
+
 export async function shareImage(name: string, dataUrl: string, title: string) {
   if (isNative()) {
     const { Filesystem, Directory } = await import("@capacitor/filesystem");
     const { Share } = await import("@capacitor/share");
-    const { uri } = await Filesystem.writeFile({ path: name, data: dataUrl.split(",")[1] ?? "", directory: Directory.Cache });
-    await Share.share({ title, files: [uri], dialogTitle: title });
+    // a new file name every time: with the same name, Android's share sheet (and the apps) showed the image from an
+    // earlier share. ponytail: old files stay in the cache folder, which Android clears when space runs low.
+    const unique = name.replace(/(\.\w+)$/, `-${Date.now()}$1`);
+    const { uri } = await Filesystem.writeFile({ path: unique, data: dataUrl.split(",")[1] ?? "", directory: Directory.Cache });
+    // backing out of the share sheet rejects with "Share canceled": that's a choice, not an error
+    await Share.share({ title, files: [uri], dialogTitle: title }).catch(ignoreCancel);
     return;
   }
   const blob = await (await fetch(dataUrl)).blob();
@@ -235,11 +244,11 @@ export async function shareImage(name: string, dataUrl: string, title: string) {
 export async function shareText(text: string) {
   if (isNative()) {
     const { Share } = await import("@capacitor/share");
-    await Share.share({ text, dialogTitle: "Invite to the party" });
+    await Share.share({ text, dialogTitle: "Invite to the party" }).catch(ignoreCancel);
     return true;
   }
   if (navigator.share) {
-    await navigator.share({ text });
+    await navigator.share({ text }).catch(ignoreCancel);
     return true;
   }
   return false;

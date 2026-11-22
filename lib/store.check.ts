@@ -1,6 +1,6 @@
 // Run: npx tsx lib/store.check.ts
 import assert from "node:assert";
-import { usePlayer, type Track } from "./store";
+import { setGuestGuard, usePlayer, type Track } from "./store";
 
 const t = (id: string): Track => ({ id, title: id, artist: "", artistId: "", album: "", albumId: "", art: "", src: "", duration: 30, explicit: false });
 const p = usePlayer.getState;
@@ -60,9 +60,15 @@ p().jumpTo(p().queue.length - 1);
 p().next(true); // end, repeat off
 assert.equal(p().playing, false);
 
-p().cycleRepeat(); // all
+p().cycleRepeat();
+assert.equal(p().repeat, "one", "first tap: this song");
+p().cycleRepeat();
+assert.equal(p().repeat, "all");
 p().next(true);
 assert.equal(p().index, 0);
+p().cycleRepeat();
+assert.equal(p().repeat, "off");
+p().setRepeat("all");
 
 p().toggleShuffle();
 assert.equal(p().queue[0].id, "a"); // current never moves
@@ -90,3 +96,26 @@ assert.ok(p().sleepAt! > Date.now() + 29 * 60_000);
 p().setSleep(null);
 assert.equal(p().sleepAt, null);
 console.log("sleep timer ok");
+
+// party guest: picks become requests for the host, your own queue doesn't change; skipping by hand is refused,
+// a song ending on its own still moves on
+const asked: string[] = [];
+let refused = 0;
+p().playList([t("g1"), t("g2"), t("g3")], 0);
+setGuestGuard({ request: (x) => asked.push(x.id), refuse: () => refused++ });
+p().playList([t("h1"), t("h2")], 1);
+p().addToQueue(t("h3"));
+p().playNext(t("h4"));
+assert.deepEqual(asked, ["h2", "h3", "h4"]);
+assert.equal(ids(), "g1g2g3", "guest's queue untouched");
+p().next();
+p().prev();
+p().jumpTo(2);
+assert.equal(refused, 3);
+assert.equal(p().index, 0);
+p().next(true);
+assert.equal(p().index, 1, "the song ending still moves on");
+setGuestGuard(null);
+p().playList([t("solo")], 0);
+assert.equal(ids(), "solo", "out of the party: picks play again");
+console.log("party guest guard ok");

@@ -1,6 +1,6 @@
 // The "Share my Replay" image: a 1080x1350 card in Mimo's print style (accent colour, ink, cream), drawn on a
 // canvas so it can go to the share sheet. Cover art is skipped: catalog images can't be read back off a canvas.
-import type { replay } from "./replay";
+import { hm, type replay } from "./replay";
 
 type Data = ReturnType<typeof replay>;
 
@@ -12,7 +12,7 @@ const fit = (ctx: CanvasRenderingContext2D, text: string, max: number) => {
 };
 
 export async function replayCard(period: string, data: Data): Promise<string> {
-  const W = 1080, H = 1350;
+  const W = 1080, H = 1500; // tall enough for 5 songs + 3 artists + the footer
   const c = document.createElement("canvas");
   c.width = W;
   c.height = H;
@@ -35,11 +35,11 @@ export async function replayCard(period: string, data: Data): Promise<string> {
   ctx.fillText("MY REPLAY", 72, 250);
 
   // stats row
-  const stats: [string, number][] = [["MINUTES", data.minutes], ["PLAYS", data.plays], ["ARTISTS", data.artists.length]];
+  const stats: [string, string | number][] = [["LISTENED", hm(data.minutes)], ["PLAYS", data.plays], ["ARTISTS", data.artists.length]];
   stats.forEach(([label, n], i) => {
     const x = 72 + i * 320;
     ctx.fillStyle = "#191614";
-    ctx.font = `92px ${display}`;
+    ctx.font = `${typeof n === "string" && n.length > 5 ? 76 : 92}px ${display}`; // "7h 28m" fits its column
     ctx.fillText(String(n), x, 470);
     ctx.font = `600 28px ${body}`;
     ctx.fillStyle = "rgba(25,22,20,0.6)";
@@ -63,8 +63,10 @@ export async function replayCard(period: string, data: Data): Promise<string> {
       ctx.fillText(fit(ctx, sub, 240), 790, ry);
     });
   };
-  list("TOP SONGS", data.songs.slice(0, 5).map((s) => [s.track.title, s.minutes ? `${s.minutes} min` : `${s.n} plays`]), 640);
-  list("TOP ARTISTS", data.artists.slice(0, 3).map((a) => [a.name, a.minutes ? `${a.minutes} min` : `${a.n} plays`]), 1040);
+  const songs = data.songs.slice(0, 5);
+  list("TOP SONGS", songs.map((s) => [s.track.title, s.minutes ? hm(s.minutes) : `${s.n} plays`]), 640);
+  // below the last song row (5 rows ended at y 1030, where this heading used to sit on top of the 5th song)
+  list("TOP ARTISTS", data.artists.slice(0, 3).map((a) => [a.name, a.minutes ? hm(a.minutes) : `${a.n} plays`]), 640 + 78 * songs.length + 110);
 
   ctx.fillStyle = "rgba(25,22,20,0.45)";
   ctx.font = `28px ${body}`;

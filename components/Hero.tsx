@@ -17,18 +17,22 @@ const POSE = [
 ];
 
 /** Portfolio-style hero: Anton headline + rust word-block on the left, a hand-tilted stack of
- *  this week's top albums on the right. Tap the stack to deal the next record to the front. */
+ *  new albums on the right. It deals the next record every 5 s; swipe it to deal by hand, tap the front one to open it. */
 export function StackHero({ albums, songs }: { albums: Album[]; songs: Track[] }) {
   const reduce = useLibrary((s) => s.settings.reduceMotion);
   const playList = usePlayer((s) => s.playList);
   const [top, setTop] = useState(0);
   const [hover, setHover] = useState(false);
+  const n = albums.length;
+  const deal = (step: number) => n > 1 && setTop((t) => (t + step + n) % n);
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
 
+  // the next record every 5 s; a tap or swipe restarts the wait (keyed on `top`), so it never jumps right after
   useEffect(() => {
-    if (reduce || hover || albums.length < 2) return;
-    const id = setInterval(() => setTop((t) => (t + 1) % albums.length), 5000);
-    return () => clearInterval(id);
-  }, [reduce, hover, albums.length]);
+    if (reduce || hover || n < 2) return;
+    const id = setTimeout(() => setTop((t) => (t + 1) % n), 5000);
+    return () => clearTimeout(id);
+  }, [reduce, hover, n, top]);
 
   const front = albums[top];
   const stack = [0, 1, 2].map((k) => albums[(top + k) % albums.length]).filter(Boolean);
@@ -61,7 +65,24 @@ export function StackHero({ albums, songs }: { albums: Album[]; songs: Track[] }
       </div>
 
       {/* the record stack */}
-      <div className="relative mx-auto aspect-square w-[min(78vw,420px)]" onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <div
+        className="relative mx-auto aspect-square w-[min(78vw,420px)] touch-pan-y select-none"
+        // only a real mouse pauses it: on phones a tap also fires "mouseenter" and never "mouseleave", which used to
+        // stop the deal for good after the first tap
+        onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+        onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
+        // swipe left / right: next / previous record (vertical drags still scroll the page)
+        onPointerDown={(e) => (drag.current = { x: e.clientX, y: e.clientY, moved: false })}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (d && Math.abs(e.clientX - d.x) > 10 && Math.abs(e.clientX - d.x) > Math.abs(e.clientY - d.y)) d.moved = true;
+        }}
+        onPointerUp={(e) => {
+          const d = drag.current;
+          if (d?.moved && Math.abs(e.clientX - d.x) > 40) deal(e.clientX < d.x ? 1 : -1);
+        }}
+        onDragStart={(e) => e.preventDefault()}
+      >
         {stack
           .map((a, k) => ({ a, k }))
           .reverse()
@@ -70,24 +91,46 @@ export function StackHero({ albums, songs }: { albums: Album[]; songs: Track[] }
               "brut absolute inset-[8%] block overflow-hidden rounded-2xl bg-card p-2.5 transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]";
             const style = { transform: `translate(${POSE[k].x}px, ${POSE[k].y}px) rotate(${POSE[k].r}deg)`, zIndex: 10 - k };
             const img = <img src={a.art} alt="" className="size-full rounded-xl object-cover" />;
+            // tap the front record: open it; tap one peeking out behind: bring it forward. A swipe never counts as a tap.
             return k === 0 ? (
-              <Link prefetch={false} key={a.id} href={`/album?id=${a.id}`} aria-label={`Open ${a.title}`} className={`${cls} hover:!rotate-0`} style={style}>
+              <Link
+                prefetch={false}
+                key={a.id}
+                href={`/album?id=${a.id}`}
+                aria-label={`Open ${a.title}`}
+                onClick={(e) => drag.current?.moved && e.preventDefault()}
+                className={`${cls} hover:!rotate-0 active:scale-[0.98]`}
+                style={style}
+              >
                 {img}
               </Link>
             ) : (
-              <button key={a.id} aria-label={`Bring ${a.title} to the front`} onClick={() => setTop((top + k) % albums.length)} className={cls} style={style}>
+              <button
+                key={a.id}
+                aria-label={`Bring ${a.title} to the front`}
+                onClick={() => !drag.current?.moved && deal(k)}
+                className={cls}
+                style={style}
+              >
                 {img}
               </button>
             );
           })}
         {front && (
-          <div className="brut absolute -bottom-3 left-0 z-20 max-w-[75%] -rotate-2 rounded-xl bg-paper px-3 py-2">
-            <p className="eyebrow">New for you</p>
+          <Link
+            prefetch={false}
+            href={`/album?id=${front.id}`}
+            aria-label={`Open ${front.title}`}
+            className="brut absolute -bottom-3 left-0 z-20 block max-w-[75%] -rotate-2 rounded-xl bg-paper px-3 py-2 transition-transform hover:rotate-0"
+          >
+            <p className="eyebrow flex items-center gap-1">
+              New for you <Icon name="right" className="size-3" />
+            </p>
             <p className="truncate font-semibold">{front.title}</p>
             <p className="truncate text-sm text-ink/60">{front.artist}</p>
-          </div>
+          </Link>
         )}
-        <p className="note absolute -right-1 -top-6 rotate-6 text-right max-sm:hidden">tap the stack ↺</p>
+        <p className="note absolute -right-1 -top-6 rotate-6 text-right max-sm:hidden">tap to open · swipe ↺</p>
       </div>
     </section>
   );

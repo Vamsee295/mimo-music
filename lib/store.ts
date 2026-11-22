@@ -55,6 +55,7 @@ type Actions = {
   setPlaying: (p: boolean) => void;
   toggleShuffle: () => void;
   cycleRepeat: () => void;
+  setRepeat: (r: Repeat) => void;
   setVolume: (v: number) => void;
   setSleep: (s: number | "track" | null) => void; // minutes, end of song, or off
 };
@@ -67,6 +68,14 @@ const shuffled = <T,>(a: T[]) => {
   }
   return r;
 };
+
+/** Listen Together: while you're a party guest the host picks the songs. lib/party.ts sets this guard; with it,
+ *  picking a song anywhere (tap, Play, Play Next, Add to Queue, swipe) sends it to the host as a request instead
+ *  of changing only your own queue (the host's next update used to wipe that out, so songs seemed to vanish),
+ *  and skipping by hand is refused. Songs ending on their own still move on. */
+type GuestGuard = { request: (t: Track) => void; refuse: () => void };
+let guest: GuestGuard | null = null;
+export const setGuestGuard = (g: GuestGuard | null) => void (guest = g);
 
 export const usePlayer = create<State & Actions>()(
   persist(
@@ -84,6 +93,7 @@ export const usePlayer = create<State & Actions>()(
 
       playList: (tracks, start, shuffle) => {
         if (!tracks.length) return;
+        if (guest) return guest.request(tracks[start < 0 ? 0 : start] ?? tracks[0]);
         if (shuffle !== undefined) set({ shuffle });
         // the Shuffle button starts on a random song
         if (start < 0) start = get().shuffle ? Math.floor(Math.random() * tracks.length) : 0;
@@ -96,6 +106,7 @@ export const usePlayer = create<State & Actions>()(
 
       // Play Next: straight after the current song
       playNext: (t) => {
+        if (guest) return guest.request(t);
         const { queue, index, manual, turn } = get();
         if (index < 0) return set({ queue: [t], index: 0, playing: true, manual: 0, turn: turn + 1 });
         const q = [...queue];
@@ -106,6 +117,7 @@ export const usePlayer = create<State & Actions>()(
       // Add to Queue: after the songs you already queued, but before the rest of the album / Autoplay's picks.
       // (It used to go to the very end — behind 10 Autoplay songs — so it looked like nothing was added.)
       addToQueue: (t) => {
+        if (guest) return guest.request(t);
         const { queue, index, manual, turn } = get();
         if (index < 0) return set({ queue: [t], index: 0, playing: true, manual: 0, turn: turn + 1 });
         const q = [...queue];
@@ -139,6 +151,7 @@ export const usePlayer = create<State & Actions>()(
       },
 
       jumpTo: (i) => {
+        if (guest) return guest.refuse();
         const { index, manual, turn } = get();
         set({ index: i, playing: true, manual: i > index ? Math.max(0, manual - (i - index)) : 0, turn: turn + 1 });
       },
@@ -151,12 +164,13 @@ export const usePlayer = create<State & Actions>()(
       next: (auto = false) => {
         const { queue, index, repeat, sleepAfterTrack, manual, turn } = get();
         if (auto && sleepAfterTrack) return set({ playing: false, sleepAfterTrack: false });
+        if (guest && !auto) return guest.refuse();
         if (index < queue.length - 1) return set({ index: index + 1, playing: true, manual: Math.max(0, manual - 1), turn: turn + 1 });
         if (repeat === "all" || !auto) return set({ index: 0, playing: auto ? true : get().playing, manual: 0, turn: turn + 1 });
         set({ playing: false });
       },
 
-      prev: () => set((s) => (s.index > 0 ? { index: s.index - 1, manual: s.manual + 1, turn: s.turn + 1 } : {})),
+      prev: () => (guest ? guest.refuse() : set((s) => (s.index > 0 ? { index: s.index - 1, manual: s.manual + 1, turn: s.turn + 1 } : {}))),
 
       setPlaying: (playing) => set({ playing }),
 
@@ -170,8 +184,11 @@ export const usePlayer = create<State & Actions>()(
         set({ shuffle: !shuffle });
       },
 
+      // off → this song → all → off. "Repeat" first means this song: with "all" first, one tap looped the whole
+      // queue and the song moved on, which read as "repeat doesn't work".
       cycleRepeat: () =>
-        set((s) => ({ repeat: s.repeat === "off" ? "all" : s.repeat === "all" ? "one" : "off" })),
+        set((s) => ({ repeat: s.repeat === "off" ? "one" : s.repeat === "one" ? "all" : "off" })),
+      setRepeat: (repeat) => set({ repeat }),
 
       setVolume: (volume) => set({ volume }),
 

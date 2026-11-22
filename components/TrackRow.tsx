@@ -57,8 +57,13 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
             </div>
             {open === "main" ? (
               <>
-                <button className={item} onClick={act(() => (usePlayer.getState().playNext(track), toast(`“${track.title}” plays next`)))}>Play Next</button>
-                <button className={item} onClick={act(() => (usePlayer.getState().addToQueue(track), toast(`Added “${track.title}” to queue`)))}>Add to Queue</button>
+                {/* party guests: the host picks the songs, so "Send to party" below replaces these */}
+                {!guest && (
+                  <>
+                    <button className={item} onClick={act(() => (usePlayer.getState().playNext(track), toast(`“${track.title}” plays next`)))}>Play Next</button>
+                    <button className={item} onClick={act(() => (usePlayer.getState().addToQueue(track), toast(`Added “${track.title}” to queue`)))}>Add to Queue</button>
+                  </>
+                )}
                 <button className={item} onClick={() => setOpen("library")}>
                   <Icon name={saved ? "check" : "plus"} className="size-4 text-[var(--accent)]" />
                   {saved ? "In Library" : "Add to Library"} <Icon name="right" className="ml-auto size-4" />

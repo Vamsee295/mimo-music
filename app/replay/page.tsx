@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useLibrary } from "@/lib/library";
-import { RANGES, dayOf, replay, type Range } from "@/lib/replay";
+import { RANGES, heardSeconds, hm, rangeStart, replay, type Range } from "@/lib/replay";
 import { Icon } from "@/components/Icon";
 import { PageHeader, PlayShuffle } from "@/components/ui";
 import { shareImage } from "@/lib/native";
@@ -12,9 +12,13 @@ import { replayCard } from "@/lib/replayCard";
 export default function ReplayPage() {
   const log = useLibrary((s) => s.playLog);
   const meta = useLibrary((s) => s.playMeta);
+  const listening = useLibrary((s) => s.listening);
   const [range, setRange] = useState<Range>("month");
-  const days = RANGES.find((r) => r[0] === range)![2];
-  const data = replay(log, meta, days === Infinity ? 0 : dayOf() - days + 1);
+  const counted = replay(log, meta, rangeStart(range));
+  // Minutes: every second you listened (skips too), the same total Account shows. The play log only has songs that
+  // played 30s+, so on its own it came out lower. (This week: only the play log has days.)
+  const heard = heardSeconds(listening, range);
+  const data = { ...counted, minutes: Math.max(counted.minutes, heard === null ? 0 : Math.floor(heard / 60)) };
   const songs = data.songs.slice(0, 25);
   const artists = data.artists.slice(0, 10);
   const maxArtist = artists[0]?.n ?? 1;
@@ -46,13 +50,13 @@ export default function ReplayPage() {
           <div className="mb-8 grid grid-cols-3 gap-3">
             {(
               [
-                ["Minutes", data.minutes],
+                ["Listened", hm(data.minutes)],
                 ["Plays", data.plays],
                 ["Artists", data.artists.length],
               ] as const
             ).map(([label, n]) => (
               <div key={label} className="brut rounded-2xl bg-card p-4 text-center">
-                <p className="display text-[36px]">{n}</p>
+                <p className="display whitespace-nowrap text-[clamp(24px,7.5vw,36px)]">{n}</p>
                 <p className="label-cond text-[13px] text-ink/55">{label}</p>
               </div>
             ))}
@@ -84,7 +88,7 @@ export default function ReplayPage() {
                 </span>
                 <span className="shrink-0 text-right font-mono text-xs text-ink/50">
                   {n} {n === 1 ? "play" : "plays"}
-                  {s.minutes > 0 && <span className="block">{s.minutes} min</span>}
+                  {s.minutes > 0 && <span className="block">{hm(s.minutes)}</span>}
                 </span>
               </li>
             ))}
@@ -100,7 +104,7 @@ export default function ReplayPage() {
                     <span>{name}</span>
                     <span className="text-ink/40">
                       {n} {n === 1 ? "play" : "plays"}
-                      {minutes > 0 && ` · ${minutes} min`}
+                      {minutes > 0 && ` · ${hm(minutes)}`}
                     </span>
                   </div>
                   <div className="mt-1 h-3 overflow-hidden rounded-full border-2 border-[var(--line)]">

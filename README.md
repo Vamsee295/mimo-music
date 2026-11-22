@@ -1,11 +1,14 @@
 <div align="center">
 
-<img src="app/icon.svg" width="96" alt="Mimo logo" />
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.svg" />
+  <img src="docs/readme/banner-light.svg" width="100%" alt="Mimo — music, everywhere" />
+</picture>
 
-# Mimo
+<br/>
 
-**Music, everywhere.** A personal music player with the polish of Apple Music and Spotify.
-<br/>Every chart, every album, every artist. Free, no ads, no accounts. Runs in the browser and as an Android app.
+**Every chart, every album, every artist. Free, no ads, no accounts.**
+<br/>A music player with the polish of Spotify and Apple Music — in the browser and as an Android app.
 
 <br/>
 
@@ -13,25 +16,21 @@
 ![React](https://img.shields.io/badge/React-19-191614?style=for-the-badge&logo=react&logoColor=f5efe6)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5-191614?style=for-the-badge&logo=typescript&logoColor=f5efe6)
 ![Tailwind](https://img.shields.io/badge/Tailwind-4-191614?style=for-the-badge&logo=tailwindcss&logoColor=f5efe6)
-![Capacitor](https://img.shields.io/badge/Android-Capacitor_8-c8603a?style=for-the-badge&logo=android&logoColor=f5efe6)
+![Android](https://img.shields.io/badge/Android-Capacitor_8-c8603a?style=for-the-badge&logo=android&logoColor=f5efe6)
+![Supabase](https://img.shields.io/badge/Realtime-Supabase-2f6f73?style=for-the-badge&logo=supabase&logoColor=f5efe6)
 
-[**Features**](#-features) · [**Screenshots**](#-screenshots) · [**Quick start**](#-quick-start) · [**Android app**](#-android-app) · [**How it works**](#-how-it-works) · [**Project map**](#-project-map)
+<sub>
+
+[**Features**](#-features) &nbsp;·&nbsp; [**Listen Together**](#-listen-together) &nbsp;·&nbsp; [**Quick start**](#-quick-start) &nbsp;·&nbsp; [**Android**](#-android-app) &nbsp;·&nbsp; [**How it works**](#-how-it-works) &nbsp;·&nbsp; [**Project map**](#%EF%B8%8F-project-map)
+
+</sub>
 
 </div>
 
 <br/>
 
-## 📸 Screenshots
-
-<div align="center">
-
-| Home | New this week | Search | Dark theme |
-|:---:|:---:|:---:|:---:|
-| <img src="docs/screenshots/home-mobile.png" width="200" alt="Home" /> | <img src="docs/screenshots/new-mobile.png" width="200" alt="New this week" /> | <img src="docs/screenshots/search-mobile.png" width="200" alt="Search" /> | <img src="docs/screenshots/home-dark.png" width="200" alt="Dark theme" /> |
-
-<img src="docs/screenshots/home-desktop.png" width="820" alt="Mimo on desktop" />
-
-</div>
+> [!TIP]
+> **No sign-up, no server.** Your library, likes, playlists and listening stats live on your device. Open it and press play.
 
 <br/>
 
@@ -39,52 +38,80 @@
 
 <table>
 <tr>
-<td width="50%" valign="top">
+<td width="33%" valign="top">
 
 ### 🎧 Listen
-- **Full songs** through YouTube, with your own free API key
-- **30-second previews** without a key, so it works from minute one
-- **Now Playing:** cover art first, swipe to the video; colours tinted from the artwork
-- **Synced lyrics** with fallbacks, so most songs have them
-- **Autoplay:** when the queue ends it keeps going with more by the **same music director**
-- **Sleep timer**, shuffle, repeat, and a queue you can swipe and drag
+Full songs with your own free YouTube key, 30-second previews without one. Synced lyrics that blur the lines you're not on, a sleep timer that fades out, and your own music files with crossfade, loudness levelling and an equalizer.
 
 </td>
-<td width="50%" valign="top">
+<td width="33%" valign="top">
 
-### 📚 Collect
-- **Library** in a Spotify-style grid: playlists, albums, artists
-- **Long-press / right-click menu:** play, edit, pin to top, delete, remove
-- **Playlists** with your own cover photo and description
-- **Liked Songs**, **Recently Played**, and **Your Music** (your own audio files, fully offline)
-- **Made for You:** Daily Mixes from your top artists
-- **Backup & restore** to a file (your API key is never included)
+### 🔎 Discover
+Search with a **Top result** card and **Songs · Artists · Albums** filters. Artist pages with full-bleed photos, an About card and every song they've released. Charts for India and beyond.
+
+</td>
+<td width="33%" valign="top">
+
+### 💛 For you
+**New for You** from the artists you play, **Daily Mixes**, Trending, and an Autoplay that keeps going with the same music director when your queue runs out.
 
 </td>
 </tr>
 <tr>
-<td width="50%" valign="top">
+<td width="33%" valign="top">
 
-### 🌏 Discover
-- Apple's charts and catalogue for **India and other countries**
-- Hot tracks, top albums, new this week, genre shelves
-- Artist pages with photos, bios, and full discographies
-- Monthly listening stats on your Account page
+### 📚 Library
+Playlists with your own covers, Liked Songs, albums and artists in a Spotify-style grid. Long-press for every action. **Import any public Spotify playlist** in one paste.
 
 </td>
-<td width="50%" valign="top">
+<td width="33%" valign="top">
+
+### 🔁 Replay
+Your top songs and artists for **this week, month, year or all time**, listening time in hours, and a shareable Replay card. Scrobble to **ListenBrainz** if you like.
+
+</td>
+<td width="33%" valign="top">
 
 ### 🎨 Feel
-- Cream **Editorial** and **Dark** themes, plus accent colours
-- Animated launch screen, page slides, press feedback, haptics
-- The mini player and tab bar stay fixed while pages slide
-- Built phone-first; a sidebar layout on desktop
+Cream **Editorial** and **Dark** themes with any accent colour. Page slides, a swipe-down player, haptics, and a back bar that turns solid as you scroll.
 
 </td>
 </tr>
 </table>
 
-> Everything is saved **on your device**. There are no accounts and no server, and nothing is tracked.
+<br/>
+
+## 🎉 Listen Together
+
+Start a party, share a six-letter code, and up to **10 friends** hear the same song at the same second — each phone plays it itself, so nothing heavy goes over the network.
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🎛️ The host** picks the music, sees requests come in, and approves them into Up Next with one tap.
+
+**🙋 Guests** send songs from anywhere in the app — search, an album, a swipe — and they land in the host's request list. A guest can pause for a phone call without losing sync.
+
+</td>
+<td width="50%" valign="top">
+
+```mermaid
+sequenceDiagram
+    participant G as 🙋 Guest
+    participant R as ⚡ Realtime
+    participant H as 🎛️ Host
+    H->>R: now playing · position · Up Next
+    R->>G: same song, same second
+    G->>R: request "Kaavaalaa"
+    R->>H: request
+    H->>R: approved → Up Next
+    R->>G: Up Next updated
+```
+
+</td>
+</tr>
+</table>
 
 <br/>
 
@@ -97,21 +124,45 @@ npm install
 npm run dev          # → http://localhost:3000
 ```
 
-**Unlock full songs (5 minutes, free):** open **Settings → Full songs (YouTube)** and paste a YouTube Data API v3 key.
-
 <details>
-<summary><b>🔑 How to get a YouTube API key</b></summary>
+<summary><b>🔑 Unlock full songs — free YouTube key, 5 minutes</b></summary>
 <br/>
 
 1. Create a project at **[Google Cloud Console](https://console.cloud.google.com/projectcreate)** (free, no card)
 2. Enable **[YouTube Data API v3](https://console.cloud.google.com/apis/library/youtube.googleapis.com)**
 3. **[Credentials](https://console.cloud.google.com/apis/credentials)** → *Create credentials* → *API key*
-4. *(Recommended)* Restrict the key to **YouTube Data API v3** only
-5. In Mimo: **Settings → Full songs (YouTube)** → paste → **Test** → **Save settings**
+4. *(Recommended)* Restrict the key to **YouTube Data API v3**
+5. In Mimo: **Settings → Full songs (YouTube)** → paste → **Test** → **Save**
 
-A key starts with `AIza` and is 39 characters long. Each key covers about **99 new songs a day**. Songs you've played before are remembered and cost nothing.
+A key starts with `AIza` and covers about **99 new songs a day**. Songs you've played before are remembered and cost nothing. Illustrated guide: [`docs/Mimo-YouTube-Setup.pdf`](docs/Mimo-YouTube-Setup.pdf)
 
-📄 **The illustrated guide:** [`docs/Mimo-YouTube-Setup.pdf`](docs/Mimo-YouTube-Setup.pdf)
+</details>
+
+<details>
+<summary><b>🎉 Turn on Listen Together</b></summary>
+<br/>
+
+Create a free [Supabase](https://supabase.com) project, then copy `.env.example` to `.env.local` and fill in:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=            # Project Settings → API
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
+```
+
+Only Realtime broadcast and presence are used — no tables, no database setup.
+
+</details>
+
+<details>
+<summary><b>🔗 Connections (optional)</b></summary>
+<br/>
+
+| Connection | What it does | Where |
+|---|---|---|
+| **ListenBrainz** | Scrobbles what you play | Settings → Connections → your user token |
+| **Spotify import** | Turns a public Spotify playlist into a Mimo playlist | Settings → Connections → your own free Spotify app's Client ID + secret |
+
+Tokens stay on your device and are left out of backups.
 
 </details>
 
@@ -123,40 +174,42 @@ A key starts with `AIza` and is 39 characters long. Each key covers about **99 n
 npm run apk          # → android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Copy `app-debug.apk` to your phone and open it. Allow "install unknown apps" if Android asks.
+Copy the APK to your phone and open it (allow *install unknown apps* if asked).
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+**🌙 Built for the pocket**
+- Keeps playing with the screen off
+- Lock-screen and notification controls with a seek bar, art and ⏮ ⏯ ⏭
+- Recovers by itself after a dropped signal or Android killing the page
+- **Save mobile data** mode streams the smallest video
+
+</td>
+<td width="50%" valign="top">
 
 <details>
-<summary><b>🛠️ What the build needs and does</b></summary>
+<summary><b>🛠️ Build requirements</b></summary>
 <br/>
 
-**Needs:** JDK 21 and the Android SDK. Set the SDK path in `android/local.properties`, using forward slashes:
+JDK 21 and the Android SDK. Point Gradle at the SDK in `android/local.properties` (not committed):
 
 ```properties
 sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk
 ```
 
-**Does:** exports the site as static files (`MIMO_EXPORT=1` → `out/`), copies them into the Android project (`cap sync`), and runs Gradle.
-
 | Command | Result |
 |---|---|
 | `npm run apk` | Full build → installable APK |
-| `npm run build:app` | Export + sync only (no Gradle) |
-| `npx cap open android` | Opens the project in Android Studio |
+| `npm run build:app` | Static export + sync, no Gradle |
+| `npx cap open android` | Open in Android Studio |
 
 </details>
 
-<details>
-<summary><b>📲 What the Android app adds</b></summary>
-<br/>
-
-- **Plays with the screen off:** a media foreground service plus wake and Wi-Fi locks
-- **"Now playing" notification and lock screen** with album art, a **draggable seek bar**, and ⏮ ⏯ ⏭
-- **Back button** closes menus and Now Playing first, and minimises the app on Home
-- **Status bar** follows the theme, and **backups** open the Android share sheet
-
-Native code: [`android/app/src/main/java/com/mimo/music/`](android/app/src/main/java/com/mimo/music/)
-
-</details>
+</td>
+</tr>
+</table>
 
 <br/>
 
@@ -164,22 +217,24 @@ Native code: [`android/app/src/main/java/com/mimo/music/`](android/app/src/main/
 
 ```mermaid
 flowchart LR
-    A["🔎 Search / Charts<br/>Apple iTunes API"] --> B["🎵 Song picked"]
+    A["🔎 Search · Charts<br/><sub>Apple iTunes API</sub>"] --> B(("🎵"))
     B --> C{"YouTube key?"}
-    C -- yes --> D["Find the video<br/>YouTube Data API · cached"]
-    D --> E["▶️ Full song<br/>YouTube player, hidden"]
-    C -- no --> F["▶️ 30s preview<br/>Apple audio"]
-    B -. queue ends .-> G["📻 Autoplay<br/>same music director"]
+    C -- yes --> D["Match the video<br/><sub>title + length checks · cached</sub>"]
+    D --> E["▶️ Full song<br/><sub>hidden YouTube player</sub>"]
+    C -- no --> F["▶️ 30s preview<br/><sub>Apple audio</sub>"]
+    B -. queue ends .-> G["📻 Autoplay<br/><sub>same music director</sub>"]
     G --> B
+    B --> H["🎤 Lyrics<br/><sub>LRCLIB</sub>"]
 ```
 
-| Piece | Source |
+| Piece | Comes from |
 |---|---|
 | Catalogue, charts, artwork | Apple's public iTunes Search & RSS feeds |
-| Full-length audio | YouTube IFrame player (your own API key) |
-| Lyrics | LRCLIB, synced where available |
-| Your Music | Your own files, stored in IndexedDB |
-| Library, settings, history | `localStorage` (zustand, persisted) |
+| Full-length audio | YouTube IFrame player, with your own key |
+| Artist photos · bios | Deezer, then Wikipedia |
+| Lyrics | LRCLIB (synced where available) |
+| Listen Together | Supabase Realtime (broadcast + presence) |
+| Library, settings, stats | On-device storage (zustand, persisted) |
 
 <br/>
 
@@ -191,16 +246,15 @@ flowchart LR
 
 | Path | What |
 |---|---|
-| `app/` | Pages: Home, New, Search, Library, Album, Artist, Playlist, Liked, Account, Settings |
-| `components/PlayerBar.tsx` | Player engine (YouTube + local audio), mini player, Now Playing, queue, lyrics |
-| `components/LibraryGrid.tsx` | Library grid with the long-press / right-click menu |
-| `components/Splash.tsx` | Animated launch screen (CSS in `app/globals.css`) |
-| `lib/api.ts` | iTunes catalogue · `lib/youtube.ts` video matching and key checks |
-| `lib/radio.ts` | Autoplay built around the music director |
-| `lib/library.ts` · `lib/store.ts` | Saved library and settings · player queue |
-| `lib/local.ts` · `lib/backup.ts` | Your Music (IndexedDB) · backup format and validation |
-| `lib/native.ts` | Android bridge: back button, status bar, notification, sharing |
-| `docs/` | Audits, the YouTube setup PDF (`node docs/guide/build.mjs` rebuilds it), screenshots |
+| `app/` | Pages: Home, New, Search, Library, Album, Artist, Playlist, Party, Replay, Account, Settings |
+| `components/PlayerBar.tsx` | Player engine, mini player, Now Playing, queue, lyrics |
+| `components/BackButton.tsx` | The floating back bar on detail pages |
+| `lib/store.ts` · `lib/library.ts` | Player queue · saved library and settings |
+| `lib/youtube.ts` · `lib/api.ts` | Video matching · iTunes catalogue |
+| `lib/party.ts` | Listen Together: sync, requests, rejoin |
+| `lib/replay.ts` · `lib/forYou.ts` | Replay stats · daily picks |
+| `lib/artistPhoto.ts` · `lib/topResult.ts` | Artist photos · search's Top result |
+| `lib/native.ts` · `android/` | Android bridge and native media service |
 
 </details>
 
@@ -213,19 +267,24 @@ npx tsc --noEmit && npx eslint .
 for f in lib/*.check.ts; do npx tsx "$f"; done
 ```
 
-The self-checks cover YouTube matching, the player store, Your Music, backups, autoplay, artwork colours, lyrics and recents.
+Small self-checks cover the player queue and repeat, video matching, party sync and guest requests, Replay periods, the Top result, artist-photo matching, backups, lyrics and more.
 
 </details>
 
 <br/>
 
-## ⚠️ Note
+## 🔒 Privacy
 
-Mimo is a **personal project**. The Android app hides the YouTube player and keeps it playing in the background. That's fine for your own phone, but it goes against YouTube's API terms, so this app isn't meant for the Play Store. Music belongs to its artists and labels. Mimo hosts no audio.
+- **No accounts, no analytics, no server of our own.** Everything you do stays on your device.
+- **Your keys stay yours.** API keys and tokens are kept locally and never written into backups.
+- **Listen Together** sends only what's playing and song requests, to people with your code.
+
+> [!NOTE]
+> Mimo is a **personal project**. It plays YouTube in a hidden player and keeps it going in the background, which suits your own phone but not YouTube's API terms — so it isn't meant for the Play Store. Music belongs to its artists and labels; Mimo hosts no audio.
 
 <div align="center">
 <br/>
-<img src="app/icon.svg" width="28" alt="" />
+<img src="app/icon.svg" width="30" alt="" />
 <br/>
-<sub>Made with ♥ in India · <b>Mimo</b>, music everywhere.</sub>
+<sub><b>Mimo</b> · music, everywhere · made with ♥ in India</sub>
 </div>

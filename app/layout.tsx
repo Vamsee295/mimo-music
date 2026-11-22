@@ -7,6 +7,7 @@ import { Toaster } from "@/components/Swipe";
 import { AskDialog } from "@/components/Ask";
 import { Splash } from "@/components/Splash";
 import { PageTransition } from "@/components/PageTransition";
+import { BackButton } from "@/components/BackButton";
 import "./globals.css";
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
@@ -49,6 +50,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <PageTransition>{children}</PageTransition>
           </Suspense>
         </main>
+        <Suspense>
+          <BackButton />
+        </Suspense>
         <PlayerBar />
         <Toaster />
         <AskDialog />

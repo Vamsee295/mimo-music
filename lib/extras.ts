@@ -192,10 +192,3 @@ export function getBio(artist: string): Promise<Bio | null> {
   });
 }
 
-/** A photo of the artist, from their Wikipedia page — only when that page is clearly about a musician
- *  (a same-named actor or place would put the wrong face on the artist). null → show the monogram. */
-export async function artistPhoto(artist: string): Promise<string | null> {
-  const bio = await getBio(artist).catch(() => null);
-  if (!bio?.image) return null;
-  return /\b(singer|composer|musician|rapper|band|songwriter|vocalist|music director|playback|producer|DJ|duo|group)\b/i.test(bio.extract) ? bio.image : null;
-}
