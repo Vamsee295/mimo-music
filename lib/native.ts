@@ -110,9 +110,15 @@ type MimoMediaPlugin = {
   seek(o: { position: number }): Promise<void>;
   setVolume(o: { volume: number }): Promise<void>;
   unload(): Promise<void>;
+  takeResume(): Promise<{ resume: boolean }>;
   addListener(event: "action", fn: (a: MediaAction) => void): Promise<PluginListenerHandle>;
 };
 const MimoMedia = registerPlugin<MimoMediaPlugin>("MimoMedia");
+
+/** Was music playing when Android reclaimed the page behind another app? (MainActivity rebuilds it when Mimo is
+ *  opened again; the new page carries on.) Answered once per page; false on the web. */
+export const pageWasLost = (): Promise<boolean> =>
+  isNative() ? MimoMedia.takeResume().then((r) => r.resume, () => false) : Promise.resolve(false);
 
 /**
  * Lock screen / notification / Bluetooth controls with a seek bar, like Spotify. Android only; null on the web

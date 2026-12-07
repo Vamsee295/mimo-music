@@ -83,7 +83,9 @@ public class MimoMediaPlugin extends Plugin {
     /** downloads, one at a time, apart from `io` so a song download never delays playback lookups */
     private final ExecutorService dl = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
-    private boolean serviceRunning = false;
+    // the notification is up (cleared by stop()). Whether the playback service runs is MimoPlaybackService.running:
+    // the service's own state, which survives this plugin being rebuilt with the screen (see handleOnDestroy)
+    private boolean shown = false;
 
     private String title = "", artist = "", album = "", artUrl = "";
     private boolean liked = false; // the current song is in Liked Songs (♥ in the notification)
@@ -143,6 +145,51 @@ public class MimoMediaPlugin extends Plugin {
     }
 
     /** Notification buttons arrive here via MimoActionReceiver. */
+    /** the page (and the player inside it) is gone until MainActivity rebuilds it on screen */
+    static volatile boolean pageLost = false;
+
+    /**
+     * Android reclaimed the page's memory while Mimo was behind another app. Nothing can play until the page is
+     * rebuilt, and a page rebuilt off screen can't start audio, so MainActivity waits until Mimo is opened. Until
+     * then say so honestly: paused, and the notification's play button opens Mimo, which continues the song.
+     */
+    static void onPageLost() {
+        pageLost = true;
+        final MimoMediaPlugin p = instance;
+        if (p == null) return;
+        p.main.post(() -> {
+            resumeOnReturn = resumeOnReturn || p.playing;
+            p.playing = false;
+            p.holdLocks(false);
+            if (p.session != null) p.applySession();
+            if (p.shown) p.show();
+        });
+    }
+
+    /**
+     * Mimo is on screen: if the playback service isn't in the foreground (Android refused it earlier, e.g. while the
+     * phone was locked, or from the background), start it now that it's allowed. Without it, Android treats a
+     * playing Mimo as a cached app and is the first to close it when another app needs memory.
+     */
+    static void ensureService() {
+        final MimoMediaPlugin p = instance;
+        if (p == null) return;
+        p.main.post(() -> {
+            if (p.shown && !MimoPlaybackService.running && current != null) p.show();
+        });
+    }
+
+    /** music was playing when the page died: the rebuilt page carries on (asked once, via takeResume) */
+    private static volatile boolean resumeOnReturn = false;
+
+    @PluginMethod
+    public void takeResume(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("resume", resumeOnReturn);
+        resumeOnReturn = false;
+        call.resolve(r);
+    }
+
     static void onNotificationButton(String action) {
         if (instance == null) return;
         if (ACTION_PREV.equals(action)) instance.emit("prev", -1);
@@ -157,6 +204,7 @@ public class MimoMediaPlugin extends Plugin {
     }
 
     private void applyUpdate(PluginCall call) {
+        pageLost = false; // a page is talking to us again
         title = call.getString("title", "");
         artist = call.getString("artist", "");
         album = call.getString("album", "");
@@ -207,10 +255,8 @@ public class MimoMediaPlugin extends Plugin {
         playing = false;
         holdLocks(false);
         if (session != null) session.setActive(false);
-        if (serviceRunning) {
-            getContext().stopService(new Intent(getContext(), MimoPlaybackService.class));
-            serviceRunning = false;
-        }
+        shown = false;
+        if (MimoPlaybackService.running) getContext().stopService(new Intent(getContext(), MimoPlaybackService.class));
         call.resolve();
     }
 
@@ -256,22 +302,31 @@ public class MimoMediaPlugin extends Plugin {
             .setOngoing(playing)
             .addAction(liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline, liked ? "Unlove" : "Love", button(ACTION_LIKE, 4))
             .addAction(android.R.drawable.ic_media_previous, "Previous", button(ACTION_PREV, 1))
-            .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play", button(ACTION_TOGGLE, 2))
+            .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play",
+                pageLost && openApp != null ? openApp : button(ACTION_TOGGLE, 2)) // page gone: ▶ opens Mimo, which continues
             .addAction(android.R.drawable.ic_media_next, "Next", button(ACTION_NEXT, 3))
             .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
                 .setMediaSession(session.getSessionToken())
                 .setShowActionsInCompactView(1, 2, 3)); // compact: ⏮ ⏯ ⏭ (♥ shows when expanded)
         current = b.build();
-        if (!serviceRunning) {
-            ContextCompat.startForegroundService(ctx, new Intent(ctx, MimoPlaybackService.class));
-            serviceRunning = true;
-            askBatteryExemption();
-        } else {
+        shown = true;
+        if (!MimoPlaybackService.running) {
             try {
-                ctx.getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, current);
-            } catch (SecurityException ignored) {
-                // notifications turned off for Mimo: playback still continues
+                ContextCompat.startForegroundService(ctx, new Intent(ctx, MimoPlaybackService.class));
+                askBatteryExemption();
+                return; // the service posts the notification as it starts
+            } catch (RuntimeException notAllowed) {
+                // Android 12+ refuses to start a foreground service while Mimo is in the background
+                // (ForegroundServiceStartNotAllowedException). Uncaught, that crashed the whole app, e.g. when the
+                // page restarted behind another app after Android reclaimed its memory. Post the notification on its
+                // own instead; the next update made while Mimo is allowed (opened, or a notification button) starts
+                // the service again.
             }
+        }
+        try {
+            ctx.getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, current);
+        } catch (SecurityException ignored) {
+            // notifications turned off for Mimo: playback still continues
         }
     }
 
@@ -981,7 +1036,7 @@ public class MimoMediaPlugin extends Plugin {
                 if (!url.equals(artUrl) || result == null) return; // song changed meanwhile
                 art = result;
                 applySession();
-                if (serviceRunning) show();
+                if (shown) show();
                 MimoWidget.refresh(getContext(), title, artist, playing, art, true);
             });
         });
@@ -998,7 +1053,11 @@ public class MimoMediaPlugin extends Plugin {
         MimoWidget.refresh(getContext(), title, artist, false, null, false); // app closed: the widget's buttons open it
         releaseEq();
         main.removeCallbacks(fade);
-        if (serviceRunning) getContext().stopService(new Intent(getContext(), MimoPlaybackService.class));
+        // The screen being rebuilt (MainActivity.recreate() after Android reclaimed the page's memory) is not the app
+        // closing: keep the playback service, or Mimo loses its protection exactly when memory is tight, and the new
+        // page would have to restart the service from the background, which Android refuses.
+        boolean rebuilding = MainActivity.rebuilding || (getActivity() != null && getActivity().isChangingConfigurations());
+        if (!rebuilding && MimoPlaybackService.running) getContext().stopService(new Intent(getContext(), MimoPlaybackService.class));
         io.shutdownNow();
         dl.shutdownNow();
         instance = null;

@@ -17,7 +17,7 @@ import { listenAfter, scrobble } from "@/lib/scrobble";
 import { bindPlayer, broadcastNow, isGuest, partyVideo, resumeParty, useParty } from "@/lib/party";
 import { useShallow } from "zustand/react/shallow";
 import { useData } from "@/lib/useData";
-import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, setStatusBarHidden, type Stream } from "@/lib/native";
+import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, pageWasLost, setStatusBarHidden, type Stream } from "@/lib/native";
 import { isBackground, useForeground } from "@/lib/appState";
 import { rankPicks } from "@/lib/taste";
 import { director, radioAfter } from "@/lib/radio";
@@ -41,6 +41,9 @@ const resumeAfterCrash = (() => {
     return false;
   }
 })();
+// The page died behind another app while music played, and Mimo rebuilt it when you came back (minutes later,
+// so the 20 s check above can't tell): the Android side remembers and says so once.
+const resumeAfterLoss = typeof window === "undefined" ? Promise.resolve(false) : pageWasLost();
 const safeSet = (k: string, v: string) => {
   try {
     localStorage.setItem(k, v);
@@ -356,7 +359,10 @@ export function PlayerBar() {
       reopened.current = true;
       const saved = savedPosition();
       if (saved?.id === cur.id) at = saved.t;
-      if (resumeAfterCrash && saved?.id === cur.id && !usePlayer.getState().playing) usePlayer.getState().setPlaying(true);
+      if (saved?.id === cur.id && !usePlayer.getState().playing) {
+        if (resumeAfterCrash) usePlayer.getState().setPlaying(true);
+        else resumeAfterLoss.then((yes) => yes && usePlayer.getState().setPlaying(true));
+      }
     }
     streamKey.current = src.stream?.key ?? "";
     if (src.yt) {
