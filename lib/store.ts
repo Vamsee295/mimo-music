@@ -76,6 +76,7 @@ const shuffled = <T,>(a: T[]) => {
 type GuestGuard = { request: (t: Track) => void; refuse: () => void };
 let guest: GuestGuard | null = null;
 export const setGuestGuard = (g: GuestGuard | null) => void (guest = g);
+export const guestActive = () => guest !== null;
 
 export const usePlayer = create<State & Actions>()(
   persist(

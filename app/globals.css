@@ -296,23 +296,19 @@ body:has(button[aria-label="Close menu"]) .mini-player {
   }
 }
 
-/* swipe-action confirmation: drop in, hold, fade */
+/* toast: rises in above the mini player, slips back down when done (timer-driven, see Swipe.tsx) */
 .toast {
-  animation: toast 1.9s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: toast-in 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
-@keyframes toast {
-  0% {
+.toast-out {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.18s, transform 0.18s;
+}
+@keyframes toast-in {
+  from {
     opacity: 0;
-    transform: translate(-50%, -12px);
-  }
-  12%,
-  80% {
-    opacity: 1;
-    transform: translate(-50%, 0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(-50%, -6px);
+    transform: translateY(14px) scale(0.96);
   }
 }
 

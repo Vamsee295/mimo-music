@@ -1,7 +1,8 @@
 "use client";
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { create } from "zustand";
 import { Icon, type IconName } from "./Icon";
+import { guestActive, usePlayer, type Track } from "@/lib/store";
 
 const TRIGGER = 90; // px of drag needed to fire the action
 const START = 10; // px before we decide it's a sideways drag (not a tap or a scroll)
@@ -139,26 +140,71 @@ export function Swipe({
   );
 }
 
-// ── tiny toast for confirming swipe actions ──
-const useToast = create<{ msg: string; n: number; show: (m: string) => void }>((set) => ({
+// ── toast: a bar above the mini player (Spotify-style), optional cover + Undo ──
+// Hidden by a timer, not by animationend: with reduced motion the animation lasts 1 ms and the toast vanished.
+type ToastOpts = { art?: string; undo?: () => void };
+const useToast = create<{ msg: string; opts: ToastOpts; n: number; show: (m: string, o?: ToastOpts) => void }>((set) => ({
   msg: "",
+  opts: {},
   n: 0,
-  show: (msg) => set((s) => ({ msg, n: s.n + 1 })),
+  show: (msg, opts = {}) => set((s) => ({ msg, opts, n: s.n + 1 })),
 }));
-export const toast = (m: string) => useToast.getState().show(m);
+export const toast = (m: string, o?: ToastOpts) => useToast.getState().show(m, o);
+
+/** Play next / Add to queue with a toast, Undo, a buzz and a bump on the mini player. */
+export function queueSong(t: Track, next: boolean) {
+  const p = usePlayer.getState();
+  if (guestActive()) return next ? p.playNext(t) : p.addToQueue(t); // party guest: becomes a request, with its own toast
+  const pos = p.index < 0 ? -1 : next ? p.index + 1 : p.index + 1 + p.manual;
+  if (next) p.playNext(t);
+  else p.addToQueue(t);
+  navigator.vibrate?.(12);
+  document.querySelector("[data-mini]")?.animate([{ transform: "scale(1)" }, { transform: "scale(1.04)" }, { transform: "scale(1)" }], { duration: 280, easing: "ease-out" });
+  toast(next ? `“${t.title}” plays next` : `Added “${t.title}” to queue`, {
+    art: t.art,
+    undo:
+      pos < 0
+        ? undefined
+        : () => {
+            const s = usePlayer.getState();
+            const i = s.queue[pos]?.id === t.id ? pos : s.queue.findLastIndex((x, j) => j > s.index && x.id === t.id);
+            if (i > s.index) s.removeAt(i);
+          },
+  });
+}
 
 export function Toaster() {
-  const { msg, n } = useToast();
-  const [hidden, setHidden] = useState<number>(0);
-  if (!msg || hidden === n) return null;
+  const { msg, opts, n } = useToast();
+  const [gone, setGone] = useState(0); // n of the toast that finished
+  const [leaving, setLeaving] = useState(0);
+  useEffect(() => {
+    if (!n) return;
+    const ms = opts.undo ? 3500 : 2200;
+    const a = setTimeout(() => setLeaving(n), ms);
+    const b = setTimeout(() => setGone(n), ms + 200);
+    return () => (clearTimeout(a), clearTimeout(b));
+  }, [n, opts]);
+  if (!msg || gone === n) return null;
   return (
     <div
       key={n}
       role="status"
-      onAnimationEnd={() => setHidden(n)}
-      className="toast brut label-cond pointer-events-none fixed left-1/2 top-[calc(1rem+env(safe-area-inset-top))] z-[70] max-w-[90vw] truncate rounded-full bg-ink px-5 py-2 text-[15px] text-paper"
+      className={`toast ${leaving === n ? "toast-out" : ""} brut pointer-events-none fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] z-[75] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink py-2 pl-2 pr-3 text-[14px] text-paper md:bottom-[108px]`}
     >
-      {msg}
+      {opts.art && <img src={opts.art.replace("600x600", "100x100")} alt="" className="size-9 shrink-0 rounded-lg" />}
+      <span className={`min-w-0 flex-1 truncate ${opts.art ? "" : "pl-2"}`}>{msg}</span>
+      {opts.undo && (
+        <button
+          onClick={() => {
+            opts.undo?.();
+            setGone(n);
+            toast("Removed from queue");
+          }}
+          className="tap pointer-events-auto shrink-0 px-2 py-1.5 text-[13px] font-bold uppercase tracking-wide text-[var(--accent)]"
+        >
+          Undo
+        </button>
+      )}
     </div>
   );
 }

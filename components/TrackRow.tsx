@@ -6,7 +6,7 @@ import { useLibrary } from "@/lib/library";
 import { usePlayer, type Track } from "@/lib/store";
 import { Icon } from "./Icon";
 import { Explicit } from "./ui";
-import { Swipe, toast } from "./Swipe";
+import { Swipe, queueSong, toast } from "./Swipe";
 import { LibraryPicker } from "./AddToLibrary";
 import { canDownload, download, removeDownload, useDownloading } from "@/lib/downloads";
 import { requestSong, useParty } from "@/lib/party";
@@ -60,8 +60,8 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
                 {/* party guests: the host picks the songs, so "Send to party" below replaces these */}
                 {!guest && (
                   <>
-                    <button className={item} onClick={act(() => (usePlayer.getState().playNext(track), toast(`“${track.title}” plays next`)))}>Play Next</button>
-                    <button className={item} onClick={act(() => (usePlayer.getState().addToQueue(track), toast(`Added “${track.title}” to queue`)))}>Add to Queue</button>
+                    <button className={item} onClick={act(() => queueSong(track, true))}>Play Next</button>
+                    <button className={item} onClick={act(() => queueSong(track, false))}>Add to Queue</button>
                   </>
                 )}
                 <button className={item} onClick={() => setOpen("library")}>
@@ -138,15 +138,7 @@ export function TrackRow({
       label={playNextOnSwipe ? "Play next" : "Add to queue"}
       icon="queue"
       tone="note"
-      onSwipe={() => {
-        if (playNextOnSwipe) {
-          usePlayer.getState().playNext(track);
-          toast(`“${track.title}” plays next`);
-        } else {
-          usePlayer.getState().addToQueue(track);
-          toast(`Added “${track.title}” to queue`);
-        }
-      }}
+      onSwipe={() => queueSong(track, playNextOnSwipe)}
     >
     <div
       className={`group grid items-center gap-3 border-b-2 border-dashed border-ink/12 px-2 py-2 hover:bg-ink/[0.05] ${album ? "grid-cols-[2rem_1fr_2rem_3rem_2rem]" : "grid-cols-[1fr_2rem_3rem_2rem] lg:grid-cols-[1fr_1fr_2rem_3rem_2rem]"}`}

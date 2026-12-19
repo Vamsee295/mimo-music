@@ -10,7 +10,7 @@ import { usePlayer } from "@/lib/store";
 import { pickTop, type Top } from "@/lib/topResult";
 import { TrackList } from "@/components/TrackRow";
 import { Icon } from "@/components/Icon";
-import { Swipe, toast } from "@/components/Swipe";
+import { Swipe, queueSong } from "@/components/Swipe";
 import { AlbumCard, ErrorNote, PageHeader, Section, Shelf, Skeleton } from "@/components/ui";
 
 export default function SearchPage() {
@@ -293,15 +293,7 @@ function RecentSearches({ onQuery }: { onQuery: (q: string) => void }) {
                   label={playNextOnSwipe ? "Play next" : "Add to queue"}
                   icon="queue"
                   tone="note"
-                  onSwipe={() => {
-                    if (playNextOnSwipe) {
-                      usePlayer.getState().playNext(r.track);
-                      toast(`“${r.track.title}” plays next`);
-                    } else {
-                      usePlayer.getState().addToQueue(r.track);
-                      toast(`Added “${r.track.title}” to queue`);
-                    }
-                  }}
+                  onSwipe={() => queueSong(r.track, playNextOnSwipe)}
                 >
                   {row}
                 </Swipe>

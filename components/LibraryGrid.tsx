@@ -12,7 +12,7 @@ import { usePlayer, type Track } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
 import { Mosaic } from "./ui";
 import { askConfirm } from "./Ask";
-import { toast } from "./Swipe";
+import { queueSong, toast } from "./Swipe";
 import { MoodCover } from "./MoodPage";
 import { MOODS, loadMood, type MoodId } from "@/lib/moods";
 
@@ -165,8 +165,8 @@ export function LibraryGrid() {
       ),
       acts: [
         { label: "Play", icon: "play", run: () => usePlayer.getState().playList(lib.songs, i) },
-        { label: "Play next", icon: "queue", run: () => (usePlayer.getState().playNext(t), toast(`“${t.title}” plays next`)) },
-        { label: "Add to queue", icon: "list", run: () => (usePlayer.getState().addToQueue(t), toast(`Added “${t.title}” to queue`)) },
+        { label: "Play next", icon: "queue", run: () => queueSong(t, true) },
+        { label: "Add to queue", icon: "list", run: () => queueSong(t, false) },
         {
           label: lib.liked.some((x) => x.id === t.id) ? "Unlove" : "Love",
           icon: lib.liked.some((x) => x.id === t.id) ? "heart" : "heartOutline",
