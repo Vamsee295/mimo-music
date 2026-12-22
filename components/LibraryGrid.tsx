@@ -14,7 +14,7 @@ import { Mosaic } from "./ui";
 import { askConfirm } from "./Ask";
 import { queueSong, toast } from "./Swipe";
 import { MoodCover } from "./MoodPage";
-import { MOODS, loadMood, type MoodId } from "@/lib/moods";
+import { MOODS, loadMood } from "@/lib/moods";
 
 type Kind = "playlist" | "album" | "artist" | "song";
 type Act = { label: string; icon: IconName; run: () => void; danger?: boolean };
@@ -85,7 +85,7 @@ export function LibraryGrid() {
         </div>
       ),
     },
-    ...(Object.keys(MOODS) as MoodId[]).map((id) => ({
+    ...(["study", "sleep"] as const).map((id) => ({
       key: `mood:${id}`,
       kind: "playlist" as const,
       pinned: true,
@@ -96,7 +96,7 @@ export function LibraryGrid() {
       acts: [
         { label: "Play", icon: "play", run: () => loadMood(id).then((ts) => play(ts, true), () => toast("Couldn't load this mix")) },
       ] as Act[],
-      art: (big: boolean) => <MoodCover id={id} big={big} />,
+      art: () => <MoodCover id={id} />,
     })),
     ...lib.playlists.map((p) => ({
       key: `playlist:${p.id}`,

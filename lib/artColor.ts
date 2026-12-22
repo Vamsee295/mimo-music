@@ -2,12 +2,14 @@
 // Colours taken from a cover: Now Playing's backdrop, the album / playlist / artist page tint, the big cards.
 import { useEffect, useState } from "react";
 
-type RGB = [number, number, number];
+export type RGB = [number, number, number];
 
 /** Pure: rgba pixel bytes → the most vivid colour (tested in artColor.check.ts). Weighs saturated,
- *  mid-bright pixels most, so a red poster on a black background gives red, not grey. */
+ *  mid-bright pixels most, so a red poster on a black background gives red, not grey. Only the cover's main hue counts:
+ *  averaging red, teal and gold together gave olive mud. */
 export function vividColor(px: Uint8ClampedArray): RGB | null {
-  let r = 0, g = 0, b = 0, w = 0;
+  const hues = Array.from({ length: 12 }, () => [0, 0, 0, 0]); // 30° each: summed r, g, b, weight
+  let w = 0;
   let ar = 0, ag = 0, ab = 0, n = 0;
   for (let i = 0; i < px.length; i += 4) {
     if (px[i + 3] < 128) continue; // transparent
@@ -17,11 +19,22 @@ export function vividColor(px: Uint8ClampedArray): RGB | null {
     const l = (max + min) / 2;
     const s = max === min ? 0 : l > 0.5 ? (max - min) / (2 - max - min) : (max - min) / (max + min);
     const weight = s * s * (l > 0.12 && l < 0.88 ? 1 : 0.05);
-    r += R * weight; g += G * weight; b += B * weight; w += weight;
+    if (!weight) continue;
+    const d = Math.max(R, G, B) - Math.min(R, G, B);
+    const h = R >= G && R >= B ? ((G - B) / d + 6) % 6 : G >= B ? (B - R) / d + 2 : (R - G) / d + 4;
+    const bin = hues[Math.floor(h * 2) % 12];
+    bin[0] += R * weight; bin[1] += G * weight; bin[2] += B * weight; bin[3] += weight;
+    w += weight;
   }
   if (!n) return null;
   // nearly grey artwork: use its plain average instead of amplifying noise
-  return w > n * 0.02 ? [Math.round(r / w), Math.round(g / w), Math.round(b / w)] : [Math.round(ar / n), Math.round(ag / n), Math.round(ab / n)];
+  if (w > n * 0.02) {
+    // the strongest hue plus its two neighbours
+    const i = hues.reduce((a, c, k) => (c[3] > hues[a][3] ? k : a), 0);
+    const [r, g, b, sum] = [0, 1, 2, 3].map((k) => hues[(i + 11) % 12][k] + hues[i][k] + hues[(i + 1) % 12][k]);
+    return [Math.round(r / sum), Math.round(g / sum), Math.round(b / sum)];
+  }
+  return [Math.round(ar / n), Math.round(ag / n), Math.round(ab / n)];
 }
 
 const luma = ([r, g, b]: RGB) => 0.2126 * r + 0.7152 * g + 0.0722 * b;
@@ -31,8 +44,29 @@ const mix = (a: RGB, b: RGB, k: number) => a.map((v, i) => Math.round(v + (b[i] 
  *  theme), a pale one under black text (light). */
 export function pageTint(rgb: RGB, dark: boolean, max = 52): RGB {
   const l = luma(rgb);
-  if (dark) return l > max ? mix(rgb, [0, 0, 0], 1 - max / l) : rgb;
+  if (dark) {
+    const [r, g, b] = l > max ? mix(rgb, [0, 0, 0], 1 - max / l) : rgb;
+    // yellow turns olive when it gets dark: lean it towards orange, so gold covers give a warm brown page
+    return r >= g && g > b ? [r, Math.min(g, Math.round(b + (r - b) * 0.62)), b] : [r, g, b];
+  }
   return l < 222 ? mix(rgb, [255, 255, 255], (222 - l) / (255 - l)) : rgb;
+}
+
+/** Pure: how much colour there is, 0 (grey) to 255. */
+export const chroma = (c: RGB) => Math.max(...c) - Math.min(...c);
+
+/** Pure: the same colour, stronger. Averages come out muddy, and a muddy page looks grey: the weaker the colour, the
+ *  bigger the push. What's truly grey (black and white covers) stays grey. */
+export const richer = (c: RGB) => {
+  const l = luma(c);
+  const k = chroma(c) < 10 ? 1 : Math.max(1.4, Math.min(5, 90 / chroma(c)));
+  return c.map((v) => Math.round(Math.min(255, Math.max(0, l + (v - l) * k)))) as RGB;
+};
+
+/** Pure: a cover colour → near-white with a hint of it, for the player's buttons and time bar. */
+export function inkTone(rgb: RGB): RGB {
+  const l = luma(rgb);
+  return l < 205 ? mix(rgb, [255, 255, 255], (205 - l) / (255 - l)) : rgb;
 }
 
 /** Pure, in place: a little more colour, and nothing so bright that white lyrics on top can't be read. */

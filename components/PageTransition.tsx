@@ -19,7 +19,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
     started = true;
   }, []);
   return (
-    <ViewTransition key={key} enter={!started ? "none" : TABS.includes(path) ? "tab-in" : "page-in"} exit="page-out" default="none">
+    <ViewTransition key={key} enter={!started ? "none" : TABS.includes(path) && !q.get("tab") ? "tab-in" : "page-in"} exit="page-out" default="none">
       <div>{children}</div>
     </ViewTransition>
   );

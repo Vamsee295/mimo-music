@@ -178,7 +178,7 @@ a {
 .range-apple::-webkit-slider-runnable-track {
   height: 7px;
   border-radius: 999px;
-  background: linear-gradient(to right, #fff var(--p), rgb(255 255 255 / 0.28) var(--p));
+  background: linear-gradient(to right, var(--tone, #fff) var(--p), color-mix(in srgb, var(--tone, #fff) 30%, transparent) var(--p));
   opacity: 0.9;
   transition: scale 0.25s cubic-bezier(0.3, 1.4, 0.5, 1), opacity 0.2s;
 }
@@ -217,7 +217,7 @@ a {
   position: relative;
   display: grid;
   place-items: center;
-  color: #fff;
+  color: var(--tone, #fff);
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
@@ -296,6 +296,28 @@ a {
 .skip-icon path {
   transform-box: fill-box;
   transform-origin: center;
+}
+
+.story-bar {
+  animation: story-bar 7s linear both;
+}
+@keyframes story-bar {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+.marquee {
+  animation: marquee linear infinite;
+}
+@keyframes marquee {
+  0%,
+  25% {
+    transform: none;
+  }
+  100% {
+    transform: translate3d(var(--mq), 0, 0);
+  }
 }
 
 /* the song you're hearing */

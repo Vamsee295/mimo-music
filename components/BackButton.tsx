@@ -2,7 +2,7 @@
 // Phones: on every page you open from a tab, a glass back button floats at the top-left and stays while you scroll.
 // Once the page's title has scrolled under it, that title appears beside it over a soft fade. Desktop has the sidebar
 // and the browser's back button, so it stays hidden there.
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 
@@ -10,9 +10,11 @@ const PAGES = ["/album", "/artist", "/playlist", "/genre", "/liked", "/settings"
 const BAR = 56; // px from the top: the page title counts as "under the button" once it's above this
 
 export function BackButton() {
-  const path = usePathname();
+  const tab = useSearchParams().get("tab");
+  const page = usePathname();
+  const path = tab ? `${page}?${tab}` : page; // each Library tab is a page of its own
   const router = useRouter();
-  const show = PAGES.some((p) => path === p || path.startsWith(p + "/"));
+  const show = PAGES.some((p) => path === p || path.startsWith(p + "/")) || (page === "/library" && !!tab && tab !== "library" && tab !== "device");
   // set = the title is under the button; stamped with the page, so a new page starts without it
   const [bar, setBar] = useState<{ path: string; title: string | null }>({ path, title: null });
   const title = bar.path === path ? bar.title : null;

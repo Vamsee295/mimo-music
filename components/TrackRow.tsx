@@ -107,14 +107,14 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
 }
 
 /** A song's little cover; dancing bars on top while it's the one playing. */
-export function SongArt({ track }: { track: Track }) {
+export function SongArt({ track, big }: { track: Track; big?: boolean }) {
   const current = usePlayer((s) => s.queue[s.index]?.id === track.id);
   const playing = usePlayer((s) => s.playing);
   return (
-    <span className="relative size-12 shrink-0">
-      <img src={track.art.replace("600x600", "100x100")} alt="" loading="lazy" draggable={false} className="cover size-full rounded-lg bg-card object-cover" />
+    <span className={`relative block shrink-0 ${big ? "aspect-square w-full" : "size-12"}`}>
+      <img src={track.art.replace("600x600", big ? "400x400" : "100x100")} alt="" loading="lazy" draggable={false} className={`cover size-full bg-card object-cover ${big ? "rounded-xl" : "rounded-lg"}`} />
       {current && (
-        <span className="absolute inset-0 grid place-items-center rounded-lg bg-black/55 text-white">
+        <span className={`absolute inset-0 grid place-items-center bg-black/55 text-white ${big ? "rounded-xl" : "rounded-lg"}`}>
           <PlayingBars on={playing} />
         </span>
       )}

@@ -22,8 +22,8 @@ import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, pageWa
 import { isBackground, useForeground } from "@/lib/appState";
 import { rankPicks } from "@/lib/taste";
 import { director, radioAfter } from "@/lib/radio";
-import { pageTint, useArtColor, useArtMesh } from "@/lib/artColor";
-import { Backdrop, PlayPause, SkipButton, useBack, useMorph } from "./playerMotion";
+import { inkTone, pageTint, richer, useArtColor, useArtMesh } from "@/lib/artColor";
+import { Backdrop, Marquee, PlayPause, SkipButton, useBack, useMorph } from "./playerMotion";
 
 // k = the song key the clock must belong to (null: nothing playable → 0:00). The time itself lives in useClock so
 // only the bits that show it (scrubbers, mini bar, lyrics) re-render 4×/s, not the whole 2,000-line player.
@@ -125,6 +125,8 @@ function advance() {
   lineUp(t).then(() => usePlayer.getState().turn === turn && usePlayer.getState().next(true));
 }
 
+const NO_KEY = "Add your free YouTube key in Settings to play full songs.";
+
 export function PlayerBar() {
   const audio = useRef<HTMLAudioElement>(null);
   // The song's clock. Every reading is stamped with the song it belongs to, so when the song changes the screen and
@@ -174,6 +176,13 @@ export function PlayerBar() {
   const onSettings = usePathname() === "/settings";
   // the banner's ✕: hides that message (a different message, e.g. a new problem, still shows)
   const [dismissed, setDismissed] = useState("");
+  // "add a key" is the same news on every song: it shows once for a few seconds, then stays on the player only
+  const noKey = src?.why === NO_KEY;
+  useEffect(() => {
+    if (!noKey) return;
+    const t = setTimeout(() => setDismissed(NO_KEY), 7000);
+    return () => clearTimeout(t);
+  }, [noKey]);
   // shallow: a fresh object every render would re-render forever (zustand v5)
   const party = useParty(useShallow((p) => ({ live: p.status === "live", code: p.code, n: p.members.length, host: p.role === "host", asks: p.requests.length })));
   const onParty = usePathname() === "/party";
@@ -302,7 +311,7 @@ export function PlayerBar() {
       const pv = partyVideo(cur.id); // in a party as a guest: the host's exact video, no key needed
       if (pv) return { yt: pv };
       const k = ytKey();
-      if (!k) return { why: "Add your free YouTube key in Settings to play full songs.", fail: "stop" };
+      if (!k) return { why: NO_KEY, fail: "stop" };
       for (const pause of [0, 2000, 6000]) {
         if (pause) await new Promise((r) => setTimeout(r, pause));
         if (!live) break;
@@ -996,8 +1005,8 @@ export function PlayerBar() {
               <button onClick={() => setPanel("full")} aria-label="Open Now Playing" className="flex min-w-0 flex-1 items-center gap-3 text-left">
                 {/* 40px at 9 / 8: useMorph flies the big cover to exactly this spot */}
                 <img src={cur.art} alt="" className="cover size-10 rounded-full object-cover" />
-                <span key={cur.id} className="np-swap min-w-0">
-                  <span className="block truncate text-[15px] font-semibold leading-tight">{cur.title}</span>
+                <span key={cur.id} className="np-swap min-w-0 flex-1">
+                  <Marquee text={cur.title} className="text-[15px] font-semibold leading-tight" />
                   <span className="block truncate text-[13px] text-ink/60">{cur.artist}</span>
                 </span>
               </button>
@@ -1104,7 +1113,7 @@ function Scrubber({ sk: raw, thin, apple }: { sk: Seek; thin?: boolean; apple?: 
           className="range range-apple w-full"
           style={{ "--p": p } as CSSProperties}
         />
-        <div className="-mt-1 flex justify-between text-[12px] text-white/55">
+        <div className="-mt-1 flex justify-between text-[12px] opacity-65">
           <span>{idle ? "--:--" : fmt(sk.time)}</span>
           <span>{idle ? "--:--" : `-${fmt(Math.max(0, sk.dur - sk.time))}`}</span>
         </div>
@@ -1172,7 +1181,7 @@ function LyricLine({ cur, sk, onOpen }: { cur: Track; sk: Seek; onOpen: () => vo
   // the height is kept while there is nothing to show, so the controls never jump
   if (!text) return <div className="h-9 md:hidden" />;
   return (
-    <button onClick={onOpen} aria-label="Open lyrics" className="flex h-9 w-full items-center gap-1 text-left text-[16px] font-medium text-white/75 md:hidden">
+    <button onClick={onOpen} aria-label="Open lyrics" className="flex h-9 w-full items-center gap-1 text-left text-[16px] font-medium opacity-80 md:hidden">
       <span key={text} className="np-swap truncate">
         {hasIndic(text) ? romanize(text) : text}
       </span>
@@ -1369,14 +1378,14 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
       {/* the cover lands here (useMorph) */}
       {small && <button data-corner onClick={() => setPanelOpen(false)} aria-label="Show the cover" className="size-16 shrink-0" />}
       <div key={cur.id} className="np-swap min-w-0 flex-1">
-        <p className={`truncate font-semibold tracking-tight text-white ${small ? "text-[17px]" : "text-[22px] leading-tight"}`}>{title}</p>
+        <Marquee text={title} className={`font-semibold tracking-tight text-white ${small ? "text-[17px]" : "text-[22px] leading-tight"}`} />
         {cur.artistId ? (
-          <Link prefetch={false} href={`/artist?id=${cur.artistId}`} onClick={onClose} className={`block truncate text-white/65 hover:underline ${small ? "text-[15px]" : "text-[19px]"}`}>
+          <Link prefetch={false} href={`/artist?id=${cur.artistId}`} onClick={onClose} className={`block truncate text-[color:var(--tone)] opacity-75 hover:underline ${small ? "text-[15px]" : "text-[19px]"}`}>
             {cur.artist}
           </Link>
         ) : (
           // imported songs (Spotify) have no artist page in Apple's catalogue
-          <p className={`truncate text-white/65 ${small ? "text-[15px]" : "text-[19px]"}`}>{cur.artist}</p>
+          <p className={`truncate text-[color:var(--tone)] opacity-75 ${small ? "text-[15px]" : "text-[19px]"}`}>{cur.artist}</p>
         )}
       </div>
       {!small && (
@@ -1401,6 +1410,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
     <div
       ref={root}
       // phones: the sheet owns vertical touches while it can be pulled (nothing scrolls in it then)
+      style={{ "--tone": rgb ? `rgb(${inkTone(richer(rgb)).join(" ")})` : "#fff" } as CSSProperties}
       className={`theme-dark fixed inset-0 z-50 select-none overflow-clip text-white [--row:rgb(58_58_62)] ${!panelOpen && !menu ? "max-md:touch-none" : ""}`}
       {...handlers}
     >
@@ -1460,7 +1470,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
               <div className="mx-auto w-full max-w-[28rem] md:mt-6">{meta()}</div>
             </div>
 
-            <div className="mx-auto mt-[2.2dvh] w-full max-w-[28rem] shrink-0">
+            <div className="mx-auto mt-[2.2dvh] w-full max-w-[28rem] shrink-0 text-[color:var(--tone)] transition-colors duration-700">
               {!panelOpen && <LyricLine cur={cur} sk={sk} onOpen={() => openTab("lyrics")} />}
               <Scrubber sk={sk} apple />
               {mode === "finding" ? (
@@ -1502,7 +1512,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                       onClick={() => openTab(t)}
                       aria-label={label}
                       aria-pressed={on}
-                      className={`grid size-11 place-items-center rounded-[13px] transition-[background-color,color,scale] duration-200 ${on ? "bg-white/80 text-black/80" : "text-white/75"}`}
+                      className={`grid size-11 place-items-center rounded-[13px] transition-[background-color,color,scale] duration-200 ${on ? "bg-[var(--tone)] text-black/80" : "opacity-80"}`}
                     >
                       <Icon name={icon} className="size-[26px]" />
                     </button>

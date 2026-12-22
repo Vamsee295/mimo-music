@@ -22,15 +22,15 @@ export default function NewPage() {
         {hot.error ? <ErrorNote /> : hot.data ? <SongGrid tracks={hot.data} /> : <Skeleton rows={3} className="h-56 w-[30%]" />}
       </Section>
 
-      <GenreShelf title="Top Albums" />
-      <GenreShelf genre={1262} title="Indian" />
+      <GenreShelf title="Top 10 Albums" look="ranked" />
+      <GenreShelf genre={1262} title="Indian" look="wide" />
       <GenreShelf genre={14} title="Pop" />
 
       <Section title="Trending Hip-Hop Songs" href="/genre?id=18">
         {trending.data ? <SongGrid tracks={trending.data} /> : <Skeleton rows={3} className="h-56 w-[30%]" />}
       </Section>
 
-      <GenreShelf genre={51} title="K-Pop" />
+      <GenreShelf genre={51} title="K-Pop" look="wide" />
       <GenreShelf genre={20} title="Alternative" />
       <GenreShelf genre={12} title="Latin" />
     </>

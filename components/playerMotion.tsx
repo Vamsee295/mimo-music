@@ -1,6 +1,6 @@
 "use client";
 // Now Playing's motion. Everything here moves with transform / opacity only, so the phone's GPU does the work.
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 
 const EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 export const calm = () => document.documentElement.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -184,6 +184,30 @@ export function SkipButton({ back, className, icon, label, onClick }: { back?: b
         <path d={BACK} opacity={0} />
       </svg>
     </button>
+  );
+}
+
+/** One line of text that glides sideways when it's too long for its space, resting a few seconds at the start. */
+export function Marquee({ text, className = "" }: { text: string; className?: string }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  const [w, setW] = useState(0); // the text's width when it doesn't fit, else 0
+  useEffect(() => {
+    const el = box.current!;
+    const measure = () => {
+      const t = (el.firstElementChild!.firstElementChild as HTMLElement).offsetWidth;
+      setW(t > el.clientWidth ? t : 0);
+    };
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text]);
+  return (
+    <p ref={box} className={`overflow-hidden whitespace-nowrap ${w ? "[mask-image:linear-gradient(to_right,#000_88%,transparent)]" : ""} ${className}`}>
+      <span className={`inline-block ${w ? "marquee" : ""}`} style={w ? ({ "--mq": `${-w - 48}px`, animationDuration: `${(w + 48) / 26 / 0.75}s` } as CSSProperties) : undefined}>
+        <span className="inline-block">{text}</span>
+        {w > 0 && <span aria-hidden className="inline-block pl-12">{text}</span>}
+      </span>
+    </p>
   );
 }
 

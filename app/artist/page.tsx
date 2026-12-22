@@ -33,7 +33,7 @@ export default function ArtistPage() {
 
   return (
     <>
-      <PageTint art={photo?.small ?? cover} glow={!photo} />
+      <PageTint art={photo?.small ?? cover} fallback={cover} glow={!photo} />
       {/* The photo fills the top and melts into the page, which has its colour. Without a photo: a round monogram. */}
       <div className={`relative -mx-4 -mt-[var(--pt)] mb-8 flex flex-col items-center justify-end px-6 text-center md:-mx-8 md:-mt-8 ${photo ? "min-h-[min(122vw,540px)]" : "pt-[calc(var(--pt)+3.5rem)]"}`}>
         {photo ? (

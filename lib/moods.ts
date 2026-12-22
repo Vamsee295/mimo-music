@@ -1,23 +1,31 @@
-// Study & Sleep: two ready-made libraries of background music (lofi to focus, calm sounds to sleep).
+// Ready-made moods: Study and Sleep (with timers), plus the "Find Your Mood" tiles on Home.
 // Built live from the catalogue with 4 searches each (Apple allows ~20 a minute), mixed so one artist or title doesn't repeat.
 import { searchSongs } from "./api";
 import { baseTitle } from "./radio";
 import type { Track } from "./store";
 
-export type MoodId = "study" | "sleep";
+export type MoodId = "love" | "party" | "happy" | "blue" | "drive" | "gym" | "study" | "sleep";
+/** `color`: the tile and the page behind it. */
+type Mood = { title: string; blurb: string; color: [number, number, number]; searches: string[]; timers?: number[] };
 
-export const MOODS: Record<MoodId, { title: string; blurb: string; icon: "note" | "moon"; searches: string[]; timers: number[] }> = {
+export const MOODS: Record<MoodId, Mood> = {
+  love: { title: "Love", blurb: "Slow dances and big feelings.", color: [226, 58, 120], searches: ["romantic hits", "arijit singh", "love songs", "telugu love songs"] },
+  party: { title: "Party", blurb: "Loud, fast and made for dancing.", color: [222, 84, 24], searches: ["bollywood dance", "party hits", "telugu mass songs", "dance hits"] },
+  happy: { title: "Feel Good", blurb: "Bright songs for a good day.", color: [214, 146, 0], searches: ["feel good hits", "happy songs", "bollywood happy", "summer pop"] },
+  blue: { title: "Feeling Blue", blurb: "For when you want to sit with it.", color: [40, 66, 196], searches: ["sad songs", "bollywood sad", "heartbreak songs", "telugu sad songs"] },
+  drive: { title: "Night Drive", blurb: "Windows down, volume up.", color: [98, 54, 190], searches: ["night drive", "road trip songs", "punjabi hits", "synthwave"] },
+  gym: { title: "Workout", blurb: "Heavy beats to push through the last set.", color: [196, 28, 44], searches: ["workout hits", "gym motivation", "phonk", "hip hop workout"] },
   study: {
     title: "Study Lofi",
     blurb: "Lofi beats, chillhop and Bollywood lofi flips. No lyrics in the way, just a steady groove to work to.",
-    icon: "note",
+    color: [32, 122, 108],
     searches: ["chillhop", "bollywood lofi", "lofi jazz", "lofi hip hop"],
     timers: [25, 50], // focus sessions (Pomodoro-style)
   },
   sleep: {
     title: "Sleep Sounds",
     blurb: "Rain, ocean waves, soft piano and ambient drones. Set it to stop on its own and drift off.",
-    icon: "moon",
+    color: [62, 64, 140],
     searches: ["rain sounds", "sleep piano", "ambient sleep", "ocean waves sleep"],
     timers: [30, 60],
   },

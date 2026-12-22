@@ -9,7 +9,7 @@ import { useData } from "@/lib/useData";
 import { MadeForYou } from "@/components/MadeForYou";
 import { MoodCover } from "@/components/MoodPage";
 import { MOODS, type MoodId } from "@/lib/moods";
-import { BigAlbumCard, ErrorNote, GenreShelf, PageHeader, Section, Shelf, Skeleton, SongGrid } from "@/components/ui";
+import { BigAlbumCard, ErrorNote, GenreShelf, PageHeader, Section, Shelf, Skeleton, SongGrid, SongShelf } from "@/components/ui";
 
 export default function Home() {
   // For You: new + trending from the artists you listen to, rebuilt once a day (lib/forYou.ts)
@@ -21,11 +21,12 @@ export default function Home() {
   const show = useLibrary((s) => s.settings); // Settings → Content: which sections Home shows
   const playLog = useLibrary((s) => s.playLog);
   const playMeta = useLibrary((s) => s.playMeta);
-  // your top 2 artists from real plays (30s+), for the "Because you like" rows
-  const topArtists = replay(playLog, playMeta, 0)
-    .artists.slice(0, 2)
-    .map((a) => ({ name: a.name, id: Object.values(playMeta).find((t) => t.artist.split(/,|&/)[0].trim() === a.name && t.artistId)?.artistId }))
-    .filter((a): a is { name: string; id: string } => !!a.id);
+  // your top artists from real plays (30s+), then Featured ones to fill the row
+  const yours = replay(playLog, playMeta, 0)
+    .artists.slice(0, 8)
+    .map((a) => ({ name: a.name, id: Object.values(playMeta).find((t) => t.artist.split(/,|&/)[0].trim() === a.name && t.artistId)?.artistId ?? "" }))
+    .filter((a) => a.id);
+  const artists = [...yours, ...FEATURED.filter((f) => !yours.some((a) => a.id === f.id))];
 
   return (
     <>
@@ -41,7 +42,20 @@ export default function Home() {
           Charts and genres follow. With no history yet these are empty and Home starts with the charts. */}
       {fresh.length > 0 && (
         <Section title="New for You">
-          <SongGrid tracks={fresh} />
+          <SongShelf tracks={fresh} />
+        </Section>
+      )}
+
+      {show.homeMoods && (
+        <Section title="Find Your Mood">
+          <Shelf>
+            {(Object.keys(MOODS) as MoodId[]).map((id) => (
+              <Link prefetch={false} key={id} href={`/library?tab=${id}`} className="w-[150px] shrink-0 snap-start md:w-48">
+                <MoodCover id={id} />
+                <span className="mt-2 block text-[15px] font-medium">{MOODS[id].title}</span>
+              </Link>
+            ))}
+          </Shelf>
         </Section>
       )}
 
@@ -53,42 +67,20 @@ export default function Home() {
         </Section>
       )}
 
-      {show.homeMadeForYou && topArtists.map((a) => <BecauseYouLike key={a.id} id={a.id} name={a.name} />)}
-
-
       {show.homeFeatured && (
-      <Section title="Featured Artists">
-        <Shelf>
-          {FEATURED.map((a) => (
-            <Link prefetch={false} key={a.id} href={`/artist?id=${a.id}`} className="w-28 shrink-0 snap-start text-center">
-              <ArtistAvatar name={a.name} className="size-28 bg-card text-ink" textClass="text-[34px] font-semibold" />
-              <span className="mt-2 block truncate text-[14px] font-medium">{a.name}</span>
-              <span className="block truncate text-[13px] text-ink/55">{a.genre}</span>
-            </Link>
-          ))}
-        </Shelf>
-      </Section>
+        <Section title={yours.length ? "Your Artists" : "Featured Artists"}>
+          <Shelf>
+            {artists.map((a) => (
+              <Link prefetch={false} key={a.id} href={`/artist?id=${a.id}`} className="w-28 shrink-0 snap-start text-center">
+                <ArtistAvatar name={a.name} className="cover size-28 bg-card text-ink" textClass="text-[34px] font-semibold" />
+                <span className="mt-2 block truncate text-[14px] font-medium">{a.name}</span>
+              </Link>
+            ))}
+          </Shelf>
+        </Section>
       )}
 
-      {show.homeMoods && (
-      <Section title="Study & Sleep">
-        <div className="grid gap-4 sm:grid-cols-2">
-          {(Object.keys(MOODS) as MoodId[]).map((id) => (
-            <Link prefetch={false} key={id} href={`/library?tab=${id}`} className="flex items-center gap-4 rounded-2xl bg-card p-3 pr-5">
-              <span className="w-24 shrink-0 md:w-28">
-                <MoodCover id={id} />
-              </span>
-              <span className="min-w-0">
-                <span className="font-bold tracking-tight block text-[17px]">
-                  {MOODS[id].title}
-                </span>
-                <span className="mt-1 line-clamp-2 block text-[13px] text-ink/60">{MOODS[id].blurb}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      </Section>
-      )}
+      {show.homeMadeForYou && yours.slice(0, 2).map((a) => <BecauseYouLike key={a.id} id={a.id} name={a.name} />)}
 
       {show.homeCharts && (
         <Section title="Trending for You">
@@ -98,10 +90,10 @@ export default function Home() {
 
       {show.homeGenres && (
         <>
-          <GenreShelf genre={1262} title="Indian Hits" />
-          <GenreShelf genre={14} title="Pop Mix" />
+          <GenreShelf genre={1262} title="Top 10 in India" look="ranked" />
+          <GenreShelf genre={14} title="Pop Mix" look="wide" />
           <GenreShelf genre={18} title="Hip-Hop Mix" />
-          <GenreShelf genre={7} title="Electronic Mix" />
+          <GenreShelf genre={7} title="Electronic Mix" look="wide" />
         </>
       )}
     </>

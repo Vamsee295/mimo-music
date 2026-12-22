@@ -8,7 +8,7 @@ import { usePlayer, type Track } from "@/lib/store";
 import { Icon } from "./Icon";
 import { SongArt, TrackMenu } from "./TrackRow";
 import { PageTint } from "./PageTint";
-import { pageTint, useArtColor } from "@/lib/artColor";
+import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 
 /** Page title with the profile button (phones) and optional round buttons beside it; `children` go underneath. */
 export function PageHeader({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
@@ -91,7 +91,7 @@ export function BigAlbumCard({ album, label }: { album: Album; label?: string })
     <Link
       prefetch={false}
       href={`/album?id=${album.id}`}
-      style={{ backgroundColor: rgb ? `rgb(${pageTint(rgb, true).join(" ")})` : "#1c1c1e" }}
+      style={{ backgroundColor: rgb ? `rgb(${pageTint(richer(rgb), true).join(" ")})` : "#1c1c1e" }}
       className="cover relative isolate flex aspect-[3/4] w-[252px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-[22px] p-4 text-white transition-[background-color,scale] duration-300 md:w-[300px]"
     >
       <img src={album.art} alt="" decoding="async" className="absolute inset-x-0 top-0 -z-10 aspect-square w-full object-cover [mask-image:linear-gradient(#000_62%,transparent)]" />
@@ -157,10 +157,10 @@ export function PlayShuffle({ tracks, children }: { tracks: Track[]; children?: 
 }
 
 /** Top of an album / playlist: the cover, its name, one line about it, the buttons. The page takes the cover's colour. */
-export function CoverHero({ art, cover, title, sub, meta, children }: { art?: string; cover: ReactNode; title: ReactNode; sub?: ReactNode; meta: string; children: ReactNode }) {
+export function CoverHero({ art, color, cover, title, sub, meta, children }: { art?: string; color?: RGB; cover: ReactNode; title: ReactNode; sub?: ReactNode; meta: string; children: ReactNode }) {
   return (
     <>
-      <PageTint art={art} />
+      <PageTint art={art} color={color} />
       <div className="mb-7 flex flex-col items-center gap-5 text-center md:flex-row md:items-end md:gap-7 md:text-left">
         <div className="w-[min(66vw,280px)] shrink-0 rounded-xl shadow-[0_18px_50px_rgb(0_0_0/0.45)] md:w-72">{cover}</div>
         <div className="w-full min-w-0 max-w-[420px] md:max-w-none">
@@ -186,12 +186,81 @@ export function Skeleton({ rows = 1, className = "h-44" }: { rows?: number; clas
 
 export const ErrorNote = () => <p className="text-[14px] text-ink/50">Couldn&apos;t load this. Check your connection and try again.</p>;
 
-/** Album row for one Apple genre chart. */
-export function GenreShelf({ genre, title }: { genre?: number; title: string }) {
+/** Wide card: the cover on the left, its colour all around. */
+function WideAlbumCard({ album }: { album: Album }) {
+  const rgb = useArtColor(album.art);
+  return (
+    <Link
+      prefetch={false}
+      href={`/album?id=${album.id}`}
+      style={{ backgroundColor: rgb ? `rgb(${pageTint(richer(rgb), true, 60).join(" ")})` : "#1c1c1e" }}
+      className="cover flex w-[300px] shrink-0 snap-start items-center gap-3.5 rounded-[20px] p-2.5 text-white transition-[background-color,scale] duration-300"
+    >
+      <img src={album.art.replace("600x600", "300x300")} alt="" loading="lazy" className="cover size-[104px] shrink-0 rounded-xl object-cover" />
+      <span className="min-w-0 pr-2">
+        <span className="block text-[13px] text-white/65">{album.genre}{album.year && ` · ${album.year}`}</span>
+        <span className="mt-0.5 line-clamp-2 block text-[17px] font-semibold leading-snug">{album.title}</span>
+        <span className="mt-0.5 block truncate text-[14px] text-white/70">{album.artist}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Chart card: a big number tucked behind the cover. */
+function RankAlbumCard({ album, n }: { album: Album; n: number }) {
+  return (
+    <Link prefetch={false} href={`/album?id=${album.id}`} className="flex shrink-0 snap-start items-end">
+      <span className={`mb-[46px] text-[120px] font-bold leading-[0.74] tracking-[-0.08em] text-ink/30 ${n > 9 ? "-mr-1" : "-mr-2"}`}>{n}</span>
+      <span className="relative w-32">
+        <img src={album.art.replace("600x600", "300x300")} alt="" loading="lazy" className="cover aspect-square w-full rounded-xl object-cover shadow-[-8px_0_20px_rgb(0_0_0/0.4)]" />
+        <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{album.title}</span>
+        <span className="block truncate text-[13px] text-ink/55">{album.artist}</span>
+      </span>
+    </Link>
+  );
+}
+
+/** Songs as covers in a row; tap one to play from there. */
+export function SongShelf({ tracks }: { tracks: Track[] }) {
+  const playList = usePlayer((s) => s.playList);
+  return (
+    <Shelf>
+      {tracks.map((t, i) => (
+        <div key={t.id} className="w-[150px] shrink-0 snap-start md:w-48">
+          <button onClick={() => playList(tracks, i)} aria-label={`Play ${t.title}`} className="block w-full">
+            <SongArt track={t} big />
+          </button>
+          <div className="mt-2 flex items-start gap-1">
+            <button onClick={() => playList(tracks, i)} tabIndex={-1} className="min-w-0 flex-1 text-left">
+              <span className="block truncate text-[14px] font-medium leading-tight">{t.title}</span>
+              <span className="block truncate text-[13px] text-ink/55">{t.artist}</span>
+            </button>
+            <TrackMenu track={t} />
+          </div>
+        </div>
+      ))}
+    </Shelf>
+  );
+}
+
+/** Album row for one Apple genre chart. `look` keeps a page of these from being the same row again and again. */
+export function GenreShelf({ genre, title, look = "covers" }: { genre?: number; title: string; look?: "covers" | "wide" | "ranked" }) {
   const { data, error } = useData(`albums:${genre}`, () => topAlbums(genre, 20));
   return (
     <Section title={title} href={genre ? `/genre?id=${genre}` : undefined}>
-      {error ? <ErrorNote /> : data ? <Shelf>{data.map((a) => <AlbumCard key={a.id} album={a} />)}</Shelf> : <Skeleton rows={6} className="h-52 w-36 md:w-44" />}
+      {error ? (
+        <ErrorNote />
+      ) : data ? (
+        <Shelf>
+          {look === "wide"
+            ? data.map((a) => <WideAlbumCard key={a.id} album={a} />)
+            : look === "ranked"
+              ? data.slice(0, 10).map((a, i) => <RankAlbumCard key={a.id} album={a} n={i + 1} />)
+              : data.map((a) => <AlbumCard key={a.id} album={a} />)}
+        </Shelf>
+      ) : (
+        <Skeleton rows={6} className="h-52 w-36 md:w-44" />
+      )}
     </Section>
   );
 }

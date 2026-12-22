@@ -17,6 +17,9 @@ export const RANGES = [
 ] as const;
 export type Range = (typeof RANGES)[number][0];
 
+/** The calendar date of a day number (the other way round from dayOf). */
+export const dayDate = (day: number) => new Date(1970, 0, 1 + day);
+
 /** First day (dayOf) of the period that contains `now`. Weeks start on Monday. */
 export function rangeStart(range: Range, now = new Date()): number {
   const today = dayOf(now.getTime());
@@ -47,6 +50,7 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
   const artists = new Map<string, number>();
   const songSec = new Map<string, number>();
   const artistSec = new Map<string, number>();
+  const days = new Map<number, number>();
   let plays = 0;
   let seconds = 0;
   for (const [id, day, sec = 0] of log) {
@@ -54,6 +58,7 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
     if (day < sinceDay || !t) continue;
     plays++;
     seconds += sec;
+    days.set(day, (days.get(day) ?? 0) + 1);
     songs.set(id, (songs.get(id) ?? 0) + 1);
     songSec.set(id, (songSec.get(id) ?? 0) + sec);
     const a = mainArtist(t.artist);
@@ -65,6 +70,7 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
   return {
     plays,
     minutes: Math.round(seconds / 60),
+    days: top(days), // [day number, plays], biggest day first
     songs: top(songs).map(([id, n]) => ({ track: meta[id], n, minutes: Math.round((songSec.get(id) ?? 0) / 60) })),
     artists: top(artists).map(([name, n]) => ({ name, n, minutes: Math.round((artistSec.get(name) ?? 0) / 60) })),
   };

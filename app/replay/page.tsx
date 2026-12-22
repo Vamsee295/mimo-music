@@ -1,19 +1,30 @@
 "use client";
 // Replay: your top songs and artists for the last week / month / year, or since you started (lib/replay.ts).
+// The big card opens it as a story (components/ReplayStory); the lists below are the same numbers to browse.
 import Link from "next/link";
 import { useState } from "react";
 import { useLibrary } from "@/lib/library";
 import { RANGES, heardSeconds, hm, rangeStart, replay, type Range } from "@/lib/replay";
+import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { Icon } from "@/components/Icon";
+import { PageTint } from "@/components/PageTint";
 import { PageHeader, PlayShuffle } from "@/components/ui";
+import { Segments } from "@/components/playerMotion";
+import { ReplayStory } from "@/components/ReplayStory";
+import { toast } from "@/components/Swipe";
+import { usePlayer } from "@/lib/store";
 import { shareImage } from "@/lib/native";
 import { replayCard } from "@/lib/replayCard";
+
+const SHORT: Record<Range, string> = { week: "Week", month: "Month", year: "Year", all: "All time" };
+const plays = (n: number) => `${n} ${n === 1 ? "play" : "plays"}`;
 
 export default function ReplayPage() {
   const log = useLibrary((s) => s.playLog);
   const meta = useLibrary((s) => s.playMeta);
   const listening = useLibrary((s) => s.listening);
   const [range, setRange] = useState<Range>("month");
+  const [open, setOpen] = useState(false);
   const counted = replay(log, meta, rangeStart(range));
   // Minutes: every second you listened (skips too), the same total Account shows. The play log only has songs that
   // played 30s+, so on its own it came out lower. (This week: only the play log has days.)
@@ -21,99 +32,95 @@ export default function ReplayPage() {
   const data = { ...counted, minutes: Math.max(counted.minutes, heard === null ? 0 : Math.floor(heard / 60)) };
   const songs = data.songs.slice(0, 25);
   const artists = data.artists.slice(0, 10);
-  const maxArtist = artists[0]?.n ?? 1;
+  const label = RANGES.find((r) => r[0] === range)![1];
+
+  const share = async () => {
+    try {
+      await shareImage(`mimo-replay-${range}.png`, await replayCard(label, data), `My Mimo Replay · ${label}`);
+    } catch (e) {
+      if ((e as Error)?.name !== "AbortError") toast("Couldn't share your Replay"); // AbortError = you closed the share sheet
+    }
+  };
 
   return (
     <div className="max-w-2xl">
-      <Link prefetch={false} href="/account" className="tap font-semibold mb-3 inline-flex items-center gap-1 text-[14px] text-ink/60 hover:text-ink">
-        <Icon name="left" className="size-5" /> Account
-      </Link>
+      <PageTint color={[214, 40, 74]} />
       <PageHeader title="Replay" />
-
-      <div className="no-scrollbar mb-6 flex gap-2 overflow-x-auto">
-        {RANGES.map(([id, label]) => (
-          <button
-            key={id}
-            aria-pressed={range === id}
-            onClick={() => setRange(id)}
-            className={`font-semibold shrink-0 rounded-full px-4 py-1.5 text-[14px] ${range === id ? "border border-transparent bg-ink text-paper" : "border border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`}
-          >
-            {label}
-          </button>
-        ))}
+      <div className="mb-6">
+        <Segments label="Period" value={range} options={RANGES.map(([id]) => [id, SHORT[id]] as const)} onChange={setRange} />
       </div>
 
       {!data.plays ? (
-        <p className="py-16 text-center text-ink/40">Nothing played in this period yet. Play some music and it shows up here.</p>
+        <p className="py-16 text-center text-ink/60">Nothing played in this period yet. Play some music and it shows up here.</p>
       ) : (
         <>
-          <div className="mb-8 grid grid-cols-3 gap-3">
-            {(
-              [
-                ["Listened", hm(data.minutes)],
-                ["Plays", data.plays],
-                ["Artists", data.artists.length],
-              ] as const
-            ).map(([label, n]) => (
-              <div key={label} className="rounded-2xl bg-card p-4 text-center">
-                <p className="font-bold tracking-tight whitespace-nowrap text-[clamp(24px,7.5vw,36px)]">{n}</p>
-                <p className="font-semibold text-[13px] text-ink/55">{label}</p>
-              </div>
-            ))}
-          </div>
-
-          <button
-            onClick={async () => {
-              const label = RANGES.find((r) => r[0] === range)![1];
-              const url = await replayCard(label, data);
-              await shareImage(`mimo-replay-${range}.png`, url, `My Mimo Replay · ${label}`);
-            }}
-            className="font-semibold mb-8 flex w-full items-center justify-center gap-2 rounded-2xl bg-ink py-3 text-[15px] text-paper"
-          >
-            <Icon name="share" className="size-5" /> Share my Replay
+          <button onClick={() => setOpen(true)} className="cover relative mb-10 block aspect-[4/5] max-h-[460px] w-full overflow-hidden rounded-[28px] bg-[linear-gradient(200deg,#d6284a,#3a0a18)] text-left text-white">
+            <span aria-hidden className="absolute inset-x-[-12%] top-[-8%] grid -rotate-6 grid-cols-3 gap-2.5 [mask-image:linear-gradient(#000_35%,transparent_85%)]">
+              {Array.from({ length: 9 }, (_, i) => (
+                <img key={i} src={songs[i % songs.length].track.art.replace("600x600", "300x300") || undefined} alt="" className="aspect-square w-full rounded-xl object-cover" />
+              ))}
+            </span>
+            <span className="absolute inset-0 bg-gradient-to-t from-[#4a0c1e] via-[#4a0c1e]/45 to-transparent" />
+            <span className="absolute inset-x-6 bottom-6 flex items-end gap-4">
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] text-white/80">{label}</span>
+                <span className="block text-[44px] font-bold leading-none tracking-[-0.03em]">{hm(data.minutes)}</span>
+                <span className="mt-2 block text-[15px] text-white/80">{plays(data.plays)} · {data.artists.length} {data.artists.length === 1 ? "artist" : "artists"}</span>
+              </span>
+              <span className="grid size-16 shrink-0 place-items-center rounded-full bg-white text-black">
+                <Icon name="play" className="size-7" />
+              </span>
+            </span>
+            <span className="sr-only">Watch your Replay</span>
           </button>
 
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="font-bold tracking-tight text-[20px]">Top Songs</h2>
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <h2 className="text-[22px] font-bold tracking-tight">Top Songs</h2>
+            <button onClick={share} aria-label="Share my Replay" className="grid size-10 shrink-0 place-items-center rounded-full bg-ink/10">
+              <Icon name="share" className="size-5" />
+            </button>
+          </div>
+          <div className="mb-3">
             <PlayShuffle tracks={songs.map((s) => s.track)} />
           </div>
-          <ol className="mb-10 space-y-1">
-            {songs.map(({ track, n, ...s }, i) => (
-              <li key={track.id} className="flex items-center gap-3 border-b border-ink/10 py-2">
-                <span className="w-6 text-right tabular-nums text-sm text-accent">{i + 1}</span>
-                <img src={track.art ? track.art.replace("600x600", "100x100") : undefined} alt="" loading="lazy" className="size-11 shrink-0 rounded-lg border border-[var(--line)] bg-ink/5" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-medium">{track.title}</span>
-                  <span className="block truncate text-[13px] text-ink/50">{track.artist}</span>
-                </span>
-                <span className="shrink-0 text-right tabular-nums text-xs text-ink/50">
-                  {n} {n === 1 ? "play" : "plays"}
-                  {s.minutes > 0 && <span className="block">{hm(s.minutes)}</span>}
-                </span>
+          <ol className="rows mb-10">
+            {songs.map(({ track, n, minutes }, i) => (
+              <li key={track.id}>
+                <button onClick={() => usePlayer.getState().playList(songs.map((s) => s.track), i)} className="flex w-full items-center gap-3 py-2 text-left">
+                  <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/60">{i + 1}</span>
+                  <img src={track.art.replace("600x600", "100x100") || undefined} alt="" loading="lazy" className="cover size-12 shrink-0 rounded-lg bg-card object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[16px]">{track.title}</span>
+                    <span className="block truncate text-[14px] text-ink/60">{track.artist}</span>
+                  </span>
+                  <span className="shrink-0 text-right text-[13px] tabular-nums text-ink/60">
+                    {plays(n)}
+                    {minutes > 0 && <span className="block">{hm(minutes)}</span>}
+                  </span>
+                </button>
               </li>
             ))}
           </ol>
 
-          <h2 className="font-bold tracking-tight mb-4 text-[20px]">Top Artists</h2>
-          <ol className="space-y-2">
-            {artists.map(({ name, n, minutes }, i) => (
-              <li key={name} className="flex items-center gap-3">
-                <span className="w-6 text-right tabular-nums text-sm text-accent">{i + 1}</span>
-                <div className="flex-1">
-                  <div className="flex justify-between text-sm">
-                    <span>{name}</span>
-                    <span className="text-ink/40">
-                      {n} {n === 1 ? "play" : "plays"}
-                      {minutes > 0 && ` · ${hm(minutes)}`}
-                    </span>
-                  </div>
-                  <div className="mt-1 h-3 overflow-hidden rounded-full border border-[var(--line)]">
-                    <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${(n / maxArtist) * 100}%` }} />
-                  </div>
-                </div>
-              </li>
-            ))}
+          <h2 className="mb-2 text-[22px] font-bold tracking-tight">Top Artists</h2>
+          <ol className="rows">
+            {artists.map(({ name, n, minutes }, i) => {
+              const id = Object.values(meta).find((t) => t.artistId && t.artist.split(/,|&/)[0].trim() === name)?.artistId;
+              const row = (
+                <>
+                  <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/60">{i + 1}</span>
+                  <ArtistAvatar name={name} className="size-12 bg-card" textClass="font-semibold" />
+                  <span className="min-w-0 flex-1 truncate text-[16px]">{name}</span>
+                  <span className="shrink-0 text-[13px] tabular-nums text-ink/60">
+                    {plays(n)}
+                    {minutes > 0 && ` · ${hm(minutes)}`}
+                  </span>
+                </>
+              );
+              return <li key={name}>{id ? <Link prefetch={false} href={`/artist?id=${id}`} className="flex items-center gap-3 py-2">{row}</Link> : <div className="flex items-center gap-3 py-2">{row}</div>}</li>;
+            })}
           </ol>
+          {open && <ReplayStory data={data} range={range} onClose={() => setOpen(false)} onShare={share} />}
         </>
       )}
     </div>

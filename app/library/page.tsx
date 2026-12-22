@@ -9,14 +9,13 @@ import { toast } from "@/components/Swipe";
 import { LibraryGrid } from "@/components/LibraryGrid";
 import { PageHeader, PlayShuffle } from "@/components/ui";
 import { MoodPage } from "@/components/MoodPage";
+import { MOODS, type MoodId } from "@/lib/moods";
 import { canDownload, removeDownload } from "@/lib/downloads";
 import { SpotifyImport } from "@/components/SpotifyImport";
 import { useState } from "react";
 
 const TABS = [
   ["library", "Library"],
-  ["study", "Study Lofi"],
-  ["sleep", "Sleep Sounds"],
   ["downloads", "Downloads"],
   ["recent", "Recently Played"],
   ["songs", "Liked Songs"],
@@ -44,10 +43,12 @@ export default function LibraryPage() {
   [...lib.songs, ...lib.liked, ...lib.history].forEach((t) => artists.set(t.artistId, t.artist));
   lib.albums.forEach((a) => artists.set(a.artistId, a.artist));
 
+  if (tab in MOODS) return <MoodPage key={tab} id={tab as MoodId} />;
+
   return (
     <>
       {tab !== "library" && (
-        <Link prefetch={false} href="/library" className="tap mb-2 inline-flex items-center gap-1 text-[14px] font-medium text-ink/60 hover:text-ink">
+        <Link prefetch={false} href="/library" className="tap mb-2 hidden items-center gap-1 text-[14px] font-medium text-ink/60 hover:text-ink md:inline-flex">
           <Icon name="left" className="size-5" /> Library
         </Link>
       )}
@@ -84,8 +85,6 @@ export default function LibraryPage() {
         ) : (
           <Empty>{canDownload() ? "Tap ⋯ → Download on any song to keep it in the app and play it with no internet." : "New downloads are off for now: YouTube songs play through YouTube's own player, which can't save them."}</Empty>
         ))}
-      {(tab === "study" || tab === "sleep") && <MoodPage key={tab} id={tab} />}
-
 
       {tab === "recent" &&
         (lib.history.length ? <TrackList tracks={lib.history} /> : <Empty>Songs you play show up here.</Empty>)}

@@ -189,7 +189,7 @@ Each phase is shippable alone.
 - Tall Top Picks first, alternating card shapes. "New" becomes Explore with tinted genre tiles.
 - Mixed search suggestions + results. Library cleaned up, listening card on top.
 
-**Phase 5: Settings (done 2026-12-22, not yet seen on the phone) and Replay (still to do)**
+**Phase 5: Settings and Replay (done 2026-12-22, not yet seen on the phone)**
 - Grouped settings with search. Replay as story slides.
 
 ### Copy the principles, not the brand

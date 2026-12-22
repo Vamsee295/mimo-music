@@ -12,8 +12,6 @@ export default function GenrePage() {
 
   return (
     <>
-      {/* phones: room for the floating back arrow, which would sit on the left-aligned title (BackButton) */}
-      <div className="h-10 md:hidden" />
       <PageHeader title={genre ? genre.name : "Top Songs"}>
         <PlayShuffle tracks={songs.data ?? []} />
       </PageHeader>

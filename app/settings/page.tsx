@@ -76,7 +76,7 @@ type SectionId = "youtube" | "playback" | "content" | "appearance" | "connection
 const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; words: string }[] = [
   { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "key", words: "youtube key api full songs google test" },
   { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "waves", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
-  { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured artists made for you study sleep recently played top songs charts genre mixes hide" },
+  { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured your artists made for you find your mood study sleep recently played top songs charts genre mixes hide" },
   { id: "appearance", title: "Appearance", hint: "Theme, colour, motion, lyrics", icon: "sun", words: "theme dark light system accent colour color motion animation blur lyrics synced status bar english letters romanize transliterate telugu tamil hindi" },
   { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
   { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "download", words: "cache clear storage space history recently played playing next reset erase library downloads" },
@@ -148,9 +148,9 @@ export default function SettingsPage() {
 }
 
 const HOME_SECTIONS = [
-  ["homeFeatured", "Featured Artists", "mic"],
+  ["homeFeatured", "Your Artists", "mic"],
   ["homeMadeForYou", "Made for You", "sparkle"],
-  ["homeMoods", "Study & Sleep", "moon"],
+  ["homeMoods", "Find Your Mood", "moon"],
   ["homeRecent", "Recently Played", "clock"],
   ["homeCharts", "Top Songs", "chart"],
   ["homeGenres", "Genre mixes", "grid"],

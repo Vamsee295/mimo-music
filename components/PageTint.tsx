@@ -2,13 +2,17 @@
 // Album, playlist and artist pages take their colour from the cover: the whole page (and the fades behind the clock
 // and the tab bar) turns a deep shade of it, with a brighter glow at the top.
 import { useLayoutEffect } from "react";
-import { pageTint, useArtColor } from "@/lib/artColor";
+import { chroma, pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 import { useLibrary } from "@/lib/library";
 
-export function PageTint({ art, glow = true }: { art?: string; glow?: boolean }) {
+/** `color`: a fixed colour instead of a cover's. `fallback`: used when `art` turns out to be nearly grey. */
+export function PageTint({ art, fallback, color, glow = true }: { art?: string; fallback?: string; color?: RGB; glow?: boolean }) {
   const dark = useLibrary((s) => s.settings.theme) === "dark";
-  const rgb = useArtColor(art);
-  const tint = rgb && pageTint(rgb, dark, 26).join(" ");
+  const main = useArtColor(art);
+  const other = useArtColor(main && chroma(main) < 10 ? fallback : undefined);
+  const picked = color ?? other ?? main;
+  const rgb = picked && richer(picked);
+  const tint = rgb && pageTint(rgb, dark, glow ? 26 : 60).join(" ");
   const top = rgb && pageTint(rgb, dark, 88).join(" ");
   useLayoutEffect(() => {
     if (!tint) return;

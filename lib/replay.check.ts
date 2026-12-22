@@ -1,6 +1,6 @@
 // Run: npx tsx lib/replay.check.ts
 import assert from "node:assert";
-import { dayOf, heardSeconds, hm, rangeStart, replay, type PlayLog } from "./replay";
+import { dayDate, dayOf, heardSeconds, hm, rangeStart, replay, type PlayLog } from "./replay";
 import type { Track } from "./store";
 
 const t = (id: string, artist: string): Track => ({ id, title: `Song ${id}`, artist, artistId: "a", album: "", albumId: "", art: "", src: "", duration: 200, explicit: false });
@@ -12,6 +12,9 @@ assert.equal(all.plays, 6, "songs with no saved details are skipped");
 assert.deepEqual(all.songs.map((s) => [s.track.id, s.n, s.minutes]), [["a", 3, 6], ["c", 2, 1], ["b", 1, 0]]);
 assert.deepEqual(all.artists, [{ name: "Anirudh", n: 4, minutes: 6 }, { name: "Sai", n: 2, minutes: 1 }], "main artist only, featured names dropped");
 assert.equal(all.minutes, 7, "entries without seconds (older plays) add no minutes");
+
+assert.deepEqual(all.days, [[20, 2], [10, 2], [19, 1], [12, 1]], "biggest day first; a tie goes to the later day");
+assert.equal(dayOf(dayDate(20444).getTime() + 3_600_000), 20444, "a day number turns back into the same day");
 
 const week = replay(log, meta, 19);
 assert.equal(week.plays, 3);
