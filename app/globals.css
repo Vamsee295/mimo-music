@@ -452,68 +452,13 @@ a {
   }
 }
 
-/* ── page transitions (React <ViewTransition>, see components/PageTransition.tsx) ──
-   Material shared-axis X: old page drifts left and fades fast, new page slides in from the right. */
-::view-transition {
-  pointer-events: none; /* taps during the slide reach the new page */
-}
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none; /* chrome (sidebar, player) doesn't change → no whole-screen crossfade */
-}
-/* The sliding page is drawn in the transition layer, above normal content — keep the fixed chrome
-   (tab bar, mini player, desktop player) on top of it so nothing slides over them. */
-::view-transition-group(topfade),
-::view-transition-group(bottomfade),
-::view-transition-group(tabbar),
-::view-transition-group(mini),
-::view-transition-group(player) {
-  z-index: 100;
-  animation: none;
-}
-/* the snapshot of a glass bar has no blur in it, so its frame carries the blur during the slide */
-::view-transition-group(tabbar),
-::view-transition-group(mini) {
-  border-radius: 999px;
-  backdrop-filter: blur(20px) saturate(1.8);
-}
-::view-transition-old(.page-out) {
-  animation: page-out 110ms linear both;
-}
-/* tabs sit side by side, so they swap in place; only opening something slides */
-::view-transition-new(.tab-in) {
-  animation: tab-in 260ms cubic-bezier(0.22, 1, 0.36, 1) 40ms both;
-}
-@keyframes tab-in {
-  from {
-    opacity: 0;
-    scale: 0.985;
-  }
-}
-::view-transition-new(.page-in) {
-  animation: page-in 340ms cubic-bezier(0.05, 0.7, 0.1, 1) 60ms both;
-}
-@keyframes page-out {
-  to {
-    opacity: 0;
-  }
+/* a new page (components/PageTransition.tsx) */
+.page-in {
+  animation: page-in 160ms ease-out;
 }
 @keyframes page-in {
   from {
     opacity: 0;
-    translate: 56px 0;
-  }
-}
-.reduce-motion::view-transition-group(*),
-.reduce-motion::view-transition-old(*),
-.reduce-motion::view-transition-new(*) {
-  animation: none !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  ::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*) {
-    animation: none !important;
   }
 }
 
@@ -574,37 +519,19 @@ dialog.ask[open]::backdrop {
 }
 
 /* ── launch screen (components/Splash.tsx) ──
-   In the theme's own colours (paper background, ink logo + wordmark, rust accents). Every effect is
-   transform / opacity / blur on its own layer, so it runs on the GPU and stays smooth while the app
-   hydrates. It leaves when <Boot> sets html[data-ready] (after the sequence has played, ~2.5s). */
+   Always plays in full, even with Reduce Motion on (owner's choice: the opening is part of the brand). It leaves when
+   <Boot> sets html[data-ready], once the sequence below has played. */
 .splash {
   position: fixed;
   inset: 0;
   z-index: 200;
-  display: grid;
-  place-items: center;
-  background: var(--paper);
-  color: var(--ink);
+  overflow: hidden;
+  /* Android's own launch screen colour (mimo_colors.xml). Not quite solid on purpose: behind a solid one the phone skips
+     drawing Home, and would draw it all for the first time in the middle of the exit animation. */
+  background: rgb(11 13 17 / 0.996);
+  color: #fff;
   /* safety net: if JavaScript never marks the app ready, don't trap the user behind the logo */
   animation: splash-out 350ms ease 7s forwards;
-}
-/* View transitions are drawn above the whole page, so while the launch screen shows it gets its own
-   transition layer pinned on top: nothing can slide over it. */
-html:not([data-ready]) .splash {
-  view-transition-name: splash;
-}
-::view-transition-group(splash) {
-  z-index: 1000;
-  animation: none;
-}
-::view-transition-old(splash) {
-  display: none;
-}
-::view-transition-new(splash) {
-  animation: none;
-}
-html[data-ready] .splash {
-  animation: splash-out 420ms ease forwards;
 }
 @keyframes splash-out {
   to {
@@ -612,213 +539,168 @@ html[data-ready] .splash {
     visibility: hidden;
   }
 }
-.splash-content {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
+/* half of the 288dp Android gives a launch icon, so both frames are the same size in the same place */
+.splash-mark {
+  position: absolute;
+  left: calc(50% - 72px);
+  top: calc(50% - 72px);
+  width: 144px;
+  height: 144px;
+  will-change: transform;
 }
-html[data-ready] .splash-content {
-  animation: splash-content-out 420ms cubic-bezier(0.4, 0, 1, 1) forwards;
-}
-@keyframes splash-content-out {
-  to {
-    scale: 1.08;
-  }
-}
-
-/* ── the mark ── */
-.splash-logo {
-  position: relative;
-  width: min(30vw, 120px);
-  aspect-ratio: 1;
-  margin-bottom: 24px;
-}
-.splash-pulse {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  animation: splash-breathe 1.8s ease-in-out 2.4s infinite;
-}
-@keyframes splash-breathe {
-  50% {
-    scale: 1.035;
-  }
-}
-.splash-layer {
+.splash-mark svg {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* the waves: each stretches in from its left end, then rides up and down a beat after the one above it */
+.splash-wave {
+  position: absolute;
+  inset: 0;
+  transform-origin: 24% 50%;
+  animation: splash-wave-in 760ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 90ms) both;
   will-change: transform, opacity;
 }
-/* 1 · frame settles */
-.splash-frame {
-  animation: splash-frame-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-@keyframes splash-frame-in {
-  from {
-    opacity: 0;
-    scale: 0.82;
-  }
-}
-/* 2 · play button turns in */
-.splash-play {
-  transform-origin: 52% 50%;
-  animation: splash-play-in 560ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
-}
-@keyframes splash-play-in {
-  from {
-    opacity: 0;
-    scale: 0.5;
-    rotate: -14deg;
-  }
-}
-/* 3 · the wave "M" sweeps across (page-coloured, so it reads as a cut-out) */
-.splash-wave {
-  fill: var(--paper);
-  transform-origin: 21.9% 50%; /* the wave's left end, on the play button's left edge */
-  animation: splash-wave-in 480ms cubic-bezier(0.65, 0, 0.35, 1) 550ms both;
+.splash-wave > svg {
+  animation: wave-ride 2.2s ease-in-out calc(0.5s + var(--i) * 130ms) infinite;
+  will-change: transform;
 }
 @keyframes splash-wave-in {
   from {
-    scale: 0 1;
+    opacity: 0;
+    transform: translateX(-9%) scaleX(0.05);
+  }
+  35% {
+    opacity: 1;
   }
 }
-/* 4 · warm glow blooms behind the mark */
+@keyframes wave-ride {
+  25% {
+    transform: translate(1.6%, -2.4%);
+  }
+  75% {
+    transform: translate(-1.6%, 2.4%);
+  }
+}
+/* the frame's outline travels outwards twice, like sound */
+.splash-echo {
+  position: absolute;
+  inset: 1.5%;
+  border-radius: 22.7%;
+  border: 1.5px solid rgb(255 255 255 / 0.7);
+  opacity: 0;
+  animation: splash-echo 1.3s cubic-bezier(0.15, 0.6, 0.3, 1) 0.45s;
+  will-change: transform, opacity;
+}
+@keyframes splash-echo {
+  from {
+    opacity: 0.5;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.7);
+  }
+}
 .splash-glow {
   position: absolute;
-  inset: -55%;
+  left: calc(50% - 288px);
+  top: calc(50% - 288px);
+  width: 576px;
+  height: 576px;
   border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in oklab, var(--accent) 30%, transparent), transparent);
-  opacity: 0;
-  animation: splash-glow 1.4s ease-out 0.85s forwards;
+  background: radial-gradient(closest-side, rgb(196 210 235 / 0.2), transparent);
+  animation: splash-glow 1.6s cubic-bezier(0.2, 0.7, 0.2, 1) 0.2s both;
+  will-change: transform, opacity;
 }
 @keyframes splash-glow {
-  0% {
-    opacity: 0;
-    scale: 0.6;
-  }
-  40% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0.45;
-    scale: 1.1;
-  }
-}
-/* 7 · rust glint crosses the play button (slides under a fixed play-shaped mask) */
-.splash-glint-clip {
-  overflow: hidden;
-  mask-size: 100% 100%;
-  -webkit-mask-size: 100% 100%;
-}
-.splash-glint {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 35%, color-mix(in oklab, var(--accent) 85%, white 15%) 50%, transparent 65%);
-  translate: -110% 0;
-  animation: splash-glint 850ms ease-in-out 1.8s forwards;
-}
-@keyframes splash-glint {
-  to {
-    translate: 110% 0;
-  }
-}
-
-/* ── 5 · M · I · M · O splash down one by one (Anton, like every page title), a ripple where each lands ── */
-.splash-word {
-  display: flex;
-  align-items: center;
-  font-size: clamp(56px, 15vw, 92px);
-  line-height: 0.95;
-}
-.splash-letter {
-  position: relative;
-  display: inline-block;
-  animation: splash-land 620ms cubic-bezier(0.16, 1, 0.3, 1) calc(1s + var(--i) * 110ms) both;
-  will-change: transform, opacity; /* own GPU layer from the start: no re-raster mid-animation */
-}
-@keyframes splash-land {
-  0% {
-    opacity: 0;
-    translate: 0 -60%;
-    scale: 1.5;
-  }
-  55% {
-    opacity: 1;
-  }
-  100% {
-    translate: 0 0;
-    scale: 1;
-  }
-}
-.splash-letter::after {
-  content: "";
-  position: absolute;
-  left: 50%;
-  bottom: -2px;
-  width: 120%;
-  height: 12px;
-  translate: -50% 0;
-  border-radius: 50%;
-  border: 2px solid var(--accent);
-  opacity: 0;
-  animation: splash-ripple 700ms cubic-bezier(0.2, 0, 0, 1) calc(1.2s + var(--i) * 110ms) forwards;
-}
-@keyframes splash-ripple {
-  0% {
-    opacity: 0.9;
-    scale: 0.3;
-  }
-  100% {
-    opacity: 0;
-    scale: 1.7;
-  }
-}
-
-/* ── 6 · the tagline types out above the name ── */
-.splash-tag {
-  margin-bottom: 10px;
-  font-size: 13px;
-  white-space: pre;
-}
-.splash-tag > span {
-  display: inline-block;
-  animation: splash-type 300ms ease calc(0.85s + var(--i) * 26ms) both;
-}
-@keyframes splash-type {
   from {
     opacity: 0;
-    translate: 0 6px;
+    transform: scale(0.4);
   }
 }
+/* the name rises out of its own baseline, letter by letter */
+.splash-text {
+  position: absolute;
+  inset-inline: 0;
+  top: calc(50% + 104px);
+  text-align: center;
+}
+.splash-word {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.04em;
+}
+.splash-word > span {
+  display: inline-block;
+  overflow: hidden;
+  padding-inline: 0.03em; /* tight tracking would clip the letters' sides */
+  margin-inline: -0.03em;
+}
+.splash-word > span > span {
+  display: inline-block;
+  animation: splash-rise 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(0.75s + var(--i) * 60ms) both;
+  will-change: transform;
+}
+@keyframes splash-rise {
+  from {
+    transform: translateY(105%);
+  }
+}
+.splash-tag {
+  margin-top: 4px;
+  font-size: 15px;
+  opacity: 0.65;
+  animation: splash-tag 600ms ease 1.15s both;
+}
+@keyframes splash-tag {
+  from {
+    opacity: 0;
+  }
+}
+/* leaving: the words go first, then through the window into the app */
+/* its own name, not splash-out again: the browser would carry on the safety net's animation, already seconds in, and jump
+   straight to the end */
+html[data-ready] .splash {
+  animation: splash-leave 420ms ease 100ms forwards;
+}
+@keyframes splash-leave {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+html[data-ready] .splash-mark {
+  animation: splash-through 520ms cubic-bezier(0.6, 0, 0.85, 0.35) forwards;
+}
+/* no opacity here, and the glow and echoes stay behind: fading them as one group while they grow 7× would mean drawing a
+   picture 12,000 px wide. .splash itself does the fading, at the size of the screen. */
+@keyframes splash-through {
+  to {
+    transform: scale(7);
+  }
+}
+html[data-ready] .splash-echo {
+  display: none;
+}
+/* Android's launch screen is still up: wait on the first frame */
+html[data-hold] .splash,
+html[data-hold] .splash * {
+  animation-play-state: paused;
+}
+html[data-ready] .splash-text {
+  opacity: 0;
+  transition: opacity 140ms;
+}
 
-/* The launch screen always plays its full animation — even with Windows/macOS reduced motion or
-   Mimo's own Reduce Motion on (owner's choice: the opening is part of the brand). */
-
-/* ── logo: "live" while music plays (components/Logo.tsx) ──
-   the play button breathes, the wave "M" sways inside it; same 1.6s beat for both */
-.logo-play,
+/* ── logo: "live" while music plays (components/Logo.tsx): the waves ripple, each a beat after the one above ── */
 .logo-wave {
   transform-box: view-box;
-  transform-origin: 50% 50%;
-}
-.logo-live .logo-play {
-  animation: logo-breathe 1.6s ease-in-out infinite;
 }
 .logo-live .logo-wave {
-  animation: logo-sway 1.6s ease-in-out infinite;
-}
-@keyframes logo-breathe {
-  50% {
-    scale: 1.06;
-  }
-}
-@keyframes logo-sway {
-  50% {
-    translate: 0 -12px;
-    scale: 1 1.18;
-  }
+  animation: wave-ride 1.6s ease-in-out calc(var(--i) * 100ms) infinite;
 }
 
 /* ── app in background (Android: screen off / another app on top; see lib/appState.ts) ──
@@ -826,7 +708,6 @@ html[data-ready] .splash-content {
    animations. Freeze the ones that loop forever so the CPU stays free for the audio. Only these few
    elements — a "*" rule here restyled the whole page at the moment the screen turned off/on, and that
    hitch starved the hidden player for a beat (a click in the audio). */
-html[data-bg] .logo-live .logo-play,
 html[data-bg] .logo-live .logo-wave,
 html[data-bg] .lyric-dots > span,
 html[data-bg] .animate-pulse {

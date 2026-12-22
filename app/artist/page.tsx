@@ -15,6 +15,7 @@ import { ArtistShelf, compact, PlaylistShelf, VideoShelf } from "@/components/Di
 import { artistExtras } from "@/lib/deezer";
 import { Icon } from "@/components/Icon";
 import { PageTint } from "@/components/PageTint";
+import { Lazy } from "@/components/Lazy";
 import { usePlayer, type Track } from "@/lib/store";
 
 export default function ArtistPage() {
@@ -86,11 +87,21 @@ export default function ArtistPage() {
           <Shelf>{singles.map((a) => <AlbumCard key={a.id} album={a} />)}</Shelf>
         </Section>
       )}
-      <VideoShelf title="Videos" videos={videos.data} />
-      <PlaylistShelf title="Featured On" lists={extras.data?.playlists} />
-      <ArtistShelf title="Fans Might Also Like" names={extras.data?.related} />
-      <About name={artist.name} fans={extras.data?.fans} />
-      <AllSongs artistId={id} name={artist.name} />
+      <Lazy h={250}>
+        <VideoShelf title="Videos" videos={videos.data} />
+      </Lazy>
+      <Lazy h={260}>
+        <PlaylistShelf title="Featured On" lists={extras.data?.playlists} />
+      </Lazy>
+      <Lazy h={240}>
+        <ArtistShelf title="Fans Might Also Like" names={extras.data?.related} />
+      </Lazy>
+      <Lazy h={260}>
+        <About name={artist.name} fans={extras.data?.fans} />
+      </Lazy>
+      <Lazy h={900}>
+        <AllSongs artistId={id} name={artist.name} />
+      </Lazy>
     </>
   );
 }
@@ -167,8 +178,7 @@ function AllSongs({ artistId, name }: { artistId: string; name: string }) {
   );
 }
 
-/** The hero's "Add to Library": all of the artist's songs (their full list once it has loaded, top songs till then). */
+/** The hero's "Add to Library": all of the artist's songs, fetched when you tap (hundreds of songs: too much to load on every visit). */
 function HeroSave({ artistId, name, top }: { artistId: string; name: string; top: Track[] }) {
-  const { data } = useData(`discography:${artistId}`, () => getDiscography(artistId));
-  return <SaveAsPlaylist name={`All ${name} songs`} tracks={data ?? top} round />;
+  return <SaveAsPlaylist name={`All ${name} songs`} tracks={top} load={() => getDiscography(artistId)} round />;
 }

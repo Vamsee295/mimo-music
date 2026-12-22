@@ -1,26 +1,25 @@
 "use client";
-// Opening something slides in from the right; switching tabs swaps in place.
-// Sidebar, tab bar and player sit outside this wrapper, so they stay put while content moves.
-import { ViewTransition, useEffect, type ReactNode } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+// A page you open fades in over 160 ms; the five tabs swap at once (each fading frame redraws the blurred bars on top).
+// This used to be a browser view transition, which holds the old screen still until the new
+// page is completely built: that pause was the lag you felt on every tap. A plain fade starts the moment the page is there.
+// Opacity only: a page's own fixed parts (the colour behind an album) would jump if the page itself moved.
+import { useEffect, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 
-// The first page to appear is the app opening, not a navigation. React would still run an "enter"
-// view transition when it reveals it during startup, and the browser draws view transitions above
-// everything — so the home page flashed over the launch screen. Only animate after that first mount.
-let started = false;
 const TABS = ["/", "/new", "/library", "/search", "/party"];
+let started = false; // the first page is the app opening (behind the launch screen), not a change of page
 
 export function PageTransition({ children }: { children: ReactNode }) {
-  const path = usePathname();
+  const path = usePath();
   const q = useSearchParams();
-  // new album/artist/playlist or Library tab = new page; typing in Search (?q=) is not
-  const key = `${path}|${q.get("id") ?? ""}|${q.get("tab") ?? ""}`;
   useEffect(() => {
     started = true;
   }, []);
+  // new album/artist/playlist or Library tab = new page; typing in Search (?q=) is not
   return (
-    <ViewTransition key={key} enter={!started ? "none" : TABS.includes(path) && !q.get("tab") ? "tab-in" : "page-in"} exit="page-out" default="none">
-      <div>{children}</div>
-    </ViewTransition>
+    <div key={`${path}|${q.get("id") ?? ""}|${q.get("tab") ?? ""}`} className={started && (q.get("tab") || !TABS.includes(path)) ? "page-in" : undefined}>
+      {children}
+    </div>
   );
 }

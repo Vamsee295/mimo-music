@@ -9,6 +9,7 @@ import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebView;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
+import androidx.core.splashscreen.SplashScreen;
 import com.getcapacitor.BridgeActivity;
 import com.getcapacitor.WebViewListener;
 
@@ -18,12 +19,15 @@ public class MainActivity extends BridgeActivity {
     static volatile boolean rebuilding = false;
     private boolean pageGone = false; // the page died while Mimo was off screen: rebuild when it's opened
     private boolean onScreen = false;
+    private volatile boolean drawn = false; // the page has something to show
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(MimoMediaPlugin.class); // "Now playing" notification + lock-screen controls
         super.onCreate(savedInstanceState);
         rebuilding = false;
+        holdLaunchScreen(splash);
         // Android 13+: ask once to show the "Now playing" notification (music plays either way)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -45,6 +49,29 @@ public class MainActivity extends BridgeActivity {
                 return true; // handled: keep the app alive
             }
         });
+    }
+
+    /** Android's launch screen stays until the page can draw its own (the same frame in the same place), then the page is
+     *  told to start its animation. Without this there was a black flash in between. */
+    private void holdLaunchScreen(SplashScreen splash) {
+        splash.setKeepOnScreenCondition(() -> !drawn);
+        splash.setOnExitAnimationListener((view) -> {
+            view.remove();
+            getBridge().getWebView().evaluateJavascript("delete document.documentElement.dataset.hold", null);
+        });
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageCommitVisible(WebView webView, String url) {
+                webView.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long id) {
+                        drawn = true;
+                    }
+                });
+            }
+        });
+        // never trap anyone behind it
+        getBridge().getWebView().postDelayed(() -> drawn = true, 4000);
     }
 
     private void rebuild() {

@@ -10,6 +10,7 @@ import { chartVideos, yourVideos } from "@/lib/videos";
 import { PlaylistShelf, ThemeShelf, VideoShelf } from "@/components/Discover";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
+import { Lazy } from "@/components/Lazy";
 import { MadeForYou } from "@/components/MadeForYou";
 import { MoodCover } from "@/components/MoodPage";
 import { MOODS, type MoodId } from "@/lib/moods";
@@ -71,19 +72,22 @@ export default function Home() {
         </Section>
       )}
 
-      {show.homeVideos && <VideoShelf title="Music Videos" videos={charts.data} />}
+      {show.homeVideos && <Lazy h={230}><VideoShelf title="Music Videos" videos={charts.data} /></Lazy>}
 
-      {show.homeMadeForYou && <MadeForYou />}
+      {show.homeMadeForYou && <Lazy h={260}><MadeForYou /></Lazy>}
 
-      {show.homePlaylists && themes[0] && <ThemeShelf title={themes[0][0]} ids={themes[0][1]} />}
+      {show.homePlaylists && themes[0] && <Lazy h={250}><ThemeShelf title={themes[0][0]} ids={themes[0][1]} /></Lazy>}
 
       {show.homeRecent && history.length > 0 && (
+        <Lazy h={310}>
         <Section title="Recently Played" href="/library?tab=recent">
           <SongGrid tracks={history.slice(0, 12)} />
         </Section>
+        </Lazy>
       )}
 
       {show.homeFeatured && (
+        <Lazy h={200}>
         <Section title={yours.length ? "Your Artists" : "Featured Artists"}>
           <Shelf>
             {artists.map((a) => (
@@ -94,28 +98,31 @@ export default function Home() {
             ))}
           </Shelf>
         </Section>
+        </Lazy>
       )}
 
-      {show.homePlaylists && <PlaylistShelf title="Playlists for You" lists={lists.data} />}
+      {show.homePlaylists && <Lazy h={250}><PlaylistShelf title="Playlists for You" lists={lists.data} /></Lazy>}
 
-      {show.homeMadeForYou && yours.slice(0, 2).map((a) => <BecauseYouLike key={a.id} id={a.id} name={a.name} />)}
+      {show.homeMadeForYou && yours.slice(0, 2).map((a) => <Lazy key={a.id} h={310}><BecauseYouLike id={a.id} name={a.name} /></Lazy>)}
 
       {show.homeCharts && (
+        <Lazy h={310}>
         <Section title="Trending for You">
           {songs.error ? <ErrorNote /> : songs.data ? <SongGrid tracks={songs.data} /> : <Skeleton rows={3} className="h-56 w-[30%]" />}
         </Section>
+        </Lazy>
       )}
 
-      {show.homePlaylists && themes[1] && <ThemeShelf title={themes[1][0]} ids={themes[1][1]} />}
-      {show.homeVideos && <VideoShelf title="Videos from Your Artists" videos={mine.data} />}
+      {show.homePlaylists && themes[1] && <Lazy h={250}><ThemeShelf title={themes[1][0]} ids={themes[1][1]} /></Lazy>}
+      {show.homeVideos && <Lazy h={230}><VideoShelf title="Videos from Your Artists" videos={mine.data} /></Lazy>}
 
       {show.homeGenres && (
         <>
-          <GenreShelf genre={1262} title="Top 10 in India" look="ranked" />
-          <GenreShelf genre={14} title="Pop Mix" look="wide" />
-          {show.homePlaylists && themes[2] && <ThemeShelf title={themes[2][0]} ids={themes[2][1]} />}
-          <GenreShelf genre={18} title="Hip-Hop Mix" />
-          <GenreShelf genre={7} title="Electronic Mix" look="wide" />
+          <Lazy h={260}><GenreShelf genre={1262} title="Top 10 in India" look="ranked" /></Lazy>
+          <Lazy h={260}><GenreShelf genre={14} title="Pop Mix" look="wide" /></Lazy>
+          {show.homePlaylists && themes[2] && <Lazy h={250}><ThemeShelf title={themes[2][0]} ids={themes[2][1]} /></Lazy>}
+          <Lazy h={260}><GenreShelf genre={18} title="Hip-Hop Mix" /></Lazy>
+          <Lazy h={260}><GenreShelf genre={7} title="Electronic Mix" look="wide" /></Lazy>
         </>
       )}
     </>

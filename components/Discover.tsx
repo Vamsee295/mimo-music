@@ -9,6 +9,7 @@ import { artistPhotos } from "@/lib/artistPhoto";
 import type { RGB } from "@/lib/artColor";
 import type { DzPlaylist } from "@/lib/deezer";
 import { THEMES } from "@/lib/themes";
+import { useTinted } from "@/lib/tint";
 import { useData } from "@/lib/useData";
 import { ArtistAvatar } from "./ArtistAvatar";
 import { toast } from "./Swipe";
@@ -25,11 +26,10 @@ const bright = (c: RGB) => c.map((v) => (v / Math.max(...c)) * 255 * 0.72 + 255 
 
 /** A mood or genre: its colour on the left, a photo in the same colour on the right. */
 export function Tile({ href, title, color, face }: { href: string; title: string; color: RGB; face: string }) {
-  const photo = useFace(face);
+  const picture = useTinted(useFace(face), color);
   return (
     <Link prefetch={false} href={href} style={{ backgroundColor: css(color) }} className="cover relative isolate flex h-[109px] overflow-hidden rounded-[18px] text-white transition-[scale] duration-200 active:scale-[0.97] md:h-32">
-      {photo && <img src={photo} alt="" loading="lazy" decoding="async" className="fade-in absolute inset-y-0 right-0 -z-10 h-full w-[72%] object-cover object-[50%_22%] mix-blend-luminosity [mask-image:linear-gradient(to_right,transparent,#000_34%)]" />}
-      <span aria-hidden className="absolute inset-0 -z-10" style={{ background: `linear-gradient(to right, ${css(color)} 24%, transparent 66%)` }} />
+      {picture && <img src={picture} alt="" decoding="async" className="absolute inset-0 -z-10 size-full object-cover object-right" />}
       <span className="p-3.5 text-[17px] font-semibold leading-tight tracking-tight [text-shadow:0_1px_10px_rgb(0_0_0/0.3)]">{title}</span>
     </Link>
   );

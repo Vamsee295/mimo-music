@@ -8,7 +8,6 @@ import { artistPhotos } from "@/lib/artistPhoto";
 import { useLibrary } from "@/lib/library";
 import { dayDate, heardSeconds, hm, listenedMinutes, rangeStart, replay } from "@/lib/replay";
 import { cleanTitle } from "@/lib/extras";
-import { LogoMark } from "./Logo";
 import { Shelf } from "./ui";
 
 const CRIMSON: RGB = [196, 24, 52];
@@ -25,9 +24,9 @@ function Card({ label, value, sub, art, corner }: { label: string; value: string
       style={{ background: `radial-gradient(120% 130% at 85% 0%, ${glow}, ${deep} 72%)` }}
       className="cover relative flex h-[172px] w-[min(76vw,300px)] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-[22px] p-5 text-white transition-[scale] duration-200 active:scale-[0.98]"
     >
-      {art && <img src={art.replace("600x600", "400x400")} alt="" loading="lazy" className="absolute inset-y-0 right-0 aspect-square h-full object-cover [mask-image:linear-gradient(to_left,#000_35%,transparent)]" />}
-      {/* the words stay readable over any cover */}
-      {art && <span aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(to right, ${deep} 25%, transparent 90%)` }} />}
+      {art && <img src={art.replace("600x600", "400x400")} alt="" loading="lazy" className="absolute inset-y-0 right-0 aspect-square h-full object-cover" />}
+      {/* the words stay readable over any cover, and its left edge is hidden (cheaper than masking the picture) */}
+      {art && <span aria-hidden className="absolute inset-0" style={{ background: `linear-gradient(to right, ${deep} 44%, transparent 95%)` }} />}
       <span className="relative flex items-start justify-between text-[14px] font-medium text-white/80">
         {label}
         {corner}
@@ -54,7 +53,7 @@ export function ListeningCards() {
   return (
     <section aria-label="Your listening" className="mb-6">
       <Shelf>
-        <Card label="Time listened" value={hm(listenedMinutes(all, heardSeconds(listening, "all")))} sub={`Since ${since}`} corner={<LogoMark className="size-8 text-white" />} />
+        <Card label="Time listened" value={hm(listenedMinutes(all, heardSeconds(listening, "all")))} sub={`Since ${since}`} corner={/* a picture, not the vector: drawing its curves for the first time froze a phone for 0.13 s */ <img src="/mark.png" alt="" className="size-8" />} />
         <Card label="Your top song" value={cleanTitle(song.track.title)} sub={`${song.track.artist} · ${plays(song.n)}`} art={song.track.art} />
         <Card label="Your top artist" value={artist.name} sub={plays(artist.n)} art={photo?.small ?? all.songs.find((s) => s.track.artist.startsWith(artist.name))?.track.art} />
         {month.plays > 0 && <Card label="This month" value={hm(listenedMinutes(month, heardSeconds(listening, "month")))} sub={`${plays(month.plays)} · ${month.artists.length} ${month.artists.length === 1 ? "artist" : "artists"}`} art={month.songs[0].track.art} />}

@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import { useEffect, useState } from "react";
 import { useLibrary } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
@@ -33,7 +34,7 @@ const tabs: Item[] = [
 ];
 
 function useActive() {
-  const path = usePathname();
+  const path = usePath();
   const tab = useSearchParams().get("tab");
   return (href: string) => {
     const [p, q] = href.split("?tab=");
@@ -66,25 +67,32 @@ const MAX = 380;
 const sbWidth = (collapsed: boolean, w: number) => `${collapsed ? RAIL : w}px`;
 
 export function Boot() {
+  const router = useRouter();
+  // the pages you open from a tab: their code is fetched once things are quiet, so the first visit is quick too
+  useEffect(() => {
+    const id = setTimeout(() => ["/album", "/artist", "/playlist", "/mix", "/genre", "/liked", "/settings"].forEach((p) => router.prefetch(p)), 5000);
+    return () => clearTimeout(id);
+  }, [router]);
   const { accent, reduceMotion, reduceBlur, sidebarCollapsed, sidebarWidth, theme, themeSystem } = useLibrary((s) => s.settings);
   useEffect(() => {
     usePlayer.persist.rehydrate();
     useLibrary.persist.rehydrate();
     (window as { __mimoBooted?: boolean }).__mimoBooted = true;
-    // launch screen: leave once the app is up, but not before its whole sequence has played (~2.6s;
-    // the glint finishes at 2.65s). Reduced motion has nothing to wait for, so it leaves as soon as it can.
-    const minShow = 2650; // the launch animation always plays in full (owner's choice)
-    // Count from when the splash actually started animating, not from navigation start: a slow first load
-    // (dev compile, mobile network) can take longer than minShow, which used to cancel the whole sequence.
-    const intro = document.querySelector(".splash-frame")?.getAnimations()[0];
-    const now = Number(document.timeline.currentTime ?? performance.now());
-    const began = intro?.startTime == null ? now : Number(intro.startTime);
+    // launch screen: leave once the app is up, but not before its whole sequence has played (owner's choice). The tagline
+    // comes in last, so its own animation says when: right even if the page was slow or Android held the start back.
+    let live = true;
     let done = 0;
-    const ready = setTimeout(() => {
+    const last = document.querySelector(".splash-tag")?.getAnimations()[0];
+    const limit = new Promise((r) => setTimeout(r, 6500));
+    Promise.race([last?.finished ?? limit, limit]).then(
+      () => new Promise((r) => setTimeout(r, 200)),
+      () => {}, // the page was left meanwhile
+    ).then(() => {
+      if (!live) return;
       document.documentElement.dataset.ready = "1";
-      // after the 420ms fade, remove the splash from the page (its looping animations would otherwise run on)
-      done = window.setTimeout(() => (document.documentElement.dataset.splashDone = "1"), 600);
-    }, Math.max(0, began + minShow - now));
+      // after the 520ms exit, remove the splash from the page (its looping animations would otherwise run on)
+      done = window.setTimeout(() => (document.documentElement.dataset.splashDone = "1"), 700);
+    });
     // Another tab changed the library (e.g. pasted a YouTube key in Settings) → reload it here too.
     // Without this, this tab's next save (listening time every 10s) would overwrite it with stale data.
     const onStorage = (e: StorageEvent) => {
@@ -92,7 +100,7 @@ export function Boot() {
     };
     window.addEventListener("storage", onStorage);
     return () => {
-      clearTimeout(ready);
+      live = false;
       clearTimeout(done);
       window.removeEventListener("storage", onStorage);
     };
@@ -302,11 +310,16 @@ export function Avatar({ name, big }: { name: string; big?: boolean }) {
 /** Phones: a floating glass pill. One highlight slides to the tab you pick; the page shows through, blurred. */
 export function TabBar() {
   const active = useActive();
-  const at = tabs.findIndex(([href]) => active(href));
+  const path = usePath();
+  const here = tabs.findIndex(([href]) => active(href));
+  // the highlight moves the moment you tap, not once the page has arrived
+  const [tapped, setTapped] = useState<{ from: string; to: number } | null>(null);
+  if (tapped && tapped.from !== path) setTapped(null); // it has arrived
+  const at = tapped?.from === path ? tapped.to : here;
   return (
     <>
-      <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] [view-transition-name:bottomfade] md:hidden" />
-      <nav aria-label="Tabs" className="glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 [view-transition-name:tabbar] md:hidden">
+      <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] md:hidden" />
+      <nav aria-label="Tabs" className="glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 md:hidden">
         <div className="relative grid h-full grid-cols-5">
           <span
             aria-hidden
@@ -315,11 +328,14 @@ export function TabBar() {
           />
           {tabs.map(([href, label, icon], i) => (
             <Link
-              prefetch={false}
-              key={href}
+              key={href} // the five tabs are fetched ahead (no prefetch={false} here), so they open straight away
               href={href}
               aria-current={i === at ? "page" : undefined}
-              onClick={() => i !== at && navigator.vibrate?.(8)}
+              onClick={() => {
+                if (i === at) return;
+                navigator.vibrate?.(8);
+                setTapped({ from: path, to: i });
+              }}
               className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,scale] duration-200 ${i === at ? "text-ink" : "text-ink/60"}`}
             >
               <Icon name={icon} className={`size-6 transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.6,0.4,1)] ${i === at ? "scale-110" : ""}`} />

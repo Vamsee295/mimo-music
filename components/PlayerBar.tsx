@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLibrary, ytKey } from "@/lib/library";
 import { QuotaError, findVideo, forgetVideo, lengthOff, loadYT, markChecked, wasChecked } from "@/lib/youtube";
@@ -175,7 +175,7 @@ export function PlayerBar() {
   // song in Android's native engine · none = no full version → why + what to do (skip this song / stop)
   const [src, setSrc] = useState<{ key: string; yt?: string; url?: string; stream?: Stream; why?: string; fail?: "skip" | "stop" | "wait" }>();
   // on Settings the banner would cover the key field it points to
-  const onSettings = usePathname() === "/settings";
+  const onSettings = usePath() === "/settings";
   // the banner's ✕: hides that message (a different message, e.g. a new problem, still shows)
   const [dismissed, setDismissed] = useState("");
   // "add a key" is the same news on every song: it shows once for a few seconds, then stays on the player only
@@ -187,7 +187,7 @@ export function PlayerBar() {
   }, [noKey]);
   // shallow: a fresh object every render would re-render forever (zustand v5)
   const party = useParty(useShallow((p) => ({ live: p.status === "live", code: p.code, n: p.members.length, host: p.role === "host", asks: p.requests.length })));
-  const onParty = usePathname() === "/party";
+  const onParty = usePath() === "/party";
   const s = usePlayer();
   const cur = s.queue[s.index];
   // keyed on the play counter, not the queue position: queueing, removing or dragging other songs shifts
@@ -959,7 +959,7 @@ export function PlayerBar() {
       )}
 
       {/* Desktop: floating glass pill (Apple Music web) */}
-      <div className="fixed bottom-4 left-[calc(var(--sb,240px)+1rem)] transition-[left] duration-200 right-4 z-30 [view-transition-name:player] hidden h-[70px] grid-cols-[auto_1fr_auto] items-center gap-6 rounded-[22px] glass-thick px-5 md:grid">
+      <div className="fixed bottom-4 left-[calc(var(--sb,240px)+1rem)] transition-[left] duration-200 right-4 z-30 hidden h-[70px] grid-cols-[auto_1fr_auto] items-center gap-6 rounded-[22px] glass-thick px-5 md:grid">
         <Controls prev={prev} />
         <div className="flex min-w-0 items-center gap-3">
           {cur ? (
@@ -999,7 +999,7 @@ export function PlayerBar() {
       {cur && (
         <div
           data-mini
-          className="mini-in glass fixed inset-x-4 bottom-[var(--mini-b)] z-[41] h-14 overflow-hidden rounded-full [--row:var(--bar)] [view-transition-name:mini] md:hidden"
+          className="mini-in glass fixed inset-x-4 bottom-[var(--mini-b)] z-[41] h-14 overflow-hidden rounded-full [--row:var(--bar)] md:hidden"
         >
           {/* swipe left for the next song, right for the previous one (Spotify / Apple Music) */}
           <Swipe dir="left" label="Next" icon="next" tone="accent" onSwipe={() => s.next()} alt={{ label: "Previous", icon: "prev", tone: "accent", onSwipe: prev }}>

@@ -1,61 +1,53 @@
 import type { CSSProperties } from "react";
-import { FRAME, TRIANGLE, WAVE } from "@/lib/logo";
+import { COLORS, FRAME, WAVES } from "@/lib/logo";
 
-const TAG = "Music, everywhere.";
-
-// The play button with the "M" cut out, as a CSS mask: the glint slides *under* this fixed shape,
-// so only a transform animates (GPU), never the mask itself.
-const PLAY_MASK = `url("data:image/svg+xml,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><path fill-rule="evenodd" d="${TRIANGLE} ${WAVE}"/></svg>`,
-)}")`;
+const at = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /**
- * Launch screen, in the app's own theme (dark or light — applied before first paint by the script in
- * layout.tsx). In the server HTML, so it shows the instant the page arrives. Every effect animates
- * transform / opacity on its own layer (GPU; no blur filters, Android repaints those every frame), so it stays smooth while the app starts up.
+ * Launch screen. Android first shows the logo's empty frame (styles.xml → launch_mark.png); this starts with the same
+ * frame in the same place, so the hand-over can't be seen. Always dark, in both themes, for the same reason.
  *
- *   0.00 frame settles · 0.18 play button turns in · 0.55 the wave "M" sweeps across · 0.85 glow + tagline types
- *   1.00 M · I · M · O splash down one by one, a ripple where each lands
- *   1.80 a glint crosses the play button · then it waits for <Boot> (html[data-ready]) and fades
- * The layout persists across navigations, so this only runs when the app is opened or reloaded.
+ *   0.15 the five waves flow in from the left, one after another, and keep rippling · 0.45 the frame sends out two
+ *   echoes · 0.75 the name rises letter by letter · then it waits for <Boot> (html[data-ready]) and you go through the
+ *   window into the app.
+ *
+ * In the server HTML, so it shows the instant the page arrives. Every moving part is its own small layer and only
+ * transform / opacity change (GPU, no blur, no masks), so it stays smooth while the app starts up behind it.
  */
 export function Splash() {
   return (
     <div className="splash" aria-hidden>
-      <div className="splash-content">
-        <div className="splash-logo">
-          <span className="splash-glow" />
-          <div className="splash-pulse">
-            <svg viewBox="0 0 512 512" className="splash-layer splash-frame">
-              <rect x={FRAME.x} y={FRAME.y} width={FRAME.w} height={FRAME.h} rx={FRAME.rx} fill="none" stroke="currentColor" strokeWidth={FRAME.stroke} />
+      <span className="splash-glow" />
+      <div className="splash-mark">
+        <span className="splash-echo" />
+        <span className="splash-echo" style={{ animationDelay: "0.75s" }} />
+        <svg viewBox="0 0 512 512">
+          <defs>
+            <linearGradient id="splash-frame" x1="0.1" y1="0" x2="0.9" y2="1">
+              <stop offset="0.3" stopColor={COLORS.light} />
+              <stop offset="1" stopColor={COLORS.shade} />
+            </linearGradient>
+          </defs>
+          <rect x="70" y="70" width="372" height="372" rx="90" fill={COLORS.window} />
+          <path d={FRAME} fill="url(#splash-frame)" fillRule="evenodd" />
+        </svg>
+        {WAVES.map((d, i) => (
+          <span key={i} className="splash-wave" style={at(i)}>
+            <svg viewBox="0 0 512 512" fill="#fff">
+              <path d={d} />
             </svg>
-            <svg viewBox="0 0 512 512" className="splash-layer splash-play">
-              <path d={TRIANGLE} fill="currentColor" />
-            </svg>
-            {/* the "M" is the page colour drawn over the play button, so it reads as a cut-out on either theme */}
-            <svg viewBox="0 0 512 512" className="splash-layer splash-wave">
-              <path d={WAVE} />
-            </svg>
-            <div className="splash-layer splash-glint-clip" style={{ maskImage: PLAY_MASK, WebkitMaskImage: PLAY_MASK }}>
-              <span className="splash-glint" />
-            </div>
-          </div>
-        </div>
-
-        <p className="splash-tag text-ink/55">
-          {[...TAG].map((c, i) => (
-            <span key={i} style={{ "--i": i } as CSSProperties}>
-              {c}
+          </span>
+        ))}
+      </div>
+      <div className="splash-text">
+        <p className="splash-word">
+          {[..."Mimo"].map((c, i) => (
+            <span key={i}>
+              <span style={at(i)}>{c}</span>
             </span>
           ))}
         </p>
-        <div className="splash-word font-bold tracking-tight">
-          {[..."Mimo"].map((c, i) => (
-            <span key={i} className="splash-letter" style={{ "--i": i } as CSSProperties}>
-              {c}
-            </span>
-          ))}
-        </div>
+        <p className="splash-tag">Music, everywhere.</p>
       </div>
     </div>
   );

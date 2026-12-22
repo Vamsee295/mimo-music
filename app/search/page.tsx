@@ -408,7 +408,8 @@ function GenreTile({ genre, index, size }: { genre: (typeof GENRES)[number]; ind
         size === "lead" ? "col-span-2 row-span-2" : size === "wide" ? "col-span-2" : ""
       }`}
     >
-      {albums.map((a, k) => (
+      {/* only the one on show and the one before it: four big covers per tile is a lot to keep drawn */}
+      {albums.map((a, k) => (k === cur || k === (cur + albums.length - 1) % albums.length) && (
         <img
           key={a.id}
           src={a.art.replace("600x600", px)}
@@ -423,7 +424,7 @@ function GenreTile({ genre, index, size }: { genre: (typeof GENRES)[number]; ind
         />
       ))}
       {/* genre tint + legibility scrim */}
-      <div className={`absolute inset-0 -z-10 bg-gradient-to-br ${genre.color} opacity-50 mix-blend-multiply`} />
+      <div className={`absolute inset-0 -z-10 bg-gradient-to-br ${genre.color} opacity-35`} />
       <div className="absolute inset-0 -z-10 bg-gradient-to-t from-black/85 via-black/25 to-black/0" />
 
       <div className="absolute inset-x-0 bottom-0 p-4 md:p-5">

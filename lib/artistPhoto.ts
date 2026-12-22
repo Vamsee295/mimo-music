@@ -38,9 +38,10 @@ async function wikipedia(name: string): Promise<Photos | null> {
 const KEY = "artist-photos-v1";
 const WEEK = 7 * 864e5;
 type Saved = Record<string, { p: Photos | null; at: number }>;
+let memo: Saved | undefined; // read once: a page of faces asks dozens of times
 const load = (): Saved => {
   try {
-    return JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    return (memo ??= JSON.parse(localStorage.getItem(KEY) ?? "{}") as Saved);
   } catch {
     return {};
   }
@@ -61,7 +62,8 @@ export function artistPhotos(artist: string): Promise<Photos | null> {
           .catch(() => null);
         const p = dz ?? (await wikipedia(name));
         try {
-          localStorage.setItem(KEY, JSON.stringify({ ...load(), [name]: { p, at: Date.now() } }));
+          memo = { ...load(), [name]: { p, at: Date.now() } };
+          localStorage.setItem(KEY, JSON.stringify(memo));
         } catch {} // storage full: it just looks it up again next time
         return p;
       })().finally(() => live.delete(name)),

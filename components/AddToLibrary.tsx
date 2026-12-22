@@ -2,6 +2,7 @@
 // "Add to Library" → choose where the song goes: your Library's Songs, Liked Songs, or one of your playlists
 // (or a new one). Each row shows ✓ when the song is already there; tapping toggles it. Used by every song's ⋯
 // menu and by Now Playing's menu, each with its own row style.
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLibrary } from "@/lib/library";
 import type { Track } from "@/lib/store";
@@ -75,9 +76,14 @@ export function LibraryPicker({ track, row, onDone }: { track: Track; row: strin
 
 /** "Add to Library" for a whole list (an artist's songs, a Deezer or themed playlist): it becomes your playlist. Saving
  *  again refreshes that playlist with the latest songs instead of making a copy. */
-export function SaveAsPlaylist({ name, tracks, cover, round }: { name: string; tracks: Track[]; cover?: string; round?: boolean }) {
+/** `load`: fetches the full list when tapped (`tracks` is what is saved if that fails). */
+export function SaveAsPlaylist({ name, tracks: shown, cover, round, load }: { name: string; tracks: Track[]; cover?: string; round?: boolean; load?: () => Promise<Track[]> }) {
   const router = useRouter();
-  const save = () => {
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    const tracks = load ? await load().catch(() => shown) : shown;
+    setBusy(false);
     const lib = useLibrary.getState();
     const old = lib.playlists.find((p) => p.name === name);
     if (old) lib.deletePlaylist(old.id);
@@ -89,14 +95,14 @@ export function SaveAsPlaylist({ name, tracks, cover, round }: { name: string; t
   };
   if (round)
     return (
-      <button onClick={save} disabled={!tracks.length} aria-label="Add to Library" className={btnRound}>
+      <button onClick={save} disabled={busy || !shown.length} aria-label="Add to Library" className={btnRound}>
         <Icon name="plus" className="size-6" />
       </button>
     );
   return (
     <button
       onClick={save}
-      disabled={!tracks.length}
+      disabled={busy || !shown.length}
       className="font-semibold flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/10 px-4 text-[14px] hover:bg-ink/[0.06] disabled:opacity-40"
     >
       <Icon name="plus" className="size-4" /> Add to Library

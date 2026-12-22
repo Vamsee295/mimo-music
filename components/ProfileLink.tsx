@@ -2,13 +2,13 @@
 // The profile button, top right of a page on phones (the bottom bar keeps Home · New · Library · Search).
 // Hidden on the account and settings pages themselves, and on desktop, where the sidebar has Account.
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePath } from "@/lib/usePath";
 import { useLibrary } from "@/lib/library";
 import { Icon } from "./Icon";
 
 export function ProfileLink({ className = "" }: { className?: string }) {
   const name = useLibrary((s) => s.name);
-  const path = usePathname();
+  const path = usePath();
   if (path.startsWith("/account") || path.startsWith("/settings") || path.startsWith("/replay")) return null;
   return (
     <Link prefetch={false}

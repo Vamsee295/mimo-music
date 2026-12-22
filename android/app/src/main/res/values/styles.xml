@@ -13,14 +13,15 @@
         <item name="windowActionBar">false</item>
         <item name="windowNoTitle">true</item>
         <item name="android:background">@null</item>
+        <item name="android:windowBackground">@color/mimo_launch</item>
     </style>
 
 
-    <!-- Cold start (before the web app draws its own animated launch screen): Mimo's icon on the dark
-         theme colour, instead of Capacitor's placeholder splash image. -->
+    <!-- Cold start (before the web app draws its own animated launch screen): a plain play button on
+         black, exactly where components/Splash.tsx starts, so the change-over can't be seen. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/mimo_launch</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:windowBackground">@color/mimo_launch</item>
     </style>

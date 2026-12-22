@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { useLibrary } from "@/lib/library";
 import { usePlayer, type Track } from "@/lib/store";
 import { Icon } from "./Icon";
+import { useGrow } from "./Lazy";
 import { Explicit } from "./ui";
 import { PlayingBars } from "./playerMotion";
 import { Swipe, queueSong, toast } from "./Swipe";
@@ -227,9 +228,11 @@ export function TrackList({
   removeLabel?: string;
 }) {
   const playList = usePlayer((s) => s.playList);
+  const { count, more } = useGrow(tracks.length);
   return (
+    <>
     <div className={`rows ${album ? "[--inset:2.25rem]" : "[--inset:3.75rem]"}`}>
-      {tracks.map((t, i) => (
+      {tracks.slice(0, count).map((t, i) => (
         <TrackRow
           key={`${t.id}:${i}`}
           track={t}
@@ -241,5 +244,7 @@ export function TrackList({
         />
       ))}
     </div>
+    {more}
+    </>
   );
 }

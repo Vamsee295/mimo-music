@@ -1,7 +1,8 @@
 "use client";
 import { ProfileLink } from "./ProfileLink";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
+import { useOnTouch } from "./Lazy";
 import { getAlbum, topAlbums, type Album } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { usePlayer, type Track } from "@/lib/store";
@@ -44,8 +45,10 @@ export function Section({ title, href, children }: { title: string; href?: strin
 }
 
 export function Shelf({ children }: { children: ReactNode }) {
+  const { all, wake } = useOnTouch();
+  const cards = Children.toArray(children);
   return (
-    <div className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3.5 overflow-x-auto px-4 md:-mx-8 md:scroll-px-8 md:px-8">{children}</div>
+    <div {...wake} className="no-scrollbar -mx-4 flex snap-x scroll-px-4 gap-3.5 overflow-x-auto px-4 md:-mx-8 md:scroll-px-8 md:px-8">{all ? cards : cards.slice(0, 8)}</div>
   );
 }
 
@@ -106,9 +109,10 @@ export function BigAlbumCard({ album, label }: { album: Album; label?: string })
 export function SongGrid({ tracks }: { tracks: Track[] }) {
   const playList = usePlayer((s) => s.playList);
   const current = usePlayer((s) => s.queue[s.index]?.id);
+  const { all, wake } = useOnTouch();
   return (
-    <div className="no-scrollbar -mx-4 grid snap-x scroll-px-4 auto-cols-[85%] grid-flow-col grid-rows-4 gap-x-8 overflow-x-auto px-4 sm:auto-cols-[45%] md:-mx-8 md:scroll-px-8 md:px-8 lg:auto-cols-[31%]">
-      {tracks.map((t, i) => (
+    <div {...wake} className="no-scrollbar -mx-4 grid snap-x scroll-px-4 auto-cols-[85%] grid-flow-col grid-rows-4 gap-x-8 overflow-x-auto px-4 sm:auto-cols-[45%] md:-mx-8 md:scroll-px-8 md:px-8 lg:auto-cols-[31%]">
+      {(all ? tracks : tracks.slice(0, 16)).map((t, i) => (
         <div key={t.id} className="flex snap-start items-center gap-3 py-1.5">
           <button onClick={() => playList(tracks, i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
             <SongArt track={t} />
