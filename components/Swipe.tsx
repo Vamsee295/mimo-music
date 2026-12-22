@@ -86,7 +86,8 @@ export function Swipe({
 
       <div
         ref={row}
-        className="relative touch-pan-y bg-paper"
+        // see-through at rest (the page may be tinted, the mini player is glass); solid while it slides over the action
+        className={`relative touch-pan-y ${active ? "bg-[var(--row,var(--page))]" : ""}`}
         onPointerDown={(e) => {
           if (e.button !== 0) return;
           g.current = { x: e.clientX, y: e.clientY, id: e.pointerId, dragging: false, dead: false, dx: 0, armed: false, sign: mainSign };
@@ -189,7 +190,7 @@ export function Toaster() {
     <div
       key={n}
       role="status"
-      className={`toast ${leaving === n ? "toast-out" : ""} pointer-events-none fixed inset-x-3 bottom-[var(--toast-b)] z-[75] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink py-2 pl-2 pr-3 text-[14px] text-paper md:bottom-[108px]`}
+      className={`toast ${leaving === n ? "toast-out" : ""} pointer-events-none fixed inset-x-3 bottom-[var(--toast-b)] z-[75] mx-auto flex max-w-md items-center gap-3 rounded-full glass-thick py-2 pl-2.5 pr-3 text-[14px] font-medium text-ink md:bottom-[108px]`}
     >
       {opts.art && <img src={opts.art.replace("600x600", "100x100")} alt="" className="size-9 shrink-0 rounded-lg" />}
       <span className={`min-w-0 flex-1 truncate ${opts.art ? "" : "pl-2"}`}>{msg}</span>

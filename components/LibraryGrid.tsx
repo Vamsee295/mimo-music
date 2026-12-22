@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { ArtistAvatar } from "./ArtistAvatar";
-import { useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
+import { useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useLibrary, type Playlist } from "@/lib/library";
 import { getAlbum } from "@/lib/api";
 import { usePlayer, type Track } from "@/lib/store";
@@ -80,7 +80,7 @@ export function LibraryGrid() {
         { label: "Shuffle", icon: "shuffle", run: () => play(lib.liked, true) },
       ],
       art: (big) => (
-        <div className="grid aspect-square w-full place-items-center rounded-xl bg-card-2 text-ink">
+        <div className="grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#ff6b5e] to-[#c3123f] text-white">
           <Icon name="heart" className={big ? "size-1/3" : "size-6"} />
         </div>
       ),
@@ -295,7 +295,7 @@ export function LibraryGrid() {
             aria-label={view === "grid" ? "Show as list" : "Show as grid"}
             className="grid size-9 place-items-center rounded-full text-ink/60 hover:bg-ink/[0.06] hover:text-ink"
           >
-            <Icon name={view === "grid" ? "queue" : "grid"} className="size-5" />
+            <Icon name={view === "grid" ? "list" : "grid"} className="size-5" />
           </button>
         </div>
       </div>
@@ -346,20 +346,20 @@ export function LibraryGrid() {
   );
 }
 
-/** Spotify-style options for one Library item: a bottom sheet on phones, a menu at the pointer on computers. */
+/** Spotify-style options for one Library item: a glass card where you pressed. */
 function ItemMenu({ it, x, y, onClose }: { it: Item; x: number; y: number; onClose: () => void }) {
-  const W = 240;
-  const H = 64 + it.acts.length * 40;
-  // desktop: open where you clicked, kept inside the window
+  const W = 260;
+  const H = 76 + it.acts.length * 46;
+  // open where you pressed, kept inside the window
   const at = typeof window === "undefined" ? {} : { left: Math.max(8, Math.min(x, innerWidth - W - 8)), top: Math.max(8, Math.min(y, innerHeight - H - 8)) };
   // into <body>: page wrappers create their own containing block, which would pin "fixed" to the page, not the screen
   return createPortal(
     <>
-      <button aria-label="Close menu" className="fixed inset-0 z-50 cursor-default bg-black/40 md:bg-transparent" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
+      <button aria-label="Close menu" className="fade-in fixed inset-0 z-50 cursor-default bg-black/30 md:bg-transparent" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())} />
       <div
         role="menu"
-        style={{ "--x": `${at.left}px`, "--y": `${at.top}px` } as CSSProperties}
-        className="pop-in sheet fixed inset-x-3 bottom-3 z-50 overflow-hidden rounded-2xl bg-card pb-1 text-[15px] md:inset-x-auto md:bottom-auto md:left-[var(--x)] md:top-[var(--y)] md:w-60 md:rounded-xl md:text-sm"
+        style={at}
+        className="pop-in !origin-top glass-thick fixed z-50 w-[260px] overflow-hidden rounded-[26px] pb-2 text-[16px]"
       >
         <div className="flex items-center gap-3 border-b border-ink/10 px-4 py-3">
           <span className="w-11 shrink-0 md:w-9">{it.art(false)}</span>
@@ -373,9 +373,9 @@ function ItemMenu({ it, x, y, onClose }: { it: Item; x: number; y: number; onClo
             key={a.label}
             role="menuitem"
             onClick={() => (onClose(), a.run())}
-            className={`flex w-full items-center gap-3.5 px-4 py-3.5 text-left font-medium hover:bg-ink/10 md:py-2.5 ${a.danger ? "text-red-500" : ""}`}
+            className={`flex w-full items-center gap-3.5 px-5 py-2.5 text-left hover:bg-ink/10 active:bg-ink/10 ${a.danger ? "text-red-500" : ""}`}
           >
-            <Icon name={a.icon} className="size-5 shrink-0 md:size-4" />
+            <Icon name={a.icon} className="size-[22px] shrink-0" />
             {a.label}
           </button>
         ))}

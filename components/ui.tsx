@@ -6,7 +6,9 @@ import { getAlbum, topAlbums, type Album } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { usePlayer, type Track } from "@/lib/store";
 import { Icon } from "./Icon";
-import { TrackMenu } from "./TrackRow";
+import { SongArt, TrackMenu } from "./TrackRow";
+import { PageTint } from "./PageTint";
+import { pageTint, useArtColor } from "@/lib/artColor";
 
 /** Page title with the profile button (phones) and optional round buttons beside it; `children` go underneath. */
 export function PageHeader({ title, actions, children }: { title: string; actions?: ReactNode; children?: ReactNode }) {
@@ -62,7 +64,7 @@ export function AlbumCard({ album }: { album: Album }) {
   return (
     <Link prefetch={false} href={`/album?id=${album.id}`} className="group block w-[150px] shrink-0 snap-start md:w-48">
       <div className="relative">
-        <img src={album.art.replace("600x600", "400x400")} alt="" loading="lazy" decoding="async" className="aspect-square w-full rounded-xl bg-card object-cover" />
+        <img src={album.art.replace("600x600", "400x400")} alt="" loading="lazy" decoding="async" className="cover aspect-square w-full rounded-xl bg-card object-cover" />
         {/* computers only: on a phone the cover opens the album */}
         <button
           aria-label={`Play ${album.title}`}
@@ -82,19 +84,20 @@ export function AlbumCard({ album }: { album: Album }) {
   );
 }
 
-/** Tall card where the cover fills everything and melts into black behind its name. */
+/** Tall card: the cover on top, melting into its own colour behind the name. */
 export function BigAlbumCard({ album, label }: { album: Album; label?: string }) {
+  const rgb = useArtColor(album.art);
   return (
     <Link
       prefetch={false}
       href={`/album?id=${album.id}`}
-      className="relative isolate flex aspect-[3/4] w-[252px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-[14px] bg-black p-4 text-white md:w-[300px]"
+      style={{ backgroundColor: rgb ? `rgb(${pageTint(rgb, true).join(" ")})` : "#1c1c1e" }}
+      className="cover relative isolate flex aspect-[3/4] w-[252px] shrink-0 snap-start flex-col justify-end overflow-hidden rounded-[22px] p-4 text-white transition-[background-color,scale] duration-300 md:w-[300px]"
     >
-      <img src={album.art} alt="" decoding="async" className="absolute inset-0 -z-10 size-full object-cover" />
-      <span aria-hidden className="absolute inset-x-0 bottom-0 -z-10 h-3/5 bg-gradient-to-t from-black/90 via-black/55 to-transparent" />
-      {label && <span className="text-[12px] font-medium text-white/70">{label}</span>}
+      <img src={album.art} alt="" decoding="async" className="absolute inset-x-0 top-0 -z-10 aspect-square w-full object-cover [mask-image:linear-gradient(#000_62%,transparent)]" />
+      {label && <span className="text-[13px] font-medium text-white/70">{label}</span>}
       <span className="line-clamp-2 text-[20px] font-semibold leading-tight tracking-tight">{album.title}</span>
-      <span className="truncate text-[14px] text-white/70">{album.artist}</span>
+      <span className="truncate text-[15px] text-white/70">{album.artist}</span>
     </Link>
   );
 }
@@ -108,12 +111,7 @@ export function SongGrid({ tracks }: { tracks: Track[] }) {
       {tracks.map((t, i) => (
         <div key={t.id} className="flex snap-start items-center gap-3 py-1.5">
           <button onClick={() => playList(tracks, i)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-            <img
-              src={t.art.replace("600x600", "100x100")}
-              alt=""
-              loading="lazy"
-              className="size-12 shrink-0 rounded-lg bg-card"
-            />
+            <SongArt track={t} />
             <span className="min-w-0">
               <span className={`block truncate text-[15px] font-medium ${current === t.id ? "text-accent" : ""}`}>
                 {t.title}
@@ -135,17 +133,44 @@ export const btnPrimary =
 export const btnSecondary =
   "font-semibold inline-flex h-11 items-center gap-2 rounded-full bg-card px-6 text-[15px] text-ink disabled:pointer-events-none disabled:opacity-40";
 
-export function PlayShuffle({ tracks }: { tracks: Track[] }) {
+/** Round button beside Play. */
+export const btnRound = "grid size-[50px] shrink-0 place-items-center rounded-full bg-ink/[0.13] text-ink disabled:pointer-events-none disabled:opacity-40";
+
+/** Shuffle · Play · whatever the page adds (Add to Library, Edit). */
+export function PlayShuffle({ tracks, children }: { tracks: Track[]; children?: ReactNode }) {
   const playList = usePlayer((s) => s.playList);
   return (
-    <div className="flex gap-3">
-      <button disabled={!tracks.length} onClick={() => playList(tracks, -1, false)} className={btnPrimary}>
-        <Icon name="play" className="size-4" /> Play
+    <div className="flex items-center gap-3.5">
+      <button disabled={!tracks.length} onClick={() => playList(tracks, -1, true)} aria-label="Shuffle" className={btnRound}>
+        <Icon name="shuffle" className="size-[22px]" />
       </button>
-      <button disabled={!tracks.length} onClick={() => playList(tracks, -1, true)} className={btnSecondary}>
-        <Icon name="shuffle" className="size-4" /> Shuffle
+      <button
+        disabled={!tracks.length}
+        onClick={() => playList(tracks, -1, false)}
+        className="flex h-[50px] min-w-36 flex-1 items-center justify-center gap-2 rounded-full bg-ink px-8 text-[17px] font-semibold text-paper disabled:pointer-events-none disabled:opacity-40"
+      >
+        <Icon name="play" className="size-5" /> Play
       </button>
+      {children}
     </div>
+  );
+}
+
+/** Top of an album / playlist: the cover, its name, one line about it, the buttons. The page takes the cover's colour. */
+export function CoverHero({ art, cover, title, sub, meta, children }: { art?: string; cover: ReactNode; title: ReactNode; sub?: ReactNode; meta: string; children: ReactNode }) {
+  return (
+    <>
+      <PageTint art={art} />
+      <div className="mb-7 flex flex-col items-center gap-5 text-center md:flex-row md:items-end md:gap-7 md:text-left">
+        <div className="w-[min(66vw,280px)] shrink-0 rounded-xl shadow-[0_18px_50px_rgb(0_0_0/0.45)] md:w-72">{cover}</div>
+        <div className="w-full min-w-0 max-w-[420px] md:max-w-none">
+          <h1 className="break-words text-[24px] font-bold leading-tight tracking-tight md:text-[40px]">{title}</h1>
+          {sub}
+          <p className="mt-1.5 text-[14px] text-ink/60">{meta}</p>
+          <div className="mt-5 md:max-w-[420px]">{children}</div>
+        </div>
+      </div>
+    </>
   );
 }
 

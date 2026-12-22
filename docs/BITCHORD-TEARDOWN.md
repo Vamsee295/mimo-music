@@ -175,13 +175,13 @@ Each phase is shippable alone.
 - Floating pill tab bar + pill mini player; fades at top and bottom.
 - Fix the bugs in section 5.
 
-**Phase 2: player** (`PlayerBar.tsx`)
+**Phase 2: player (done 2026-12-22, not yet seen on the phone)** (`PlayerBar.tsx`)
 - Edge-to-edge cover dissolving into the mesh; lyric line above the scrubber; marquee title.
 - One cover element for mini, full, lyrics and queue, moved with transforms so a finger can drag it.
 - Auto-hiding controls in lyrics; queue pills.
 - Constraint: the YouTube player is positioned over the cover (`setSlot`), so it has to follow the cover at every size. Test this first.
 
-**Phase 3: artist and album**
+**Phase 3: artist and album (done 2026-12-22, not yet seen on the phone)**
 - `useArtColor` drives the page colour, card colour and link colour, with a contrast check for white text.
 - Skeletons that match the final layout. Floating context menu.
 
@@ -189,7 +189,7 @@ Each phase is shippable alone.
 - Tall Top Picks first, alternating card shapes. "New" becomes Explore with tinted genre tiles.
 - Mixed search suggestions + results. Library cleaned up, listening card on top.
 
-**Phase 5: Settings and Replay**
+**Phase 5: Settings (done 2026-12-22, not yet seen on the phone) and Replay (still to do)**
 - Grouped settings with search. Replay as story slides.
 
 ### Copy the principles, not the brand

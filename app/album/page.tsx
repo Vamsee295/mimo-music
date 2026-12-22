@@ -6,7 +6,7 @@ import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
 import { TrackList } from "@/components/TrackRow";
 import { Icon } from "@/components/Icon";
-import { AlbumCard, ErrorNote, Explicit, PlayShuffle, Section, Shelf, Skeleton } from "@/components/ui";
+import { AlbumCard, btnRound, CoverHero, ErrorNote, Explicit, PlayShuffle, Section, Shelf, Skeleton } from "@/components/ui";
 
 export default function AlbumPage() {
   const id = useSearchParams().get("id") ?? "";
@@ -21,37 +21,31 @@ export default function AlbumPage() {
 
   return (
     <>
-      <div className="mb-8 flex flex-col items-center gap-6 text-center md:flex-row md:items-end md:text-left">
-        <img src={album.art} alt="" className="aspect-square w-64 rounded-2xl object-cover md:w-72" />
-        <div className="min-w-0">
-          <h1 className="font-bold tracking-tight text-[26px] md:text-[40px]">
+      <CoverHero
+        art={album.art}
+        cover={<img src={album.art} alt="" className="cover aspect-square w-full rounded-xl object-cover" />}
+        title={
+          <>
             {album.title}
             {album.explicit && <Explicit />}
-          </h1>
-          <Link prefetch={false} href={`/artist?id=${album.artistId}`} className="font-semibold mt-2 inline-block text-[17px] text-ink/70 hover:underline">
+          </>
+        }
+        sub={
+          <Link prefetch={false} href={`/artist?id=${album.artistId}`} className="mt-1 inline-block text-[18px] text-ink/80 hover:underline">
             {album.artist}
           </Link>
-          <p className="text-[13px] text-ink/50 mt-1">
-            {album.genre} · {album.year}
-          </p>
-          <div className="mt-5 flex items-center justify-center gap-3 md:justify-start">
-            <PlayShuffle tracks={tracks} />
-            <button
-              onClick={() => useLibrary.getState().toggleAlbum(album)}
-              aria-label={saved ? "Remove from Library" : "Add to Library"}
-              className="grid size-11 place-items-center rounded-full bg-card text-ink"
-            >
-              <Icon name={saved ? "check" : "plus"} />
-            </button>
-          </div>
-        </div>
-      </div>
+        }
+        meta={[album.genre, album.year, `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}`, `${minutes} min`].filter(Boolean).join(" · ")}
+      >
+        <PlayShuffle tracks={tracks}>
+          <button onClick={() => useLibrary.getState().toggleAlbum(album)} aria-label={saved ? "Remove from Library" : "Add to Library"} aria-pressed={saved} className={btnRound}>
+            <Icon key={String(saved)} name={saved ? "check" : "plus"} className="pop-in size-6 !origin-center" />
+          </button>
+        </PlayShuffle>
+      </CoverHero>
 
       <TrackList tracks={tracks} album />
       <p className="mb-12 mt-5 tabular-nums text-xs leading-relaxed text-ink/50">
-        {album.year && <>Released {album.year}<br /></>}
-        {tracks.length} {tracks.length === 1 ? "song" : "songs"}, {minutes} {minutes === 1 ? "minute" : "minutes"}
-        <br />
         {album.copyright}
       </p>
 

@@ -299,31 +299,35 @@ export function Avatar({ name, big }: { name: string; big?: boolean }) {
   );
 }
 
-/** Phones: a floating pill. The page fades out behind it and the mini player (the ::before). */
+/** Phones: a floating glass pill. One highlight slides to the tab you pick; the page shows through, blurred. */
 export function TabBar() {
   const active = useActive();
+  const at = tabs.findIndex(([href]) => active(href));
   return (
-    <nav
-      aria-label="Tabs"
-      className="fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 grid h-[62px] grid-cols-5 gap-0.5 rounded-full border border-line bg-bar p-1 [view-transition-name:tabbar] before:pointer-events-none before:absolute before:-inset-x-[20px] before:-bottom-[calc(var(--tab-b)+1px)] before:-z-10 before:h-[calc(var(--toast-b)+0.5rem)] before:bg-gradient-to-t before:from-paper before:from-35% before:to-transparent md:hidden"
-    >
-      {/* the pill's own fill: the fade above is painted over the nav's background */}
-      <span aria-hidden className="absolute inset-0 -z-10 rounded-full bg-bar" />
-      {tabs.map(([href, label, icon]) => {
-        const on = active(href);
-        return (
-          <Link
-            prefetch={false}
-            key={href}
-            href={href}
-            aria-current={on ? "page" : undefined}
-            className={`flex flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium ${on ? "bg-card-2 text-ink" : "text-ink/60"}`}
-          >
-            <Icon name={icon} className="size-[22px]" />
-            {label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] [view-transition-name:bottomfade] md:hidden" />
+      <nav aria-label="Tabs" className="glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 [view-transition-name:tabbar] md:hidden">
+        <div className="relative grid h-full grid-cols-5">
+          <span
+            aria-hidden
+            className="absolute inset-y-0 left-0 w-1/5 rounded-full bg-ink/15 transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.3,1.25,0.4,1)]"
+            style={{ transform: `translateX(${Math.max(0, at) * 100}%)`, opacity: at < 0 ? 0 : 1 }}
+          />
+          {tabs.map(([href, label, icon], i) => (
+            <Link
+              prefetch={false}
+              key={href}
+              href={href}
+              aria-current={i === at ? "page" : undefined}
+              onClick={() => i !== at && navigator.vibrate?.(8)}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,scale] duration-200 ${i === at ? "text-ink" : "text-ink/60"}`}
+            >
+              <Icon name={icon} className={`size-6 transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.6,0.4,1)] ${i === at ? "scale-110" : ""}`} />
+              {label}
+            </Link>
+          ))}
+        </div>
+      </nav>
+    </>
   );
 }

@@ -25,7 +25,7 @@ export function LibraryPicker({ track, row, onDone }: { track: Track; row: strin
           done(on ? "Removed from Library Songs" : "Added to Library Songs");
         }}
       >
-        <Icon name="library" className="size-5 shrink-0" /> Library Songs {mark(has(lib.songs))}
+        <Icon name="library" className="size-[22px] shrink-0" /> Library Songs {mark(has(lib.songs))}
       </button>
       <button
         className={row}
@@ -35,7 +35,7 @@ export function LibraryPicker({ track, row, onDone }: { track: Track; row: strin
           done(on ? "Removed from Liked Songs" : "Added to Liked Songs");
         }}
       >
-        <Icon name="heart" className="size-5 shrink-0" /> Liked Songs {mark(has(lib.liked))}
+        <Icon name="heart" className="size-[22px] shrink-0" /> Liked Songs {mark(has(lib.liked))}
       </button>
       {lib.playlists.map((p) => (
         <button
@@ -52,7 +52,7 @@ export function LibraryPicker({ track, row, onDone }: { track: Track; row: strin
             }
           }}
         >
-          <Icon name="note" className="size-5 shrink-0" /> <span className="min-w-0 truncate">{p.name}</span> {mark(has(p.tracks))}
+          <Icon name="note" className="size-[22px] shrink-0" /> <span className="min-w-0 truncate">{p.name}</span> {mark(has(p.tracks))}
         </button>
       ))}
       <button
@@ -65,7 +65,7 @@ export function LibraryPicker({ track, row, onDone }: { track: Track; row: strin
           }
         }}
       >
-        <Icon name="plus" className="size-5 shrink-0" /> New playlist…
+        <Icon name="plus" className="size-[22px] shrink-0" /> New playlist…
       </button>
     </>
   );

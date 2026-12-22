@@ -22,7 +22,8 @@ import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, pageWa
 import { isBackground, useForeground } from "@/lib/appState";
 import { rankPicks } from "@/lib/taste";
 import { director, radioAfter } from "@/lib/radio";
-import { useArtColor, useArtMesh } from "@/lib/artColor";
+import { pageTint, useArtColor, useArtMesh } from "@/lib/artColor";
+import { Backdrop, PlayPause, SkipButton, useBack, useMorph } from "./playerMotion";
 
 // k = the song key the clock must belong to (null: nothing playable → 0:00). The time itself lives in useClock so
 // only the bits that show it (scrubbers, mini bar, lyrics) re-render 4×/s, not the whole 2,000-line player.
@@ -134,7 +135,6 @@ export function PlayerBar() {
   // same length again (every poll) → keep the same object, so React skips the re-render
   const setDur = (d: number) => setClock((c) => (c.key === keyRef.current && c.dur === d ? c : { key: keyRef.current, dur: d }));
   const [panel, setPanel] = useState<"none" | "queue" | "full">("none");
-  const ytHost = useRef<HTMLDivElement>(null);
   const ytMount = useRef<HTMLDivElement>(null); // the iframe goes in here, under the album-art cover
   // ONE YouTube player only. A second hidden "gapless" player was tried and removed: two players roughly
   // doubled the WebView's memory (Android then killed the page mid-song) and YouTube paused the song you were
@@ -144,7 +144,6 @@ export function PlayerBar() {
   const wantVideo = useRef<string | undefined>(undefined); // the YouTube video the CURRENT song should be playing
   const retry = useRef({ key: "", n: 0 }); // connection errors on this song so far
   const [retryTick, setRetryTick] = useState(0); // bumped when the network is back, to look the song up again
-  const [slot, setSlot] = useState<HTMLElement | null>(null); // the player's spot on the art in Now Playing
   const onScreen = useForeground(); // false while the Android app is in the background / screen off
 
   // Android back button closes Now Playing / the queue before it navigates (see lib/native.ts)
@@ -880,51 +879,6 @@ export function PlayerBar() {
   const sk: Seek = unavailable ? { k: null, dur: 0, seek } : { k: curKey, dur, seek };
   const toggle = () => cur && s.setPlaying(!s.playing);
 
-  // The player only shows in Now Playing, exactly under the big cover (covered by the same art). Everywhere
-  // else it's invisible and untouchable: behind the page at opacity 0, but kept inside the viewport (a frame
-  // that is fully off-screen may get paused by the browser), so it never covers a button.
-  const hidden = mode !== "yt" || panel !== "full" || !slot; // no spot = Lyrics / Up Next open on a phone
-  useEffect(() => {
-    const host = ytHost.current;
-    if (!host || panel !== "full" || !slot || mode !== "yt") return;
-    let raf = 0;
-    // re-placed only when something moves it (scrolling, resizing, the sheet sliding in), not every frame
-    const place = () => {
-      const r = slot.getBoundingClientRect();
-      // cover hidden (phone Lyrics / Up Next view): the player goes invisible and untouchable, like everywhere
-      // else, and comes back under the cover when the panel closes (Spotify / Apple Music behave the same)
-      if (r.width < 1)
-        return void Object.assign(host.style, { left: "0px", top: "0px", width: "205px", height: "205px", opacity: "0", zIndex: "-50", pointerEvents: "none" });
-      Object.assign(host.style, { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, opacity: "", zIndex: "", pointerEvents: "" });
-    };
-    const schedule = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(place);
-    };
-    // follow the Now Playing sheet while it slides up (np-enter, 450ms), then go event-driven
-    const opened = performance.now();
-    const follow = () => {
-      place();
-      if (performance.now() - opened < 600) raf = requestAnimationFrame(follow);
-    };
-    follow();
-    const ro = new ResizeObserver(() => place()); // cover shown / hidden / resized: right away, not on a frame
-    ro.observe(slot);
-    window.addEventListener("scroll", schedule, true);
-    window.addEventListener("resize", place);
-    window.addEventListener("animationend", place, true); // the sheet finished sliding in (frames may be throttled)
-    window.addEventListener("mimo:np-move", place); // the sheet is being pulled down (useDragToClose)
-    return () => {
-      window.removeEventListener("mimo:np-move", place);
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      window.removeEventListener("scroll", schedule, true);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("animationend", place, true);
-      host.removeAttribute("style");
-    };
-  }, [panel, slot, mode]);
-
   return (
     <>
       <audio
@@ -935,26 +889,21 @@ export function PlayerBar() {
         onError={onError}
       />
 
-      {/* Official YouTube player, covered by the song's album art: the video plays underneath, you see the cover.
-          ponytail: covering the player goes against YouTube's API terms — a personal-APK choice, not for a store. */}
+      {/* Official YouTube player, never seen: Mimo shows the album art instead. It stays inside the window at opacity 0,
+          because a browser may pause a frame that is fully off-screen.
+          ponytail: hiding the player goes against YouTube's API terms — a personal-APK choice, not for a store.
+          YouTube picks the video quality from the player's size, so with Save mobile data on (default) it stays at
+          YouTube's 200×200 minimum. */}
       <div
-        ref={ytHost}
         aria-label="YouTube player"
-        className={`fixed overflow-hidden rounded-xl bg-black ${
-          hidden ? "pointer-events-none left-0 top-0 -z-50 size-[205px] opacity-0" : "z-[60]"
-        }`}
+        aria-hidden
+        className={`pointer-events-none fixed left-0 top-0 -z-50 overflow-hidden opacity-0 ${dataSaver ? "size-[205px]" : "size-[min(100vw,28rem)]"}`}
       >
-        <div
-          ref={ytMount}
-          // YouTube picks the video quality from the player's size. The cover hides the video anyway, so with Save
-          // mobile data on (default) the player stays at YouTube's 200×200 minimum however big the cover is.
-          className={dataSaver ? "absolute left-0 top-0 size-[200px] [&>iframe]:size-full" : "relative size-full [&>iframe]:absolute [&>iframe]:inset-0 [&>iframe]:size-full"}
-        />
-        {cur && <img src={cur.art} alt="" className={`absolute inset-0 size-full object-cover ${hidden ? "pointer-events-none" : ""}`} />}
+        <div ref={ytMount} className={dataSaver ? "size-[200px] [&>iframe]:size-full" : "size-full [&>iframe]:size-full"} />
       </div>
 
       {panel === "queue" && (
-        <aside className="fixed bottom-24 right-4 top-4 z-40 hidden w-96 flex-col rounded-2xl bg-card p-4 md:flex">
+        <aside className="fixed bottom-24 right-4 top-4 z-40 hidden w-96 flex-col rounded-[22px] glass-thick [--row:var(--card)] p-4 md:flex">
           <div className="mb-2 flex items-center justify-between">
             <h2 className="font-bold tracking-tight text-2xl">Playing Next</h2>
             <button onClick={() => setPanel("none")} aria-label="Close queue">
@@ -965,7 +914,7 @@ export function PlayerBar() {
         </aside>
       )}
 
-      {panel === "full" && cur && <NowPlaying cur={cur} sk={sk} prev={prev} mode={mode} why={src?.key === curKey ? src.why : undefined} setSlot={setSlot} onClose={() => setPanel("none")} />}
+      {panel === "full" && cur && <NowPlaying cur={cur} sk={sk} prev={prev} mode={mode} why={src?.key === curKey ? src.why : undefined} onClose={() => setPanel("none")} />}
 
       {/* in a party: a small pill at the top, back to the party page (requests waiting show on it) */}
       {party.live && !onParty && panel !== "full" && (
@@ -983,7 +932,7 @@ export function PlayerBar() {
       {cur && src?.key === curKey && src.why && src.why !== dismissed && !src.yt && !src.url && !src.stream && !onSettings && (
         <div
           role="status"
-          className="mini-player fixed inset-x-2 bottom-[var(--toast-b)] z-[41] flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-[13px] font-medium text-ink md:bottom-[100px] md:left-[calc(var(--sb,240px)+1rem)] md:right-auto md:max-w-xl"
+          className="glass-thick mini-in fixed inset-x-4 bottom-[var(--toast-b)] z-[41] flex items-center gap-3 rounded-[22px] px-4 py-2.5 text-[13px] font-medium text-ink md:bottom-[100px] md:left-[calc(var(--sb,240px)+1rem)] md:right-auto md:max-w-xl"
         >
           <Icon name="info" className="size-5 shrink-0" />
           <span className="min-w-0 flex-1">{src.why}</span>
@@ -999,7 +948,7 @@ export function PlayerBar() {
       )}
 
       {/* Desktop: floating glass pill (Apple Music web) */}
-      <div className="fixed bottom-4 left-[calc(var(--sb,240px)+1rem)] transition-[left] duration-200 right-4 z-30 [view-transition-name:player] hidden h-[70px] grid-cols-[auto_1fr_auto] items-center gap-6 rounded-2xl bg-card px-5 md:grid">
+      <div className="fixed bottom-4 left-[calc(var(--sb,240px)+1rem)] transition-[left] duration-200 right-4 z-30 [view-transition-name:player] hidden h-[70px] grid-cols-[auto_1fr_auto] items-center gap-6 rounded-[22px] glass-thick px-5 md:grid">
         <Controls prev={prev} />
         <div className="flex min-w-0 items-center gap-3">
           {cur ? (
@@ -1037,26 +986,28 @@ export function PlayerBar() {
 
       {/* Phone: mini player above the tab bar */}
       {cur && (
-        <div data-mini className="mini-player fixed inset-x-4 bottom-[var(--mini-b)] z-[41] h-14 overflow-hidden rounded-full border border-line bg-bar [view-transition-name:mini] md:hidden">
+        <div
+          data-mini
+          className="mini-in glass fixed inset-x-4 bottom-[var(--mini-b)] z-[41] h-14 overflow-hidden rounded-full [--row:var(--bar)] [view-transition-name:mini] md:hidden"
+        >
           {/* swipe left for the next song, right for the previous one (Spotify / Apple Music) */}
           <Swipe dir="left" label="Next" icon="next" tone="accent" onSwipe={() => s.next()} alt={{ label: "Previous", icon: "prev", tone: "accent", onSwipe: prev }}>
-          <div className="flex h-[54px] items-center gap-1 bg-bar pl-2 pr-3">
-            <button onClick={() => setPanel("full")} aria-label="Open Now Playing" className="flex min-w-0 flex-1 items-center gap-3 text-left">
-              <img src={cur.art} alt="" className="size-10 rounded-full object-cover" />
-              <span className="min-w-0">
-                <span className="block truncate text-[14px] font-medium leading-tight">{cur.title}</span>
-                <span className="block truncate text-[12px] text-ink/55">{cur.artist}</span>
-              </span>
-            </button>
-            <button onClick={toggle} aria-label={s.playing ? "Pause" : "Play"} className="grid size-11 place-items-center">
-              <Icon name={s.playing ? "pause" : "play"} className="size-6" />
-            </button>
-            <button onClick={() => s.next()} aria-label="Next" className="grid size-10 place-items-center">
-              <Icon name="next" className="size-6" />
-            </button>
-          </div>
+            <div className="flex h-14 items-center gap-1 pl-[9px] pr-3">
+              <button onClick={() => setPanel("full")} aria-label="Open Now Playing" className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                {/* 40px at 9 / 8: useMorph flies the big cover to exactly this spot */}
+                <img src={cur.art} alt="" className="cover size-10 rounded-full object-cover" />
+                <span key={cur.id} className="np-swap min-w-0">
+                  <span className="block truncate text-[15px] font-semibold leading-tight">{cur.title}</span>
+                  <span className="block truncate text-[13px] text-ink/60">{cur.artist}</span>
+                </span>
+              </button>
+              <button onClick={toggle} aria-label={s.playing ? "Pause" : "Play"} className="grid size-11 place-items-center">
+                <PlayPause playing={s.playing} className="size-7" />
+              </button>
+              <SkipButton label="Next" onClick={() => s.next()} className="grid size-10 place-items-center" icon="size-7" />
+            </div>
           </Swipe>
-          <div className="absolute inset-x-7 bottom-0 h-0.5 overflow-hidden rounded-full bg-ink/10">
+          <div className="pointer-events-none absolute inset-x-7 bottom-0 h-0.5 overflow-hidden rounded-full bg-ink/10">
             <MiniProgress k={sk.k} dur={dur} />
           </div>
         </div>
@@ -1087,7 +1038,7 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
         disabled={!cur}
         className={`grid place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${big ? "size-16 border border-transparent bg-accent text-paper" : "size-10 rounded-full bg-ink text-paper"}`}
       >
-        <Icon name={s.playing ? "pause" : "play"} className={big ? "size-9" : "size-5"} />
+        <PlayPause playing={s.playing} className={big ? "size-9" : "size-5"} />
       </button>
       <Btn label="Next" icon="next" onClick={() => s.next()} size={sz} />
       <span className="relative">
@@ -1098,7 +1049,7 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
           onClick={() => {
             s.cycleRepeat();
             // cycle is off → this song → all → off
-            toast(s.repeat === "off" ? "Repeat this song — it plays again and again" : s.repeat === "one" ? "Repeat all — the whole queue loops" : "Repeat off");
+            toast(REPEAT_NEXT[s.repeat]);
           }}
         />
         {s.repeat === "one" && (
@@ -1199,6 +1150,37 @@ function Volume() {
   );
 }
 
+// what one tap on Repeat turns on, said out loud: a silent change looked like repeat not working
+const REPEAT_NEXT = { off: "Repeat this song — it plays again and again", one: "Repeat all — the whole queue loops", all: "Repeat off" } as const;
+
+function QueuePill({ icon, label, on, badge, onClick }: { icon: IconName; label: string; on: boolean; badge?: boolean; onClick: () => void }) {
+  return (
+    <button onClick={onClick} aria-label={label} aria-pressed={on} title={label} className={`relative grid h-10 flex-1 place-items-center rounded-full transition-[background-color,color,scale] duration-200 ${on ? "bg-ink/85 text-paper" : "bg-ink/15 text-ink"}`}>
+      <Icon name={icon} className="size-5" />
+      {badge && <span className="absolute right-[26%] top-1 text-[10px] font-bold">1</span>}
+    </button>
+  );
+}
+
+/** The line being sung, above the time bar. Tap it for all the lyrics. */
+function LyricLine({ cur, sk, onOpen }: { cur: Track; sk: Seek; onOpen: () => void }) {
+  const { data } = useData(`lyrics:${cur.id}`, () => getLyrics(cur));
+  const follow = useLibrary((st) => st.settings.syncedLyrics);
+  const t = useSongTime(sk.k);
+  const now = follow && data?.synced?.findLast((l) => l.t <= t + 0.15);
+  const text = !data ? "" : data.instrumental ? "Instrumental" : !follow || !data.synced ? "Lyrics" : now ? now.text || "♪" : "♪";
+  // the height is kept while there is nothing to show, so the controls never jump
+  if (!text) return <div className="h-9 md:hidden" />;
+  return (
+    <button onClick={onOpen} aria-label="Open lyrics" className="flex h-9 w-full items-center gap-1 text-left text-[16px] font-medium text-white/75 md:hidden">
+      <span key={text} className="np-swap truncate">
+        {hasIndic(text) ? romanize(text) : text}
+      </span>
+      <Icon name="right" className="size-4 shrink-0 opacity-70" />
+    </button>
+  );
+}
+
 function QueueList() {
   const s = usePlayer();
   // reorder by dragging the ⠿ handle (touch or mouse): the row follows the finger, the others slide aside
@@ -1211,6 +1193,7 @@ function QueueList() {
   const upcoming = s.queue.map((t, i) => ({ t, i })).slice(s.index + 1);
   // queue history: the last songs played (they stay in the queue before the current one), oldest first
   const showHistory = useLibrary((st) => st.settings.queueHistory);
+  const autoplay = useLibrary((st) => st.settings.autoplay);
   const played = showHistory ? s.queue.map((t, i) => ({ t, i })).slice(Math.max(0, s.index - 25), Math.max(0, s.index)) : [];
   const cur = s.queue[s.index];
   const nowRow = useRef<HTMLLIElement>(null);
@@ -1229,41 +1212,46 @@ function QueueList() {
   };
   return (
     <>
-      <div className="mb-2 mt-2 flex items-center justify-between text-sm">
-        <span className="text-ink/50">
-          {upcoming.length} {upcoming.length === 1 ? "song" : "songs"}
+      <div className="mb-4 flex gap-2.5">
+        <QueuePill icon="shuffle" label="Shuffle" on={s.shuffle} onClick={() => (s.toggleShuffle(), toast(s.shuffle ? "Shuffle off" : "Shuffle on — up next is mixed"))} />
+        <QueuePill icon="repeat" label={s.repeat === "off" ? "Repeat off" : s.repeat === "one" ? "Repeat this song" : "Repeat all"} on={s.repeat !== "off"} badge={s.repeat === "one"} onClick={() => (s.cycleRepeat(), toast(REPEAT_NEXT[s.repeat]))} />
+        <QueuePill icon="infinity" label="Autoplay similar songs" on={autoplay} onClick={() => (useLibrary.getState().setSettings({ autoplay: !autoplay }), toast(autoplay ? "Autoplay off" : "Autoplay on — similar songs follow your queue"))} />
+      </div>
+      <div className="mb-1 flex items-baseline justify-between">
+        <span className="text-[16px] font-semibold">
+          Playing next <span className="font-normal text-ink/50">{upcoming.length || ""}</span>
         </span>
         {upcoming.length > 0 && (
-          <button onClick={s.clearUpcoming} className="text-[var(--accent)]">
+          <button onClick={s.clearUpcoming} className="tap text-[15px] text-ink/70">
             Clear
           </button>
         )}
       </div>
-      {upcoming.length > 0 && <p className="mb-1 text-xs text-ink/45">Swipe right: play next · swipe left: remove · drag ⠿ to reorder</p>}
-      <ol className="-mx-2 flex-1 overflow-y-auto">
+      <ol className="no-scrollbar -mx-2 min-h-0 flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(#000_88%,transparent)]">
         {played.length > 0 && <li className="font-semibold px-3 pb-1 pt-1 text-[12px] text-ink/40">Played</li>}
         {played.map(({ t, i }) => (
           <li key={`h${i}:${t.id}`}>
             <button onClick={() => s.jumpTo(i)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left opacity-55 hover:bg-ink/5 hover:opacity-100">
-              <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="size-10 rounded-lg border border-[var(--line)]" />
+              <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="cover size-12 rounded-lg object-cover" />
               <span className="min-w-0">
-                <span className="block truncate text-sm">{t.title}</span>
-                <span className="block truncate text-xs text-ink/50">{t.artist}</span>
+                <span className="block truncate text-[16px]">{t.title}</span>
+                <span className="block truncate text-[14px] text-ink/60">{t.artist}</span>
               </span>
             </button>
           </li>
         ))}
         {cur && (played.length > 0 || upcoming.length > 0) && (
-          <li ref={nowRow} className="px-3 pb-1 pt-2">
-            <span className="font-semibold block pb-1 text-[12px] text-accent">Now playing</span>
-            <span className="flex items-center gap-3">
-              <img src={cur.art.replace("600x600", "100x100")} alt="" className="size-10 rounded-lg border border-[var(--accent)]" />
+          <li ref={nowRow} className="px-2 md:pb-1 md:pt-2">
+            {/* phones: the song is already at the top of the player */}
+            <span className="hidden pb-1 text-[12px] font-semibold text-accent md:block">Now playing</span>
+            <span className="hidden items-center gap-3 md:flex">
+              <img src={cur.art.replace("600x600", "100x100")} alt="" className="cover size-12 rounded-lg object-cover" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{cur.title}</span>
-                <span className="block truncate text-xs text-ink/50">{cur.artist}</span>
+                <span className="block truncate text-[14px] text-ink/60">{cur.artist}</span>
               </span>
             </span>
-            {upcoming.length > 0 && <span className="font-semibold mt-3 block text-[12px] text-ink/40">Up next</span>}
+            {upcoming.length > 0 && <span className="font-semibold mt-3 hidden md:block text-[12px] text-ink/40">Up next</span>}
           </li>
         )}
         {!upcoming.length && <li className="py-8 text-center text-sm text-ink/40">Nothing up next. Use “Play Next” on any song.</li>}
@@ -1272,7 +1260,7 @@ function QueueList() {
           return (
             <li
               key={`${i}:${t.id}`}
-              className={`relative ${dragging ? "z-10 rounded-lg shadow-[0_8px_24px_rgba(0,0,0,0.35)]" : "transition-transform duration-200"}`}
+              className={`relative ${dragging ? "z-10 scale-[1.03] rounded-xl bg-[var(--row,var(--page))] shadow-[0_8px_24px_rgba(0,0,0,0.35)]" : "transition-transform duration-200"}`}
               style={{ transform: `translateY(${dragging ? drag.dy : shift(i)}px)` }}
             >
               <Swipe
@@ -1291,11 +1279,25 @@ function QueueList() {
                   },
                 }}
               >
-                <div className="group flex items-center gap-1 rounded-lg bg-paper px-2 hover:bg-ink/5">
+                <div className="group flex items-center gap-1 rounded-lg px-2 hover:bg-ink/5">
+                  <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => s.jumpTo(i)}>
+                    <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="cover size-12 rounded-lg object-cover" />
+                    <span className="min-w-0">
+                      <span className="block truncate text-[16px]">{t.title}</span>
+                      <span className="block truncate text-[14px] text-ink/60">
+                        {/* songs you queued yourself play first, in the order you added them */}
+                        {i <= s.index + s.manual && <span className="font-semibold mr-1.5 text-[11px] text-accent">Queued ·</span>}
+                        {t.artist}
+                      </span>
+                    </span>
+                  </button>
+                  <button onClick={() => s.removeAt(i)} aria-label="Remove" className="tap hidden p-1 text-ink/40 hover:text-ink md:block md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+                    <Icon name="close" className="size-4" />
+                  </button>
                   <span
                     aria-label="Drag to reorder"
                     title="Drag to reorder"
-                    className="grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center tabular-nums text-lg text-ink/35 hover:text-ink active:cursor-grabbing"
+                    className="grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center text-ink/45 hover:text-ink active:cursor-grabbing"
                     onPointerDown={(e) => {
                       e.stopPropagation(); // the handle drags vertically; don't start the row's sideways swipe
                       try {
@@ -1318,22 +1320,8 @@ function QueueList() {
                     }}
                     onPointerCancel={() => update(null)}
                   >
-                    ⠿
+                    <Icon name="drag" className="size-6" />
                   </span>
-                  <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => s.jumpTo(i)}>
-                    <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="size-10 rounded-lg border border-[var(--line)]" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm">{t.title}</span>
-                      <span className="block truncate text-xs text-ink/50">
-                        {/* songs you queued yourself play first, in the order you added them */}
-                        {i <= s.index + s.manual && <span className="font-semibold mr-1.5 text-[11px] text-accent">Queued ·</span>}
-                        {t.artist}
-                      </span>
-                    </span>
-                  </button>
-                  <button onClick={() => s.removeAt(i)} aria-label="Remove" className="tap p-1 text-ink/40 hover:text-ink md:opacity-0 md:group-hover:opacity-100">
-                    <Icon name="close" className="size-4" />
-                  </button>
                 </div>
               </Swipe>
             </li>
@@ -1346,36 +1334,23 @@ function QueueList() {
 
 type Tab = "lyrics" | "queue" | "artist";
 
-/** Now Playing, Apple Music style: the cover is the hero, title + artist with ♥ and ⋯ under it, a thin
- *  scrubber, big ⏪ ▶ ⏩, and Lyrics / Up Next at the bottom. No volume slider (the phone's buttons do that).
- *  Shuffle, repeat, sleep timer, radio, album / artist and share live in the ⋯ menu. */
-function NowPlaying({
-  cur,
-  sk,
-  prev,
-  mode,
-  why,
-  setSlot,
-  onClose,
-}: {
-  cur: Track;
-  sk: Seek;
-  prev: () => void;
-  mode: Mode;
-  why?: string;
-  setSlot: (el: HTMLElement | null) => void;
-  onClose: () => void;
-}) {
+/** Now Playing. Phones: the cover runs edge to edge and melts into its own colours; Lyrics and Playing Next shrink it
+ *  into the corner. Computers: cover on the left, lyrics / queue / artist on the right. Shuffle and repeat are in the
+ *  queue; sleep timer, radio, album / artist and share in the ⋯ menu. Motion: playerMotion.tsx. */
+function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: Seek; prev: () => void; mode: Mode; why?: string; onClose: () => void }) {
   const hasKey = useLibrary((s) => !!(s.settings.ytKey || process.env.NEXT_PUBLIC_YT_KEY));
   const s = usePlayer();
   const playing = s.playing;
   const liked = useLibrary((st) => st.liked.some((t) => t.id === cur.id));
-  const tint = useArtColor(cur.art);
+  const rgb = useArtColor(cur.art);
   const mesh = useArtMesh(cur.art);
   const [tab, setTab] = useState<Tab>("lyrics");
   const [panelOpen, setPanelOpen] = useState(false); // phone: the panel takes the cover's place
   const [menu, setMenu] = useState(false);
-  const drag = useDragToClose(!panelOpen && !menu, onClose);
+  const [opened] = useState(cur.art); // a new cover fades in; the one you opened with must be there for the flight
+  const fade = cur.art === opened ? "" : "np-mesh";
+  const { root, close, handlers } = useMorph(panelOpen, !panelOpen && !menu, onClose);
+  useBack(BACK_EVENT, () => (menu ? setMenu(false) : panelOpen ? setPanelOpen(false) : close()));
   const openTab = (t: Tab) => {
     if (panelOpen && tab === t) setPanelOpen(false);
     else {
@@ -1383,33 +1358,30 @@ function NowPlaying({
       setPanelOpen(true);
     }
   };
-  const round = "grid size-10 place-items-center rounded-full bg-black/25 text-white md:bg-white/15 md:backdrop-blur-md transition active:scale-90";
+  const round = "grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-white";
   // "Hukum (From "Jailer")" → title "Hukum", and "Jailer" goes in the line above; "… - Single" albums lose the suffix
   const title = cleanTitle(cur.title);
   const from = cur.title.match(/\(from\s+["“]?([^"”)]+)["”]?\)/i)?.[1] ?? cleanTitle(cur.album);
+  const big = cur.art.replace("600x600", "1000x1000"); // edge to edge on a phone is over 1000 real pixels
 
   const meta = (small?: boolean) => (
     <div className="flex items-center gap-3">
-      {small && <img src={cur.art} alt="" className="size-14 shrink-0 rounded-lg object-cover shadow-lg" />}
-      <div className="min-w-0 flex-1">
-        {small ? (
-          <p className="truncate text-[17px] font-semibold text-white">{title}</p>
-        ) : (
-          // Mimo's Anton headline: the one brand touch on this dark screen
-          <p className="font-bold tracking-tight line-clamp-2 text-[24px] text-white [@media(max-height:720px)]:line-clamp-1 [@media(max-height:720px)]:text-[26px]">{title}</p>
-        )}
+      {/* the cover lands here (useMorph) */}
+      {small && <button data-corner onClick={() => setPanelOpen(false)} aria-label="Show the cover" className="size-16 shrink-0" />}
+      <div key={cur.id} className="np-swap min-w-0 flex-1">
+        <p className={`truncate font-semibold tracking-tight text-white ${small ? "text-[17px]" : "text-[22px] leading-tight"}`}>{title}</p>
         {cur.artistId ? (
-          <Link prefetch={false} href={`/artist?id=${cur.artistId}`} onClick={onClose} className={`block truncate text-white/60 hover:underline ${small ? "text-[15px]" : "text-[19px]"}`}>
+          <Link prefetch={false} href={`/artist?id=${cur.artistId}`} onClick={onClose} className={`block truncate text-white/65 hover:underline ${small ? "text-[15px]" : "text-[19px]"}`}>
             {cur.artist}
           </Link>
         ) : (
           // imported songs (Spotify) have no artist page in Apple's catalogue
-          <p className={`truncate text-white/60 ${small ? "text-[15px]" : "text-[19px]"}`}>{cur.artist}</p>
+          <p className={`truncate text-white/65 ${small ? "text-[15px]" : "text-[19px]"}`}>{cur.artist}</p>
         )}
       </div>
       {!small && (
-        <button onClick={() => useLibrary.getState().toggleLike(cur)} aria-label={liked ? "Unlove" : "Love"} className={round}>
-          <Icon name={liked ? "heart" : "heartOutline"} className="size-5" />
+        <button onClick={() => (navigator.vibrate?.(12), useLibrary.getState().toggleLike(cur))} aria-label={liked ? "Unlove" : "Love"} aria-pressed={liked} className={round}>
+          <Icon key={String(liked)} name={liked ? "heart" : "heartOutline"} className={`size-5 ${liked ? "pop-in !origin-center" : ""}`} />
         </button>
       )}
       <button onClick={() => setMenu(true)} aria-label="More options" className={round}>
@@ -1417,82 +1389,89 @@ function NowPlaying({
       </button>
     </div>
   );
+  const panel = (
+    <>
+      {tab === "lyrics" && <LyricsPanel cur={cur} sk={sk} synced={mode !== "finding"} />}
+      {tab === "queue" && <QueueList />}
+      {tab === "artist" && <ArtistPanel cur={cur} onClose={onClose} />}
+    </>
+  );
 
   return (
     <div
+      ref={root}
       // phones: the sheet owns vertical touches while it can be pulled (nothing scrolls in it then)
-      className={`np-enter theme-dark fixed inset-0 z-50 select-none overflow-clip bg-black text-white ${!panelOpen && !menu ? "max-md:touch-none" : ""}`}
-      {...drag}
+      className={`theme-dark fixed inset-0 z-50 select-none overflow-clip text-white [--row:rgb(58_58_62)] ${!panelOpen && !menu ? "max-md:touch-none" : ""}`}
+      {...handlers}
     >
-      {/* the cover's own colours as a soft mesh (8×8 grid scaled up: no heavy blur for the phone to draw) */}
-      {mesh && <img src={mesh} alt="" className="absolute inset-0 size-full scale-110 object-cover opacity-80 transition-opacity duration-700" />}
-      <div
-        className="absolute inset-0 transition-[background] duration-700"
-        style={{ background: tint ? `linear-gradient(180deg, rgb(${tint} / 0.45) 0%, rgb(0 0 0 / 0.35) 45%, rgb(0 0 0 / 0.7) 100%)` : "rgb(0 0 0 / 0.55)" }}
-      />
+      <div data-np="bg" className="absolute inset-0 overflow-hidden" style={{ backgroundColor: `rgb(${(rgb ? pageTint(rgb, true) : [18, 18, 18]).join(" ")})` }}>
+        <Backdrop mesh={mesh} />
+        {/* steady contrast for the controls, whatever the cover */}
+        <div className={`absolute inset-0 bg-gradient-to-b from-black/10 via-black/20 to-black/55 transition-opacity duration-500 ${panelOpen ? "opacity-100" : "opacity-80"}`} />
+      </div>
 
-      <div className="relative mx-auto flex h-full max-w-6xl flex-col px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-[max(0.5rem,env(safe-area-inset-top))] md:px-10">
+      <div data-np="cover" aria-hidden className="pointer-events-none absolute left-0 top-0 aspect-square w-full origin-top-left will-change-transform md:hidden">
+        <div className="np-melt absolute inset-0">
+          <img key={cur.art} src={big} alt="" className={`${fade} size-full bg-cover object-cover`} style={{ backgroundImage: `url("${cur.art}")` }} />
+          <span className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black/45 to-transparent" />
+        </div>
+        <img key={`s${cur.art}`} src={cur.art} alt="" className={`${fade} absolute inset-0 size-full rounded-[14%] object-cover`} />
+      </div>
+
+      <div data-np="ui" className="absolute inset-0 mx-auto flex max-w-6xl flex-col px-7 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.25rem,env(safe-area-inset-top))] md:px-10">
         {/* grabber: press and pull down to close (a mouse/finger tap does nothing; Enter/Space still closes) */}
         <button
-          onClick={(e) => e.detail === 0 && onClose()}
+          data-grab
+          onClick={(e) => e.detail === 0 && close()}
           aria-label="Close Now Playing (pull down)"
-          className="mx-auto mb-1 flex h-7 w-24 cursor-grab items-center justify-center active:cursor-grabbing"
+          className="mx-auto flex h-7 w-32 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
         >
-          <span className="h-1.5 w-10 rounded-full bg-white/40" />
+          <span className="h-[5px] w-11 rounded-full bg-white/60" />
         </button>
-        <Link prefetch={false}
+        <Link
+          prefetch={false}
           href={cur.albumId ? `/album?id=${cur.albumId}` : "#"}
           onClick={(e) => (cur.albumId ? onClose() : e.preventDefault())}
-          className={`mb-3 block truncate text-center md:mb-6 ${cur.albumId ? "hover:underline" : "cursor-default"}`}
+          className={`block shrink-0 truncate text-center text-[13px] font-medium text-white/85 [text-shadow:0_1px_8px_rgb(0_0_0/0.5)] md:mb-6 ${panelOpen ? "max-md:hidden" : ""} ${cur.albumId ? "hover:underline" : "cursor-default"}`}
         >
-          <span className="block tabular-nums text-[10px] uppercase tracking-[0.14em] text-white/45">Playing from</span>
-          <span className="text-[13px] font-medium text-white/80">{from}</span>
+          Playing from {from}
         </Link>
 
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-14">
-          {/* left: cover (or, on a phone, the open panel) + controls */}
           <div className="flex min-h-0 flex-col">
-            {panelOpen ? (
-              <div className="flex min-h-0 flex-1 flex-col md:hidden">
-                <div className="mb-4">
+            {panelOpen && (
+              <div className="flex min-h-0 flex-1 flex-col pt-2 md:hidden">
+                {/* the title row can be pulled down too: the panel under it scrolls */}
+                <div data-grab className="mb-4 touch-none">
                   {meta(true)}
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col">
-                  {tab === "lyrics" && <LyricsPanel cur={cur} sk={sk} synced={mode !== "finding"} />}
-                  {tab === "queue" && <QueueList />}
-                  {tab === "artist" && <ArtistPanel cur={cur} onClose={onClose} />}
+                <div key={tab} className="np-swap flex min-h-0 flex-1 flex-col">
+                  {panel}
                 </div>
               </div>
-            ) : null}
-            <div className={`flex min-h-0 flex-1 flex-col justify-center ${panelOpen ? "max-md:hidden" : ""}`}>
-              {/* The cover. For YouTube songs the player (covered by this same art) sits exactly on top of it. */}
-              <div className="relative mx-auto w-full max-w-[min(100%,28rem,52vh)] [@media(max-height:720px)]:max-w-[min(100%,40vh)]">
-                {/* the player's spot; removed while Lyrics / Up Next replace the cover (phone) or the ⋯ menu is open (the
-                    player sits above this whole screen), which hides it */}
-                {mode === "yt" && !panelOpen && !menu && <div ref={setSlot} aria-hidden className="absolute inset-0 z-10" />}
-                <img
-                  src={cur.art}
-                  alt=""
-                  className={`aspect-square w-full rounded-xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${playing ? "scale-100" : "scale-[0.9]"}`}
-                />
-                {mode === "finding" && (
-                  <span className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-[13px] md:backdrop-blur">
-                    Finding full song…
-                  </span>
-                )}
-              </div>
-              <div className="mx-auto mt-6 w-full max-w-[28rem]">
-                {meta()}
-              </div>
+            )}
+            <div className={`flex min-h-0 flex-1 flex-col justify-end md:justify-center ${panelOpen ? "max-md:hidden" : ""}`}>
+              {/* computers: the cover sits in the page */}
+              <img
+                src={big}
+                alt=""
+                className={`mx-auto aspect-square w-full max-w-[min(100%,28rem,52vh)] rounded-xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-500 ease-[cubic-bezier(0.215,0.61,0.355,1)] max-md:hidden ${playing ? "" : "scale-[0.88]"}`}
+              />
+              <div className="mx-auto w-full max-w-[28rem] md:mt-6">{meta()}</div>
             </div>
 
-            <div className="mx-auto mt-5 w-full max-w-[28rem] shrink-0">
+            <div className="mx-auto mt-[2.2dvh] w-full max-w-[28rem] shrink-0">
+              {!panelOpen && <LyricLine cur={cur} sk={sk} onOpen={() => openTab("lyrics")} />}
               <Scrubber sk={sk} apple />
-              {isLocal(cur) && <p className="mt-1 text-center text-[12px] text-white/60">On this device · offline</p>}
+              {mode === "finding" ? (
+                <p className="mt-1 text-center text-[12px] text-white/65">Finding full song…</p>
+              ) : (
+                isLocal(cur) && <p className="mt-1 text-center text-[12px] text-white/65">On this device · offline</p>
+              )}
               {why &&
                 (!hasKey ? (
                   // one slim line instead of a box: the controls don't jump down
-                  <Link prefetch={false} href="/settings?s=youtube" onClick={onClose} className="mx-auto mt-1 block w-fit max-w-full truncate whitespace-nowrap rounded-full bg-white/10 px-3 py-1 text-[12px] font-medium text-white/85">
+                  <Link prefetch={false} href="/settings?s=youtube" onClick={onClose} className="mx-auto mt-1 block w-fit max-w-full truncate whitespace-nowrap rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white/85">
                     Add YouTube key to play full songs →
                   </Link>
                 ) : (
@@ -1500,35 +1479,35 @@ function NowPlaying({
                     {why}
                   </p>
                 ))}
-              <div className="my-5 flex items-center justify-center gap-14">
-                <button onClick={prev} aria-label="Previous" className="np-btn">
-                  <Icon name="rewind" className="size-12" />
+              <div className="my-[4.2dvh] flex items-center justify-between px-5">
+                <SkipButton back label="Previous" onClick={prev} className="np-btn" icon="size-[52px]" />
+                <button onClick={() => (navigator.vibrate?.(8), s.setPlaying(!playing))} aria-label={playing ? "Pause" : "Play"} className="np-btn">
+                  <PlayPause playing={playing} className="size-[64px]" />
                 </button>
-                <button onClick={() => s.setPlaying(!playing)} aria-label={playing ? "Pause" : "Play"} className="np-btn">
-                  <Icon name={playing ? "pauseSoft" : "playSoft"} className="size-[68px]" />
-                </button>
-                <button onClick={() => s.next()} aria-label="Next" className="np-btn">
-                  <Icon name="forward" className="size-12" />
-                </button>
+                <SkipButton label="Next" onClick={() => s.next()} className="np-btn" icon="size-[52px]" />
               </div>
-              {/* bottom row: Lyrics · Up Next (phone opens them in the cover's place); sleep timer lives in the ⋯ menu */}
-              <div className="flex items-center justify-between px-6 md:hidden">
+              {/* phones: these open in the cover's place */}
+              <div className="flex items-center justify-between px-9 pb-1 md:hidden">
                 {(
                   [
                     ["lyrics", "lyricsBubble", "Lyrics"],
+                    ["artist", "mic", "About the artist"],
                     ["queue", "list", "Playing Next"],
                   ] as const
-                ).map(([t, icon, label]) => (
-                  <button
-                    key={t}
-                    onClick={() => openTab(t)}
-                    aria-label={label}
-                    aria-pressed={panelOpen && tab === t}
-                    className={`grid size-11 place-items-center rounded-xl transition ${panelOpen && tab === t ? "bg-white/25 text-white" : "text-white/60"}`}
-                  >
-                    <Icon name={icon} className="size-6" />
-                  </button>
-                ))}
+                ).map(([t, icon, label]) => {
+                  const on = panelOpen && tab === t;
+                  return (
+                    <button
+                      key={t}
+                      onClick={() => openTab(t)}
+                      aria-label={label}
+                      aria-pressed={on}
+                      className={`grid size-11 place-items-center rounded-[13px] transition-[background-color,color,scale] duration-200 ${on ? "bg-white/80 text-black/80" : "text-white/75"}`}
+                    >
+                      <Icon name={icon} className="size-[26px]" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -1553,11 +1532,7 @@ function NowPlaying({
                 </button>
               ))}
             </div>
-            <div className="flex min-h-0 flex-1 flex-col">
-              {tab === "lyrics" && <LyricsPanel cur={cur} sk={sk} synced={mode !== "finding"} />}
-              {tab === "queue" && <QueueList />}
-              {tab === "artist" && <ArtistPanel cur={cur} onClose={onClose} />}
-            </div>
+            <div className="flex min-h-0 flex-1 flex-col">{panel}</div>
           </div>
         </div>
       </div>
@@ -1578,73 +1553,6 @@ function NowPlaying({
   );
 }
 
-/**
- * Press and pull Now Playing down to close it (Apple Music / BitChord), with a finger or a mouse: the sheet
- * follows the pointer, shrinking and rounding its corners to reveal the page and the mini player underneath.
- * Let go past a quarter of the screen (or with a quick flick) and it becomes the mini player; otherwise it springs back.
- * Styles are set on the sheet element itself, so dragging never re-renders React. Sliders, text fields and
- * anything marked data-no-drag keep their own pointer.
- */
-function useDragToClose(enabled: boolean, onClose: () => void) {
-  const g = useRef<{ el: HTMLElement; id: number; y0: number; t0: number; dy: number; on: boolean } | null>(null);
-  const moved = () => window.dispatchEvent(new Event("mimo:np-move")); // the YouTube player follows the cover
-  const paint = (el: HTMLElement, dy: number, ms = 0, ease = "cubic-bezier(0.32,0.72,0,1)") => {
-    const k = Math.min(dy / window.innerHeight, 1);
-    el.style.transition = ms ? `transform ${ms}ms ${ease}, border-radius ${ms}ms ${ease}` : "none";
-    el.style.transform = dy ? `translateY(${dy}px) scale(${1 - k * 0.12})` : "";
-    el.style.borderRadius = dy ? `${Math.min(12 + dy / 6, 32)}px` : "";
-    el.style.transformOrigin = "50% 0%";
-  };
-  const animate = (el: HTMLElement, to: number, ms: number) => {
-    paint(el, to, ms);
-    const t0 = performance.now();
-    const follow = () => (moved(), performance.now() - t0 < ms + 20 && requestAnimationFrame(follow));
-    follow();
-  };
-  return {
-    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      const target = e.target as HTMLElement;
-      if (!enabled || !e.isPrimary || e.button !== 0 || target.closest("input, textarea, [data-no-drag]")) return void (g.current = null);
-      g.current = { el: e.currentTarget, id: e.pointerId, y0: e.clientY, t0: performance.now(), dy: 0, on: false };
-    },
-    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
-      const d = g.current;
-      if (!d || e.pointerId !== d.id) return;
-      const dy = Math.max(0, e.clientY - d.y0);
-      if (!d.on) {
-        if (dy < 8) return; // a press without moving stays a tap (buttons still work)
-        d.on = true;
-        d.el.setPointerCapture(d.id); // keep following even when the pointer leaves the sheet
-      }
-      // follows the pointer 1:1, then gets heavier past half the screen
-      const half = window.innerHeight / 2;
-      d.dy = dy < half ? dy : half + (dy - half) * 0.5;
-      paint(d.el, d.dy);
-      moved();
-    },
-    onPointerUp: (e: React.PointerEvent<HTMLElement>) => {
-      const d = g.current;
-      g.current = null;
-      if (!d?.on || e.pointerId !== d.id) return;
-      // the release ends a drag, not a tap: don't let it click the button / link underneath
-      // (the click comes right after pointerup, before any timer; if none comes, the guard is gone a tick later)
-      const eat = (c: MouseEvent) => (c.stopPropagation(), c.preventDefault());
-      window.addEventListener("click", eat, { capture: true, once: true });
-      setTimeout(() => window.removeEventListener("click", eat, { capture: true }), 0);
-      const speed = d.dy / Math.max(1, performance.now() - d.t0); // px per ms
-      // far enough (or a flick): straight to the mini player, no slide-away; else back up
-      if (d.dy > window.innerHeight * 0.25 || (speed > 0.5 && d.dy > 60)) onClose();
-      else animate(d.el, 0, 320);
-    },
-    onPointerCancel: () => {
-      const d = g.current;
-      g.current = null;
-      if (d?.on) animate(d.el, 0, 320);
-    },
-    onDragStart: (e: React.DragEvent) => e.preventDefault(), // a mouse drag must move the sheet, not ghost-drag the cover image
-  };
-}
-
 /** The ⋯ menu in Now Playing: a frosted-glass sheet (Apple Music style). */
 function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClose: () => void; closePlayer: () => void; showArtist: () => void }) {
   const s = usePlayer();
@@ -1652,7 +1560,7 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
   const [sleepOpen, setSleepOpen] = useState(false);
   const [picking, setPicking] = useState(false); // "Add to Library" → where?
   const [now] = useState(Date.now); // when the menu opened: minutes left on the sleep timer
-  const row = "flex w-full items-center gap-4 px-5 py-3 text-left text-[17px] text-white transition active:bg-white/10";
+  const row = "flex w-full items-center gap-4 px-5 py-3 text-left text-[17px] text-white active:bg-white/10";
   const act = (fn: () => void) => () => (fn(), onClose());
   const line = <div className="mx-5 my-1 h-px bg-white/15" />;
 
@@ -1677,8 +1585,8 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
 
   return (
     <>
-      <button aria-label="Close menu" className="fixed inset-0 z-[70] cursor-default bg-black/30" onClick={onClose} />
-      <div className="pop-in no-scrollbar fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[71] max-h-[78vh] overflow-y-auto rounded-[28px] border border-white/15 bg-neutral-900/95 py-2 shadow-2xl md:bg-neutral-900/60 md:backdrop-blur-2xl md:inset-x-auto md:right-10 md:w-80">
+      <button aria-label="Close menu" className="fade-in fixed inset-0 z-[70] cursor-default bg-black/30" onClick={onClose} />
+      <div className="pop-in !origin-bottom-right glass-thick no-scrollbar fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-4 z-[71] max-h-[78vh] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto rounded-[28px] py-2 md:right-10">
         <button onClick={act(share)} className="flex w-full flex-col items-center gap-1 py-3 text-[15px] text-white active:bg-white/10">
           <Icon name="share" className="size-6" />
           Share
@@ -1696,37 +1604,9 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
             <LibraryPicker track={cur} row="flex w-full items-center gap-3 px-4 py-2.5 text-left text-[15px] text-white active:bg-white/10" onDone={onClose} />
           </div>
         )}
-        <button onClick={act(() => s.toggleShuffle())} className={row}>
-          <Icon name="shuffle" className="size-6 text-white/80" /> Shuffle
-          <span className={`ml-auto text-[14px] ${s.shuffle ? "text-white" : "text-white/40"}`}>{s.shuffle ? "On" : "Off"}</span>
-        </button>
-        {/* three plain choices instead of one row that cycles: tapping once used to mean "all" (the queue loops,
-            the song moves on), which looked like repeat not working */}
-        <div className={row} role="radiogroup" aria-label="Repeat">
-          <Icon name="repeat" className="size-6 shrink-0 text-white/80" /> Repeat
-          <span className="ml-auto flex gap-1 rounded-full bg-white/10 p-1">
-            {(
-              [
-                ["off", "Off"],
-                ["one", "This song"],
-                ["all", "All"],
-              ] as const
-            ).map(([r, label]) => (
-              <button
-                key={r}
-                role="radio"
-                aria-checked={s.repeat === r}
-                onClick={() => s.setRepeat(r)}
-                className={`rounded-full px-3 py-1.5 text-[13px] font-semibold ${s.repeat === r ? "bg-white text-black" : "text-white/60"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </span>
-        </div>
         {line}
         <Link prefetch={false} href="/party" onClick={() => (onClose(), closePlayer())} className={row}>
-          <Icon name="radio" className="size-6 shrink-0 text-white/80" />
+          <Icon name="people" className="size-6 shrink-0 text-white/80" />
           <span className="min-w-0">
             Listen together
             <span className="block truncate text-[13px] text-white/50">Same song on friends&apos; phones, in sync</span>
@@ -1743,7 +1623,7 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
         )}
         {cur.artistId && (
           <Link prefetch={false} href={`/artist?id=${cur.artistId}`} onClick={() => (onClose(), closePlayer())} className={row}>
-            <Icon name="user" className="size-6 shrink-0 text-white/80" />
+            <Icon name="mic" className="size-6 shrink-0 text-white/80" />
             <span className="min-w-0">
               Open artist
               <span className="block truncate text-[13px] text-white/50">{cur.artist}</span>

@@ -1,5 +1,6 @@
 "use client";
-import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { useState } from "react";
 import { getArtist, getDiscography } from "@/lib/api";
@@ -7,11 +8,11 @@ import { aboutMusician, artistPhotos } from "@/lib/artistPhoto";
 import { getBio } from "@/lib/extras";
 import { useData } from "@/lib/useData";
 import { TrackList } from "@/components/TrackRow";
-import { AlbumCard, ErrorNote, PlayShuffle, Section, Shelf, Skeleton } from "@/components/ui";
+import { AlbumCard, btnRound, ErrorNote, PlayShuffle, Section, Shelf, Skeleton, SongGrid } from "@/components/ui";
 import { useLibrary } from "@/lib/library";
 import { toast } from "@/components/Swipe";
 import { Icon } from "@/components/Icon";
-import { useRouter } from "next/navigation";
+import { PageTint } from "@/components/PageTint";
 import { usePlayer, type Track } from "@/lib/store";
 
 export default function ArtistPage() {
@@ -20,55 +21,56 @@ export default function ArtistPage() {
   const name = data?.artist.name ?? "";
   const { data: photo } = useData(name ? `photo:${name}` : null, () => artistPhotos(name)); // same key as ArtistAvatar: one lookup
   const dataSaver = useLibrary((s) => s.settings.dataSaver);
+  const playList = usePlayer((s) => s.playList);
 
   if (error) return <ErrorNote />;
   if (!data) return <Skeleton className="h-72 w-full" />;
   const { artist, songs, albums } = data;
   const full = albums.filter((a) => !/ - (Single|EP)$/.test(a.title));
   const singles = albums.filter((a) => / - (Single|EP)$/.test(a.title));
+  const latest = albums.reduce<(typeof albums)[number] | undefined>((a, b) => (a && a.year >= b.year ? a : b), undefined);
   const cover = albums[0]?.art ?? songs[0]?.art;
 
   return (
     <>
-      {/* no artist photos in the free API → hero built from their latest artwork */}
-      {/* With a photo (Apple Music / Spotify): it fills the header, name over it. Without one: the blurred latest
-          artwork, the round monogram beside the name, compact so Top Songs show on the first screen.
-          One row of round buttons on phones; wide screens keep the poster layout. */}
-      <div
-        className={`theme-dark relative -mx-4 -mt-[var(--pt)] mb-8 flex flex-col justify-end overflow-hidden bg-paper text-ink md:-mx-8 md:-mt-8 md:mb-10 md:min-h-96 ${
-          photo ? "max-md:min-h-[min(92vw,440px)]" : ""
-        }`}
-      >
+      <PageTint art={photo?.small ?? cover} glow={!photo} />
+      {/* The photo fills the top and melts into the page, which has its colour. Without a photo: a round monogram. */}
+      <div className={`relative -mx-4 -mt-[var(--pt)] mb-8 flex flex-col items-center justify-end px-6 text-center md:-mx-8 md:-mt-8 ${photo ? "min-h-[min(122vw,540px)]" : "pt-[calc(var(--pt)+3.5rem)]"}`}>
         {photo ? (
-          <img src={dataSaver ? photo.small : photo.large} alt="" className="absolute inset-0 size-full object-cover object-[50%_25%]" />
+          <img
+            src={dataSaver ? photo.small : photo.large}
+            alt=""
+            className="absolute inset-0 -z-10 size-full object-cover object-[50%_25%] [mask-image:linear-gradient(#000_45%,rgb(0_0_0/0.72)_62%,rgb(0_0_0/0.25)_80%,transparent_94%)]"
+          />
         ) : (
-          cover && <img src={cover} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-50" />
+          <ArtistAvatar name={artist.name} className="mb-5 size-36 bg-ink/[0.13] text-ink" textClass="font-bold tracking-tight text-5xl" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
-        <div className="relative mx-4 mb-5 mt-16 flex flex-wrap items-end justify-between gap-4 md:mx-8 md:mb-6">
-          <div className="flex min-w-0 items-end gap-4 md:block">
-            <ArtistAvatar
-              name={artist.name}
-              className={`size-20 shrink-0 border border-transparent bg-accent text-paper md:mb-4 md:size-32 ${photo ? "max-md:hidden" : ""}`}
-              textClass="font-bold tracking-tight text-4xl md:text-5xl"
-            />
-            <div className="min-w-0">
-              <p className="text-[13px] text-ink/50 mb-1.5 md:mb-2">{artist.genre} · artist</p>
-              <h1 className="font-bold tracking-tight break-words text-[clamp(26px,8vw,40px)] md:text-[clamp(44px,5vw,72px)]">
-                {artist.name}
-              </h1>
-            </div>
-          </div>
-          <div className="hidden flex-wrap items-center gap-2 md:flex">
-            <HeroSave artistId={id} name={artist.name} top={songs} />
-            <PlayShuffle tracks={songs} />
-          </div>
-          <PhoneActions artistId={id} name={artist.name} top={songs} />
+        <h1 className="break-words text-[clamp(30px,9vw,44px)] font-bold leading-tight tracking-tight md:text-[56px]">{artist.name}</h1>
+        <p className="mt-1 text-[15px] text-ink/70">{artist.genre}</p>
+        <div className="mt-5 flex items-center gap-6">
+          <button disabled={!songs.length} onClick={() => playList(songs, -1, true)} aria-label="Shuffle" className={btnRound}>
+            <Icon name="shuffle" className="size-[22px]" />
+          </button>
+          <button disabled={!songs.length} onClick={() => playList(songs, -1, false)} aria-label={`Play ${artist.name}`} className="grid size-[70px] place-items-center rounded-full bg-ink text-[var(--page)] disabled:opacity-50">
+            <Icon name="play" className="size-9" />
+          </button>
+          <HeroSave artistId={id} name={artist.name} top={songs} />
         </div>
       </div>
 
+      {latest && (
+        <Link prefetch={false} href={`/album?id=${latest.id}`} className="mb-9 flex items-center gap-4 rounded-[22px] bg-ink/[0.09] p-3 md:max-w-xl">
+          <img src={latest.art.replace("600x600", "300x300")} alt="" className="cover size-24 shrink-0 rounded-xl object-cover" />
+          <span className="min-w-0">
+            <span className="block text-[13px] text-ink/60">Latest release · {latest.year}</span>
+            <span className="mt-0.5 line-clamp-2 block text-[17px] font-semibold leading-snug">{latest.title}</span>
+          </span>
+          <Icon name="right" className="ml-auto size-5 shrink-0 text-ink/40" />
+        </Link>
+      )}
+
       <Section title="Top Songs">
-        <TrackList tracks={songs.slice(0, 10)} />
+        <SongGrid tracks={songs.slice(0, 20)} />
       </Section>
       {full.length > 0 && (
         <Section title="Albums">
@@ -130,7 +132,7 @@ function AllSongs({ artistId, name }: { artistId: string; name: string }) {
               <button
                 key={l}
                 onClick={() => (setLang(l), setShown(100))}
-                className={`font-semibold shrink-0 rounded-full px-4 py-1.5 text-[14px] ${lang === l ? "border border-transparent bg-ink text-paper" : "border border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`}
+                className={`font-semibold shrink-0 rounded-full px-4 py-1.5 text-[14px] ${lang === l ? "bg-ink text-paper" : "bg-ink/10 text-ink/75"}`}
               >
                 {l} <span className="opacity-60">{n}</span>
               </button>
@@ -168,46 +170,23 @@ function SaveAsPlaylist({ name, tracks, round }: { name: string; tracks: Track[]
   };
   if (round)
     return (
-      <button onClick={save} disabled={!tracks.length} aria-label="Add to Library" className={ROUND}>
-        <Icon name="plus" className="size-5" />
+      <button onClick={save} disabled={!tracks.length} aria-label="Add to Library" className={btnRound}>
+        <Icon name="plus" className="size-6" />
       </button>
     );
   return (
     <button
       onClick={save}
       disabled={!tracks.length}
-      className="font-semibold flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] px-4 text-[14px] hover:bg-ink/[0.06] disabled:opacity-40"
+      className="font-semibold flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/10 px-4 text-[14px] hover:bg-ink/[0.06] disabled:opacity-40"
     >
       <Icon name="plus" className="size-4" /> Add to Library
     </button>
   );
 }
 
-const ROUND = "grid size-11 shrink-0 place-items-center rounded-full border border-[var(--line)] hover:bg-ink/[0.08] disabled:opacity-40";
-
-/** Phones, Spotify's row: Add to Library and Shuffle as round icons, a big Play on the right. */
-function PhoneActions({ artistId, name, top }: { artistId: string; name: string; top: Track[] }) {
-  const playList = usePlayer((s) => s.playList);
-  return (
-    <div className="flex w-full items-center gap-2.5 md:hidden">
-      <HeroSave artistId={artistId} name={name} top={top} round />
-      <button disabled={!top.length} onClick={() => playList(top, -1, true)} aria-label="Shuffle" className={ROUND}>
-        <Icon name="shuffle" className="size-5" />
-      </button>
-      <button
-        disabled={!top.length}
-        onClick={() => playList(top, -1, false)}
-        aria-label={`Play ${name}`}
-        className="ml-auto grid size-14 place-items-center rounded-full bg-accent text-paper disabled:opacity-50"
-      >
-        <Icon name="play" className="size-7" />
-      </button>
-    </div>
-  );
-}
-
 /** The hero's "Add to Library": all of the artist's songs (their full list once it has loaded, top songs till then). */
-function HeroSave({ artistId, name, top, round }: { artistId: string; name: string; top: Track[]; round?: boolean }) {
+function HeroSave({ artistId, name, top }: { artistId: string; name: string; top: Track[] }) {
   const { data } = useData(`discography:${artistId}`, () => getDiscography(artistId));
-  return <SaveAsPlaylist name={`All ${name} songs`} tracks={data ?? top} round={round} />;
+  return <SaveAsPlaylist name={`All ${name} songs`} tracks={data ?? top} round />;
 }

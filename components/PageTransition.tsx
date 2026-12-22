@@ -1,5 +1,5 @@
 "use client";
-// Every page change slides in from the right (Material "shared axis X", like BitChord's screens).
+// Opening something slides in from the right; switching tabs swaps in place.
 // Sidebar, tab bar and player sit outside this wrapper, so they stay put while content moves.
 import { ViewTransition, useEffect, type ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
@@ -8,6 +8,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 // view transition when it reveals it during startup, and the browser draws view transitions above
 // everything — so the home page flashed over the launch screen. Only animate after that first mount.
 let started = false;
+const TABS = ["/", "/new", "/library", "/search", "/party"];
 
 export function PageTransition({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -18,7 +19,7 @@ export function PageTransition({ children }: { children: ReactNode }) {
     started = true;
   }, []);
   return (
-    <ViewTransition key={key} enter={started ? "page-in" : "none"} exit="page-out" default="none">
+    <ViewTransition key={key} enter={!started ? "none" : TABS.includes(path) ? "tab-in" : "page-in"} exit="page-out" default="none">
       <div>{children}</div>
     </ViewTransition>
   );

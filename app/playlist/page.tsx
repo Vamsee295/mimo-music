@@ -10,7 +10,7 @@ import { Icon } from "@/components/Icon";
 import { askConfirm } from "@/components/Ask";
 import { toast } from "@/components/Swipe";
 import { PlaylistCover } from "@/components/LibraryGrid";
-import { btnSecondary, PlayShuffle } from "@/components/ui";
+import { btnRound, CoverHero, PlayShuffle } from "@/components/ui";
 
 export default function PlaylistPage() {
   const params = useSearchParams();
@@ -27,42 +27,39 @@ export default function PlaylistPage() {
 
   return (
     <>
-      <div className="mb-8 flex flex-col items-center gap-6 text-center md:flex-row md:items-end md:text-left">
-        <button onClick={() => setEditing(true)} aria-label="Edit details" className="w-64 shrink-0 md:w-72">
-          <PlaylistCover p={p} className="shadow-[0_20px_60px_rgba(0,0,0,0.35)]" />
-        </button>
-        <div className="min-w-0">
-          <p className="text-[13px] text-ink/50 mb-2">Playlist</p>
-          <h1 className="font-bold tracking-tight cursor-pointer break-words text-[34px] md:text-[40px]" onClick={() => setEditing(true)}>
-            {p.name}
-          </h1>
-          {p.desc && <p className="mt-1 max-w-xl text-[15px] text-ink/65">{p.desc}</p>}
-          <p className="mt-1 text-sm text-ink/50">
-            {p.tracks.length} {p.tracks.length === 1 ? "song" : "songs"}{p.tracks.length ? ` · ${minutes} min` : ""}
-          </p>
-          <div className="mt-5 flex flex-wrap items-center justify-center gap-3 md:justify-start">
-            {!!p.tracks.length && <PlayShuffle tracks={p.tracks} />}
-            <button onClick={() => setAdding(true)} className={btnSecondary}>
-              <Icon name="plus" className="size-4" /> Add
-            </button>
-            <button onClick={() => setEditing(true)} className={btnSecondary}>
-              <Icon name="pencil" className="size-4" /> Name &amp; details
-            </button>
-            <button
-              aria-label="Delete playlist"
-              className="grid size-11 place-items-center rounded-xl border border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
-              onClick={async () => {
-                if (await askConfirm(`Delete “${p.name}”?`)) {
-                  deletePlaylist(p.id);
-                  router.push("/library?tab=library");
-                }
-              }}
-            >
-              <Icon name="trash" className="size-4" />
-            </button>
-          </div>
+      <CoverHero
+        art={p.cover ?? p.tracks[0]?.art}
+        cover={
+          <button onClick={() => setEditing(true)} aria-label="Edit details" className="block w-full">
+            <PlaylistCover p={p} />
+          </button>
+        }
+        title={p.name}
+        sub={p.desc && <p className="mt-1 text-[15px] text-ink/70">{p.desc}</p>}
+        meta={`Playlist · ${p.tracks.length} ${p.tracks.length === 1 ? "song" : "songs"}${p.tracks.length ? ` · ${minutes} min` : ""}`}
+      >
+        <PlayShuffle tracks={p.tracks}>
+          <button onClick={() => setAdding(true)} aria-label="Add songs" className={btnRound}>
+            <Icon name="plus" className="size-6" />
+          </button>
+        </PlayShuffle>
+        <div className="mt-3 flex justify-center gap-6 text-[14px] text-ink/70 md:justify-start">
+          <button onClick={() => setEditing(true)} className="tap flex items-center gap-1.5 py-1">
+            <Icon name="pencil" className="size-[18px]" /> Edit
+          </button>
+          <button
+            className="tap flex items-center gap-1.5 py-1"
+            onClick={async () => {
+              if (await askConfirm(`Delete “${p.name}”?`)) {
+                deletePlaylist(p.id);
+                router.push("/library?tab=library");
+              }
+            }}
+          >
+            <Icon name="trash" className="size-[18px]" /> Delete
+          </button>
         </div>
-      </div>
+      </CoverHero>
 
       {!!p.tracks.length && <TrackList tracks={p.tracks} onRemove={(i) => removeFromPlaylist(p.id, i)} />}
       {adding && <Finder p={p} onClose={() => setAdding(false)} />}

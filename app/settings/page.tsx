@@ -11,6 +11,8 @@ import { useLibrary } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
 import { PageHeader } from "@/components/ui";
 import { askConfirm } from "@/components/Ask";
+import { Segments } from "@/components/playerMotion";
+import { Avatar } from "@/components/Nav";
 
 const COUNTRIES = [
   ["in", "India"],
@@ -30,23 +32,25 @@ const COUNTRIES = [
 // black is fine: on the dark theme <Boot> lifts it to a light warm grey (readableAccent), so it never disappears
 const ACCENTS = ["#ffffff", "#c8603a", "#2f6f6a", "#d9a21b", "#3c5fb0", "#b8325e", "#4f7a3a", "#fa2d48"];
 
-function Group({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
+function Group({ title, id, children }: { title?: string; id?: string; children: ReactNode }) {
   return (
     <section id={id} className="mb-8 scroll-mt-6">
-      <h2 className="mb-2 px-4 text-[12px] font-medium uppercase tracking-wide text-ink/50">{title}</h2>
-      <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card">{children}</div>
+      {title && <h2 className="mb-2 px-4 text-[14px] font-medium text-ink/55">{title}</h2>}
+      <div className="rows overflow-hidden rounded-[22px] bg-card [--inset:3.25rem]">{children}</div>
     </section>
   );
 }
 
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/** One setting: icon, name and hint, control on the right. `below`: the control gets its own full-width line. */
+function Row({ icon, label, hint, below, children }: { icon?: IconName; label: string; hint?: string; below?: boolean; children?: ReactNode }) {
   return (
-    <div className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5">
-      <div>
-        <p className="text-[15px]">{label}</p>
-        {hint && <p className="text-xs text-ink/40">{hint}</p>}
+    <div className="flex min-h-[54px] flex-wrap items-center gap-x-3.5 gap-y-3 px-4 py-2.5">
+      {icon && <Icon name={icon} className="size-[22px] shrink-0 text-ink/85" />}
+      <div className="min-w-0 flex-1">
+        <p className="text-[16px] leading-snug">{label}</p>
+        {hint && <p className="mt-0.5 text-[13px] leading-snug text-ink/50">{hint}</p>}
       </div>
-      {children}
+      {below ? <div className="w-full pb-1">{children}</div> : children}
     </div>
   );
 }
@@ -57,10 +61,11 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       role="switch"
       aria-checked={on}
       aria-label={label}
-      onClick={() => onChange(!on)}
-      className={`tap relative h-[31px] w-[51px] shrink-0 rounded-full transition ${on ? "bg-[#30d158]" : "bg-ink/20"}`}
+      onClick={() => (navigator.vibrate?.(8), onChange(!on))}
+      className={`tap group relative h-[30px] w-[60px] shrink-0 rounded-full transition-colors duration-300 ${on ? "bg-[#30d158]" : "bg-ink/20"}`}
     >
-      <span className={`absolute top-[2px] size-[27px] rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-[2px]"}`} />
+      {/* the thumb swells while pressed, then slides across with a little overshoot */}
+      <span className={`absolute left-[2px] top-[2px] h-[26px] w-[37px] rounded-full bg-white shadow-[0_2px_6px_rgb(0_0_0/0.25)] transition-transform duration-300 ease-[cubic-bezier(0.3,1.35,0.5,1)] group-active:scale-110 ${on ? "translate-x-[19px]" : ""}`} />
     </button>
   );
 }
@@ -69,25 +74,26 @@ type SectionId = "youtube" | "playback" | "content" | "appearance" | "connection
 
 // The Settings home list. `words` is what the search box matches (every option inside the section).
 const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; words: string }[] = [
-  { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "play", words: "youtube key api full songs google test" },
-  { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "playSoft", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
-  { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "grid", words: "country region explicit home sections featured artists made for you study sleep recently played top songs charts genre mixes hide" },
-  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion, lyrics", icon: "pencil", words: "theme dark light system accent colour color motion animation blur lyrics synced status bar english letters romanize transliterate telugu tamil hindi" },
+  { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "key", words: "youtube key api full songs google test" },
+  { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "waves", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
+  { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured artists made for you study sleep recently played top songs charts genre mixes hide" },
+  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion, lyrics", icon: "sun", words: "theme dark light system accent colour color motion animation blur lyrics synced status bar english letters romanize transliterate telugu tamil hindi" },
   { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
-  { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "device", words: "cache clear storage space history recently played playing next reset erase library downloads" },
-  { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "clock", words: "replay top songs artists stats backup restore export import" },
+  { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "download", words: "cache clear storage space history recently played playing next reset erase library downloads" },
+  { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "chart", words: "replay top songs artists stats backup restore export import" },
   { id: "about", title: "About", hint: "Mimo · free music app", icon: "info", words: "about version catalog" },
 ];
 
 export default function SettingsPage() {
   const section = useSearchParams().get("s") as SectionId | null;
   const [q, setQ] = useState("");
+  const name = useLibrary((s) => s.name);
   const open = SECTIONS.find((x) => x.id === section);
 
   if (open)
     return (
       <div className="max-w-2xl">
-        <Link prefetch={false} href="/settings" className="tap font-semibold mb-3 inline-flex items-center gap-1 text-[14px] text-ink/60 hover:text-ink">
+        <Link prefetch={false} href="/settings" className="tap font-semibold mb-3 hidden md:inline-flex items-center gap-1 text-[14px] text-ink/60 hover:text-ink">
           <Icon name="left" className="size-5" /> Settings
         </Link>
         <PageHeader title={open.title} />
@@ -100,7 +106,7 @@ export default function SettingsPage() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Settings" />
-      <label className="mb-6 flex items-center gap-3 rounded-2xl bg-card px-4 py-3">
+      <label className="mb-6 flex h-12 items-center gap-3 rounded-full bg-card px-4">
         <Icon name="search" className="size-5 shrink-0 text-ink/50" />
         <input
           value={q}
@@ -110,21 +116,30 @@ export default function SettingsPage() {
           className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/40"
         />
       </label>
+      {!needle && (
+        <Group>
+          <Link prefetch={false} href="/account" className="flex items-center gap-3.5 px-4 py-3 active:bg-ink/10">
+            <Avatar name={name} />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[18px] font-semibold">{name || "Your account"}</span>
+              <span className="block text-[13px] text-ink/50">Listening time, top songs, backup</span>
+            </span>
+            <Icon name="right" className="size-5 shrink-0 text-ink/35" />
+          </Link>
+        </Group>
+      )}
       {shown.length ? (
-        <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card">
-          {shown.map((x) => (
-            <Link prefetch={false} key={x.id} href={`/settings?s=${x.id}`} className="flex min-h-14 items-center gap-4 px-4 py-3 hover:bg-ink/5">
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/[0.07] text-ink/70">
-                <Icon name={x.icon} className="size-5" />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[16px]">{x.title}</span>
-                <span className="block truncate text-xs text-ink/45">{x.hint}</span>
-              </span>
-              <Icon name="right" className="size-5 shrink-0 text-ink/30" />
-            </Link>
-          ))}
-        </div>
+        // two cards: how Mimo plays and looks, then everything about your data
+        [shown.slice(0, needle ? 99 : 4), needle ? [] : shown.slice(4)].map(
+          (part, i) =>
+            part.length > 0 && (
+              <Group key={i}>
+                {part.map((x) => (
+                  <LinkRow key={x.id} icon={x.icon} href={`/settings?s=${x.id}`} label={x.title} hint={x.hint} />
+                ))}
+              </Group>
+            ),
+        )
       ) : (
         <p className="py-10 text-center text-ink/45">No setting matches “{q}”.</p>
       )}
@@ -132,30 +147,13 @@ export default function SettingsPage() {
   );
 }
 
-function Segmented<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
-  return (
-    <div className="flex shrink-0 rounded-full bg-ink/10 p-0.5">
-      {options.map(([v, label]) => (
-        <button
-          key={v}
-          aria-pressed={value === v}
-          onClick={() => onChange(v)}
-          className={`tap font-semibold rounded-full px-3 py-1.5 text-sm ${value === v ? "bg-ink/25 text-ink" : "text-ink/60 hover:text-ink"}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 const HOME_SECTIONS = [
-  ["homeFeatured", "Featured Artists"],
-  ["homeMadeForYou", "Made for You"],
-  ["homeMoods", "Study & Sleep"],
-  ["homeRecent", "Recently Played"],
-  ["homeCharts", "Top Songs"],
-  ["homeGenres", "Genre mixes"],
+  ["homeFeatured", "Featured Artists", "mic"],
+  ["homeMadeForYou", "Made for You", "sparkle"],
+  ["homeMoods", "Study & Sleep", "moon"],
+  ["homeRecent", "Recently Played", "clock"],
+  ["homeCharts", "Top Songs", "chart"],
+  ["homeGenres", "Genre mixes", "grid"],
 ] as const;
 
 function SectionBody({ id }: { id: SectionId }) {
@@ -177,22 +175,23 @@ function SectionBody({ id }: { id: SectionId }) {
     return (
       <>
         <Group title="Data">
-          <Row label="Save mobile data" hint="Keeps the hidden video as small as possible, so each song uses far less data. Recommended">
+          <Row icon="signal" label="Save mobile data" hint="Keeps the hidden video as small as possible, so each song uses far less data. Recommended">
             <Toggle label="Save mobile data" on={settings.dataSaver} onChange={(dataSaver) => setSettings({ dataSaver })} />
           </Row>
         </Group>
         <Group title="Queue">
-          <Row label="Autoplay" hint="When your queue ends, keep playing similar songs">
+          <Row icon="infinity" label="Autoplay" hint="When your queue ends, keep playing similar songs">
             <Toggle label="Autoplay" on={settings.autoplay} onChange={(autoplay) => setSettings({ autoplay })} />
           </Row>
-          <Row label="Don't repeat songs" hint="Autoplay won't suggest a song already played or suggested since you opened Mimo">
+          <Row icon="repeat" label="Don't repeat songs" hint="Autoplay won't suggest a song already played or suggested since you opened Mimo">
             <Toggle label="Don't repeat songs" on={settings.noRepeatAutoplay} onChange={(noRepeatAutoplay) => setSettings({ noRepeatAutoplay })} />
           </Row>
-          <Row label="Show queue history" hint="Up Next also shows the last 25 songs played; tap one to go back">
+          <Row icon="clock" label="Show queue history" hint="Up Next also shows the last 25 songs played; tap one to go back">
             <Toggle label="Show queue history" on={settings.queueHistory} onChange={(queueHistory) => setSettings({ queueHistory })} />
           </Row>
-          <Row label="Swipe a song right" hint={settings.swipePlayNext ? "Plays it right after the current song" : "Adds it to the end of your queue"}>
-            <Segmented
+          <Row icon="swipe" label="Swipe a song right" below hint={settings.swipePlayNext ? "Plays it right after the current song" : "Adds it to the end of your queue"}>
+            <Segments
+              label="Swipe a song right"
               value={settings.swipePlayNext ? "next" : "queue"}
               options={[["queue", "Add to queue"], ["next", "Play next"]] as const}
               onChange={(v) => setSettings({ swipePlayNext: v === "next" })}
@@ -200,8 +199,9 @@ function SectionBody({ id }: { id: SectionId }) {
           </Row>
         </Group>
         <Group title="Transitions">
-          <Row label="Crossfade" hint={settings.crossfade ? `Each song fades out over its last ${settings.crossfade}s and the next fades in` : "Songs change straight away"}>
-            <Segmented
+          <Row icon="waves" label="Crossfade" below hint={settings.crossfade ? `Each song fades out over its last ${settings.crossfade}s and the next fades in` : "Songs change straight away"}>
+            <Segments
+              label="Crossfade"
               value={String(settings.crossfade) as "0" | "5" | "6" | "7" | "8"}
               options={[["0", "Off"], ["5", "5s"], ["6", "6s"], ["7", "7s"], ["8", "8s"]] as const}
               onChange={(v) => setSettings({ crossfade: Number(v) })}
@@ -210,7 +210,7 @@ function SectionBody({ id }: { id: SectionId }) {
         </Group>
         {native ? (
           <Group title="Sound (Your Music & downloads)">
-            <Row label="Loudness levelling" hint="Plays every song at about the same volume (Android 9 and newer)">
+            <Row icon="volume" label="Loudness levelling" hint="Plays every song at about the same volume (Android 9 and newer)">
               <Toggle label="Loudness levelling" on={settings.loudness} onChange={(loudness) => setSettings({ loudness })} />
             </Row>
             <EqualizerRows />
@@ -225,7 +225,7 @@ function SectionBody({ id }: { id: SectionId }) {
     return (
       <>
         <Group title="Music">
-          <Row label="Country / Region" hint="Charts, new music and search results">
+          <Row icon="globe" label="Country / Region" hint="Charts, new music and search results">
             <select
               value={settings.country}
               onChange={(e) => setSettings({ country: e.target.value })}
@@ -238,13 +238,13 @@ function SectionBody({ id }: { id: SectionId }) {
               ))}
             </select>
           </Row>
-          <Row label="Allow Explicit Content" hint="Hides songs marked E when off">
+          <Row icon="eye" label="Allow Explicit Content" hint="Hides songs marked E when off">
             <Toggle label="Allow explicit content" on={settings.explicit} onChange={(explicit) => setSettings({ explicit })} />
           </Row>
         </Group>
         <Group title="Show on Home">
-          {HOME_SECTIONS.map(([key, label]) => (
-            <Row key={key} label={label}>
+          {HOME_SECTIONS.map(([key, label, icon]) => (
+            <Row key={key} icon={icon} label={label}>
               <Toggle label={`Show ${label} on Home`} on={settings[key]} onChange={(v) => setSettings({ [key]: v })} />
             </Row>
           ))}
@@ -256,43 +256,44 @@ function SectionBody({ id }: { id: SectionId }) {
     return (
       <>
         <Group title="Look">
-          <Row label="Theme" hint="System follows your phone">
-            <Segmented
+          <Row icon="moon" label="Theme" below hint="System follows your phone">
+            <Segments
+              label="Theme"
               value={settings.themeSystem ? "system" : settings.theme}
               options={[["system", "System"], ["dark", "Dark"], ["editorial", "Light"]] as const}
               onChange={(v) => setSettings(v === "system" ? { themeSystem: true } : { themeSystem: false, theme: v })}
             />
           </Row>
-          <Row label="Accent Colour">
-            <div className="flex flex-wrap justify-end gap-2">
+          <Row icon="drop" label="Accent Colour" below>
+            <div className="flex justify-between">
               {ACCENTS.map((c) => (
                 <button
                   key={c}
                   aria-label={c === "#ffffff" ? "Accent white (black on light)" : `Accent ${c}`}
                   aria-pressed={settings.accent === c}
                   onClick={() => setSettings({ accent: c })}
-                  className={`tap size-7 rounded-full border border-ink/25 transition ${settings.accent === c ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}
+                  className={`tap size-8 rounded-full border border-ink/20 transition ${settings.accent === c ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}
                   style={{ background: c }}
                 />
               ))}
             </div>
           </Row>
-          <Row label="Reduce Motion" hint="Turns off the 3D cover flow and animations">
+          <Row icon="motion" label="Reduce Motion" hint="Swaps the moving parts for simple fades">
             <Toggle label="Reduce motion" on={settings.reduceMotion} onChange={(reduceMotion) => setSettings({ reduceMotion })} />
           </Row>
-          <Row label="Reduce Blur" hint="Solid fills instead of frosted glass; lighter on slower phones">
+          <Row icon="sparkle" label="Reduce Blur" hint="Solid fills instead of frosted glass; lighter on slower phones">
             <Toggle label="Reduce blur" on={settings.reduceBlur} onChange={(reduceBlur) => setSettings({ reduceBlur })} />
           </Row>
         </Group>
         <Group title="Player">
-          <Row label="Synced Lyrics" hint="Lights up the words as they're sung">
+          <Row icon="lyricsBubble" label="Synced Lyrics" hint="Lights up the words as they're sung">
             <Toggle label="Synced lyrics" on={settings.syncedLyrics} onChange={(syncedLyrics) => setSettings({ syncedLyrics })} />
           </Row>
-          <Row label="Blur Unfocused Lyrics" hint="Keeps the spotlight on the current line">
+          <Row icon="eye" label="Blur Unfocused Lyrics" hint="Keeps the spotlight on the current line">
             <Toggle label="Blur unfocused lyrics" on={settings.blurLyrics} onChange={(blurLyrics) => setSettings({ blurLyrics })} />
           </Row>
           {native && (
-            <Row label="Hide Status Bar in Player" hint="No clock or battery icons while Now Playing is open">
+            <Row icon="device" label="Hide Status Bar in Player" hint="No clock or battery icons while Now Playing is open">
               <Toggle label="Hide status bar in player" on={settings.hideStatusBar} onChange={(hideStatusBar) => setSettings({ hideStatusBar })} />
             </Row>
           )}
@@ -318,17 +319,17 @@ function SectionBody({ id }: { id: SectionId }) {
       <>
         {native && <StorageRows />}
         <Group title="History">
-          <Row label="Clear Recently Played" hint="Also clears your Replay stats">
+          <Row icon="clock" label="Clear Recently Played" hint="Also clears your Replay stats">
             <button className={danger} onClick={async () => (await askConfirm("Clear listening history and Replay?", "Clear")) && clearHistory()}>
               Clear
             </button>
           </Row>
-          <Row label="Clear Playing Next">
+          <Row icon="list" label="Clear Playing Next">
             <button className={danger} onClick={() => usePlayer.getState().clearUpcoming()}>
               Clear
             </button>
           </Row>
-          <Row label="Reset Library" hint="Loved songs, albums, playlists and settings">
+          <Row icon="trash" label="Reset Library" hint="Loved songs, albums, playlists and settings">
             <button className={danger} onClick={async () => (await askConfirm("Erase your whole library on this device?", "Erase")) && (deleteAllDownloads(), resetAll())}>
               Reset
             </button>
@@ -340,31 +341,27 @@ function SectionBody({ id }: { id: SectionId }) {
   if (id === "data")
     return (
       <Group title="Your data">
-        <LinkRow href="/replay" label="Replay" hint="Your top songs and artists" />
-        <LinkRow href="/account" label="Back up or restore" hint="Save your library to a file, or load one (on your Account page)" />
+        <LinkRow icon="chart" href="/replay" label="Replay" hint="Your top songs and artists" />
+        <LinkRow icon="download" href="/account" label="Back up or restore" hint="Save your library to a file, or load one (on your Account page)" />
       </Group>
     );
 
   return (
     <Group title="About">
-      <Row label="Mimo" hint="Free music app">
+      <Row icon="note" label="Mimo" hint="Free music app">
         <span className="text-sm text-ink/40">v0.3.0</span>
       </Row>
-      <Row label="Music catalog" hint="Apple iTunes public API · full songs via YouTube or Your Music">
-        <span />
-      </Row>
+      <Row icon="search" label="Music catalog" hint="Apple iTunes public API · full songs via YouTube or Your Music" />
     </Group>
   );
 }
 
-function LinkRow({ href, label, hint }: { href: string; label: string; hint: string }) {
+function LinkRow({ icon, href, label, hint }: { icon: IconName; href: string; label: string; hint: string }) {
   return (
-    <Link prefetch={false} href={href} className="flex min-h-12 items-center justify-between gap-4 px-4 py-2.5 hover:bg-ink/5">
-      <span>
-        <span className="block text-[15px]">{label}</span>
-        <span className="block text-xs text-ink/40">{hint}</span>
-      </span>
-      <Icon name="right" className="size-5 shrink-0 text-ink/30" />
+    <Link prefetch={false} href={href} className="block hover:bg-ink/5 active:bg-ink/10">
+      <Row icon={icon} label={label} hint={hint}>
+        <Icon name="right" className="size-5 shrink-0 text-ink/35" />
+      </Row>
     </Link>
   );
 }
@@ -380,7 +377,7 @@ function StorageRows() {
   }, []);
   return (
     <Group title="On this phone">
-      <Row label="Streaming cache" hint="Recently played audio, kept so replays use no data (up to 200 MB)">
+      <Row icon="waves" label="Streaming cache" hint="Recently played audio, kept so replays use no data (up to 200 MB)">
         <span className="flex items-center gap-3">
           <span className="text-sm tabular-nums text-ink/50">{use ? mb(use.cache) : "…"}</span>
           <button
@@ -395,7 +392,7 @@ function StorageRows() {
           </button>
         </span>
       </Row>
-      <Row label="Songs kept in the app" hint="Downloads and Your Music; remove them from the Library">
+      <Row icon="download" label="Songs kept in the app" hint="Downloads and Your Music; remove them from the Library">
         <span className="text-sm tabular-nums text-ink/50">{use ? mb(use.downloads) : "…"}</span>
       </Row>
     </Group>
@@ -651,16 +648,14 @@ function EqualizerRows() {
   if (!eq) return null;
   if (!eq.available)
     return (
-      <Row label="Equalizer" hint="This phone doesn't offer an equalizer to apps">
-        <span />
-      </Row>
+      <Row icon="chart" label="Equalizer" hint="This phone doesn't offer an equalizer to apps" />
     );
   const min = eq.min ?? -1500;
   const max = eq.max ?? 1500;
   const bands = eq.bands ?? [];
   return (
     <>
-      <Row label="Equalizer" hint="YouTube songs play in YouTube's own player and aren't affected">
+      <Row icon="chart" label="Equalizer" hint="YouTube songs play in YouTube's own player and aren't affected">
         <Toggle label="Equalizer" on={eq.enabled} onChange={(enabled) => send({ enabled })} />
       </Row>
       {eq.enabled && (

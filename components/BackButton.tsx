@@ -1,19 +1,19 @@
 "use client";
-// Phones, Spotify-style: on the detail pages (album, artist, playlist, genre) a back arrow floats at the top-left over
-// the page and stays there while you scroll. Once the page's title scrolls under it, a solid bar fades in with that
-// title. Desktop has the sidebar and the browser's back button, so it stays hidden there.
+// Phones: on every page you open from a tab, a glass back button floats at the top-left and stays while you scroll.
+// Once the page's title has scrolled under it, that title appears beside it over a soft fade. Desktop has the sidebar
+// and the browser's back button, so it stays hidden there.
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 
-const PAGES = ["/album", "/artist", "/playlist", "/genre"];
-const BAR = 56; // px below the safe area: the page title counts as "under the bar" once it's above this
+const PAGES = ["/album", "/artist", "/playlist", "/genre", "/liked", "/settings", "/account", "/replay"];
+const BAR = 56; // px from the top: the page title counts as "under the button" once it's above this
 
 export function BackButton() {
   const path = usePathname();
   const router = useRouter();
   const show = PAGES.some((p) => path === p || path.startsWith(p + "/"));
-  // set = the bar is solid; stamped with the page, so a new page starts see-through
+  // set = the title is under the button; stamped with the page, so a new page starts without it
   const [bar, setBar] = useState<{ path: string; title: string | null }>({ path, title: null });
   const title = bar.path === path ? bar.title : null;
 
@@ -36,25 +36,21 @@ export function BackButton() {
   }, [show, path]);
 
   if (!show) return null;
-  const solid = title !== null;
+  const under = title !== null;
   return (
-    <div
-      className={`fixed inset-x-0 top-0 z-40 flex items-center gap-1 px-2 pb-1.5 pt-[max(0.5rem,env(safe-area-inset-top))] transition-colors duration-200 md:hidden ${
-        solid ? "border-b border-[var(--line)] bg-paper" : "pointer-events-none"
-      }`}
-    >
-      <button
-        // opened straight from a link (no history in this tab): go Home instead of leaving the app
-        onClick={() => (history.length > 1 ? router.back() : router.push("/"))}
-        aria-label="Back"
-        // over the artwork it needs its own backing to stay visible; on the solid bar it's a bare arrow
-        className={`pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 ${
-          solid ? "" : "bg-paper/50"
-        }`}
-      >
-        <Icon name="left" className="size-7" />
-      </button>
-      <p className={`font-semibold truncate text-[17px] transition-opacity duration-200 ${solid ? "opacity-100" : "opacity-0"}`}>{title}</p>
+    <div data-back className="pointer-events-none fixed inset-x-0 top-0 z-40 px-4 pb-5 pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+      <div aria-hidden className={`fade-top absolute inset-x-0 top-0 -z-10 h-[calc(100%+1.25rem)] transition-opacity duration-300 ${under ? "" : "opacity-0"}`} />
+      <div className="flex h-11 items-center">
+        <button
+          // opened straight from a link (no history in this tab): go Home instead of leaving the app
+          onClick={() => (history.length > 1 ? router.back() : router.push("/"))}
+          aria-label="Back"
+          className="glass pointer-events-auto grid size-11 shrink-0 place-items-center rounded-full"
+        >
+          <Icon name="left" className="size-6 -translate-x-px" />
+        </button>
+        <p className={`mr-11 flex-1 truncate px-3 text-center text-[17px] font-semibold transition-[opacity,translate] duration-300 ${under ? "" : "translate-y-2 opacity-0"}`}>{title}</p>
+      </div>
     </div>
   );
 }
