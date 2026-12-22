@@ -7,7 +7,7 @@ const config: CapacitorConfig = {
   webDir: "out",
   android: {
     // the launch animation is drawn by the web app itself (components/Splash.tsx), on the theme colour
-    backgroundColor: "#121110",
+    backgroundColor: "#000000",
   },
   server: {
     // https://localhost: YouTube's player refuses embeds from odd origins (errors 152/153);

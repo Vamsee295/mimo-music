@@ -28,11 +28,11 @@ async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBReq
 
 export const isLocal = (t?: Track) => !!t?.id.startsWith("local:");
 
-/** Cover for files without embedded art: rust square, ink outline, a cream note (editorial style). */
+/** Cover for files without embedded art: grey square with a record. */
 const DEFAULT_COVER =
   "data:image/svg+xml," +
   encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#c8603a"/><circle cx="150" cy="150" r="96" fill="none" stroke="#191614" stroke-width="10"/><circle cx="150" cy="150" r="14" fill="#191614"/><text x="150" y="270" font-family="Arial Black,Arial" font-size="30" fill="#f5efe6" text-anchor="middle">YOUR MUSIC</text></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300"><rect width="300" height="300" fill="#2f2f31"/><circle cx="150" cy="150" r="96" fill="none" stroke="#8e8e93" stroke-width="10"/><circle cx="150" cy="150" r="14" fill="#8e8e93"/><text x="150" y="270" font-family="Arial Black,Arial" font-size="30" fill="#f5efe6" text-anchor="middle">YOUR MUSIC</text></svg>',
   );
 
 // ── minimal ID3v2.3/2.4 reader: title, artist, album, year, cover art ──

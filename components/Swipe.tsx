@@ -77,11 +77,11 @@ export function Swipe({
       <div
         aria-hidden
         className={`absolute inset-0 flex items-center gap-2 px-5 transition-colors ${sign === 1 ? "justify-start" : "justify-end"} ${
-          active ? (action.tone !== "ink" ? (armed ? "bg-accent text-white" : "bg-accent/25 text-ink/70") : armed ? "bg-ink/20 text-accent" : "bg-ink/[0.07] text-ink/50") : "opacity-0"
+          active ? (action.tone !== "ink" ? (armed ? "bg-accent text-paper" : "bg-accent/25 text-ink/70") : armed ? "bg-ink/20 text-accent" : "bg-ink/[0.07] text-ink/50") : "opacity-0"
         }`}
       >
         <Icon name={action.icon} className={`size-5 transition-transform ${armed ? "scale-125" : ""}`} />
-        <span className="label-cond text-[15px]">{action.label}</span>
+        <span className="font-semibold text-[14px]">{action.label}</span>
       </div>
 
       <div
@@ -189,7 +189,7 @@ export function Toaster() {
     <div
       key={n}
       role="status"
-      className={`toast ${leaving === n ? "toast-out" : ""} brut pointer-events-none fixed inset-x-3 bottom-[calc(9.25rem+env(safe-area-inset-bottom))] z-[75] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink py-2 pl-2 pr-3 text-[14px] text-paper md:bottom-[108px]`}
+      className={`toast ${leaving === n ? "toast-out" : ""} pointer-events-none fixed inset-x-3 bottom-[var(--toast-b)] z-[75] mx-auto flex max-w-md items-center gap-3 rounded-2xl bg-ink py-2 pl-2 pr-3 text-[14px] text-paper md:bottom-[108px]`}
     >
       {opts.art && <img src={opts.art.replace("600x600", "100x100")} alt="" className="size-9 shrink-0 rounded-lg" />}
       <span className={`min-w-0 flex-1 truncate ${opts.art ? "" : "pl-2"}`}>{msg}</span>
@@ -200,7 +200,7 @@ export function Toaster() {
             setGone(n);
             toast("Removed from queue");
           }}
-          className="tap pointer-events-auto shrink-0 px-2 py-1.5 text-[13px] font-bold uppercase tracking-wide text-[var(--accent)]"
+          className="tap pointer-events-auto shrink-0 px-2 py-1.5 text-[13px] font-semibold"
         >
           Undo
         </button>

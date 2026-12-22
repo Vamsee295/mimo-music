@@ -28,13 +28,13 @@ const COUNTRIES = [
 ] as const;
 
 // black is fine: on the dark theme <Boot> lifts it to a light warm grey (readableAccent), so it never disappears
-const ACCENTS = ["#c8603a", "#2f6f6a", "#d9a21b", "#3c5fb0", "#b8325e", "#4f7a3a", "#fa2d48", "#191614"];
+const ACCENTS = ["#ffffff", "#c8603a", "#2f6f6a", "#d9a21b", "#3c5fb0", "#b8325e", "#4f7a3a", "#fa2d48"];
 
 function Group({ title, id, children }: { title: string; id?: string; children: ReactNode }) {
   return (
     <section id={id} className="mb-8 scroll-mt-6">
-      <h2 className="eyebrow mb-2.5 px-1">{title}</h2>
-      <div className="brut divide-y-2 divide-dashed divide-ink/12 overflow-hidden rounded-2xl bg-card">{children}</div>
+      <h2 className="mb-2 px-4 text-[12px] font-medium uppercase tracking-wide text-ink/50">{title}</h2>
+      <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card">{children}</div>
     </section>
   );
 }
@@ -58,9 +58,9 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={`tap relative h-[31px] w-[51px] shrink-0 rounded-full border-2 border-[var(--ink)] transition ${on ? "bg-accent" : "bg-ink/10"}`}
+      className={`tap relative h-[31px] w-[51px] shrink-0 rounded-full transition ${on ? "bg-[#30d158]" : "bg-ink/20"}`}
     >
-      <span className={`absolute top-[1px] size-[25px] rounded-full border-2 border-[var(--ink)] bg-paper transition-all ${on ? "left-[21px]" : "left-[1px]"}`} />
+      <span className={`absolute top-[2px] size-[27px] rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-[2px]"}`} />
     </button>
   );
 }
@@ -72,7 +72,7 @@ const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; wo
   { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "play", words: "youtube key api full songs google test" },
   { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "playSoft", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
   { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "grid", words: "country region explicit home sections featured artists made for you study sleep recently played top songs charts genre mixes hide" },
-  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion, lyrics", icon: "pencil", words: "theme dark light system editorial accent colour color motion animation blur lyrics synced status bar english letters romanize transliterate telugu tamil hindi" },
+  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion, lyrics", icon: "pencil", words: "theme dark light system accent colour color motion animation blur lyrics synced status bar english letters romanize transliterate telugu tamil hindi" },
   { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
   { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "device", words: "cache clear storage space history recently played playing next reset erase library downloads" },
   { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "clock", words: "replay top songs artists stats backup restore export import" },
@@ -87,10 +87,10 @@ export default function SettingsPage() {
   if (open)
     return (
       <div className="max-w-2xl">
-        <Link prefetch={false} href="/settings" className="tap label-cond mb-3 inline-flex items-center gap-1 text-[15px] text-ink/60 hover:text-ink">
+        <Link prefetch={false} href="/settings" className="tap font-semibold mb-3 inline-flex items-center gap-1 text-[14px] text-ink/60 hover:text-ink">
           <Icon name="left" className="size-5" /> Settings
         </Link>
-        <PageHeader title={open.title} eyebrow="Settings" />
+        <PageHeader title={open.title} />
         <SectionBody id={open.id} />
       </div>
     );
@@ -99,8 +99,8 @@ export default function SettingsPage() {
   const shown = SECTIONS.filter((x) => !needle || `${x.title} ${x.hint} ${x.words}`.toLowerCase().includes(needle));
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Settings" eyebrow="Make it yours" />
-      <label className="brut mb-6 flex items-center gap-3 rounded-2xl bg-card px-4 py-3">
+      <PageHeader title="Settings" />
+      <label className="mb-6 flex items-center gap-3 rounded-2xl bg-card px-4 py-3">
         <Icon name="search" className="size-5 shrink-0 text-ink/50" />
         <input
           value={q}
@@ -111,7 +111,7 @@ export default function SettingsPage() {
         />
       </label>
       {shown.length ? (
-        <div className="brut divide-y-2 divide-dashed divide-ink/12 overflow-hidden rounded-2xl bg-card">
+        <div className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card">
           {shown.map((x) => (
             <Link prefetch={false} key={x.id} href={`/settings?s=${x.id}`} className="flex min-h-14 items-center gap-4 px-4 py-3 hover:bg-ink/5">
               <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink/[0.07] text-ink/70">
@@ -134,13 +134,13 @@ export default function SettingsPage() {
 
 function Segmented<T extends string>({ value, options, onChange }: { value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
   return (
-    <div className="flex shrink-0 overflow-hidden rounded-lg border-2 border-line">
+    <div className="flex shrink-0 rounded-full bg-ink/10 p-0.5">
       {options.map(([v, label]) => (
         <button
           key={v}
           aria-pressed={value === v}
           onClick={() => onChange(v)}
-          className={`tap label-cond px-3 py-1.5 text-sm ${value === v ? "bg-ink text-paper" : "text-ink/60 hover:text-ink"}`}
+          className={`tap font-semibold rounded-full px-3 py-1.5 text-sm ${value === v ? "bg-ink/25 text-ink" : "text-ink/60 hover:text-ink"}`}
         >
           {label}
         </button>
@@ -160,7 +160,7 @@ const HOME_SECTIONS = [
 
 function SectionBody({ id }: { id: SectionId }) {
   const { settings, setSettings, clearHistory, resetAll } = useLibrary();
-  const danger = "text-[15px] text-[var(--accent)]";
+  const danger = "text-[15px] text-red-500";
   const native = isNative();
 
   if (id === "youtube")
@@ -229,7 +229,7 @@ function SectionBody({ id }: { id: SectionId }) {
             <select
               value={settings.country}
               onChange={(e) => setSettings({ country: e.target.value })}
-              className="rounded-lg border-2 border-[var(--line)] bg-paper px-3 py-1.5 text-sm outline-none"
+              className="rounded-lg border border-[var(--line)] bg-paper px-3 py-1.5 text-sm outline-none"
             >
               {COUNTRIES.map(([c, n]) => (
                 <option key={c} value={c} className="bg-card">
@@ -256,10 +256,10 @@ function SectionBody({ id }: { id: SectionId }) {
     return (
       <>
         <Group title="Look">
-          <Row label="Theme" hint="System follows your phone · Editorial is the cream paper look">
+          <Row label="Theme" hint="System follows your phone">
             <Segmented
               value={settings.themeSystem ? "system" : settings.theme}
-              options={[["system", "System"], ["editorial", "Editorial"], ["dark", "Dark"]] as const}
+              options={[["system", "System"], ["dark", "Dark"], ["editorial", "Light"]] as const}
               onChange={(v) => setSettings(v === "system" ? { themeSystem: true } : { themeSystem: false, theme: v })}
             />
           </Row>
@@ -268,10 +268,10 @@ function SectionBody({ id }: { id: SectionId }) {
               {ACCENTS.map((c) => (
                 <button
                   key={c}
-                  aria-label={c === "#191614" ? "Accent black" : `Accent ${c}`}
+                  aria-label={c === "#ffffff" ? "Accent white (black on light)" : `Accent ${c}`}
                   aria-pressed={settings.accent === c}
                   onClick={() => setSettings({ accent: c })}
-                  className={`tap size-7 rounded-full border-2 border-ink/25 transition ${settings.accent === c ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}
+                  className={`tap size-7 rounded-full border border-ink/25 transition ${settings.accent === c ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}
                   style={{ background: c }}
                 />
               ))}
@@ -384,7 +384,7 @@ function StorageRows() {
         <span className="flex items-center gap-3">
           <span className="text-sm tabular-nums text-ink/50">{use ? mb(use.cache) : "…"}</span>
           <button
-            className="text-[15px] text-[var(--accent)]"
+            className="text-[15px] text-red-500"
             onClick={async () => {
               await clearAudioCache();
               toast("Cache cleared");
@@ -427,13 +427,13 @@ function SaveBar() {
 
   return (
     <div className="-mt-4 mb-8">
-      <div className="brut flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
-        <p role="status" aria-live="polite" className={`text-sm ${state ? (state.ok ? "text-note" : "text-accent") : "text-ink/65"}`}>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
+        <p role="status" aria-live="polite" className={`text-sm ${state ? (state.ok ? "text-note" : "text-red-500") : "text-ink/65"}`}>
           {!state && "Changes apply right away — press Save to lock them in."}
           {state?.ok && `✓ Saved at ${state.at} · kept after reload`}
           {state && !state.ok && "Couldn't save — this browser is blocking storage (private window or storage turned off)."}
         </p>
-        <button onClick={save} className="brut brut-press label-cond rounded-xl bg-accent px-5 py-2 text-[17px] text-paper">
+        <button onClick={save} className="font-semibold rounded-full bg-accent px-5 py-2 text-[16px] text-paper">
           Save settings
         </button>
       </div>
@@ -476,8 +476,8 @@ function KeySetup() {
 
   return (
     <div className="space-y-4 px-4 py-4">
-      <div className={`flex items-center gap-2 text-sm font-medium ${active ? "text-note" : "text-accent"}`}>
-        <span className={`size-2 rounded-full ${active ? "bg-note" : "bg-accent"}`} />
+      <div className={`flex items-center gap-2 text-sm font-medium ${active ? "text-note" : "text-red-500"}`}>
+        <span className={`size-2 rounded-full ${active ? "bg-note" : "bg-red-500"}`} />
         {active ? "Key added: songs play in full" : "No key yet: add one to play songs (downloads still play)"}
       </div>
 
@@ -521,22 +521,22 @@ function KeySetup() {
             }}
             style={show ? undefined : ({ WebkitTextSecurity: "disc" } as React.CSSProperties)}
             placeholder={builtIn ? "Using the app's built-in key" : "AIza…"}
-            className="min-w-0 flex-1 rounded-xl border-2 border-[var(--line)] bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-accent"
+            className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-paper px-3 py-2 tabular-nums text-sm outline-none focus:border-accent"
           />
           {key && (
-            <button type="button" onClick={() => setShow(!show)} className="label-cond rounded-xl border-2 border-[var(--line)] px-3 text-[15px] text-ink/70">
+            <button type="button" onClick={() => setShow(!show)} className="font-semibold rounded-xl border border-[var(--line)] px-3 text-[14px] text-ink/70">
               {show ? "Hide" : "Show"}
             </button>
           )}
           <button
             onClick={test}
             disabled={!active || status.kind === "testing"}
-            className="brut brut-press label-cond rounded-xl bg-accent px-4 text-[16px] text-paper disabled:opacity-40"
+            className="font-semibold rounded-full bg-accent px-4 text-[15px] text-paper disabled:opacity-40"
           >
             {status.kind === "testing" ? "Testing…" : "Test"}
           </button>
         </div>
-        <p role="status" aria-live="polite" className={`mt-2 text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-accent" : "text-ink/40"}`}>
+        <p role="status" aria-live="polite" className={`mt-2 text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-red-500" : "text-ink/40"}`}>
           {status.text ?? "Free. Stays on this device. About 100 new songs a day; songs you've played before don't count again."}
         </p>
       </div>
@@ -566,10 +566,10 @@ function SecretField({ id, label, value, onChange, placeholder }: { id: string; 
           onChange={(e) => onChange(e.target.value.trim())}
           style={show ? undefined : ({ WebkitTextSecurity: "disc" } as React.CSSProperties)}
           placeholder={placeholder}
-          className="min-w-0 flex-1 rounded-xl border-2 border-[var(--line)] bg-paper px-3 py-2 font-mono text-sm outline-none focus:border-accent"
+          className="min-w-0 flex-1 rounded-xl border border-[var(--line)] bg-paper px-3 py-2 tabular-nums text-sm outline-none focus:border-accent"
         />
         {value && (
-          <button type="button" onClick={() => setShow(!show)} className="label-cond rounded-xl border-2 border-[var(--line)] px-3 text-[15px] text-ink/70">
+          <button type="button" onClick={() => setShow(!show)} className="font-semibold rounded-xl border border-[var(--line)] px-3 text-[14px] text-ink/70">
             {show ? "Hide" : "Show"}
           </button>
         )}
@@ -603,12 +603,12 @@ function ListenBrainzSetup() {
             setStatus({ kind: r.ok ? "ok" : "bad", text: r.text });
           }}
           disabled={!token || status.kind === "testing"}
-          className="brut brut-press label-cond h-[42px] rounded-xl bg-accent px-4 text-[16px] text-paper disabled:opacity-40"
+          className="font-semibold h-[42px] rounded-full bg-accent px-4 text-[15px] text-paper disabled:opacity-40"
         >
           {status.kind === "testing" ? "Testing…" : "Test"}
         </button>
       </div>
-      <p role="status" aria-live="polite" className={`text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-accent" : "text-ink/40"}`}>
+      <p role="status" aria-live="polite" className={`text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-red-500" : "text-ink/40"}`}>
         {status.text ?? (token ? "Scrobbling is on." : "Off until you add a token. It stays on this device and is never in a backup.")}
       </p>
     </div>
@@ -669,7 +669,7 @@ function EqualizerRows() {
             value={eq.preset}
             onChange={(e) => send({ preset: Number(e.target.value) })}
             aria-label="Equalizer preset"
-            className="rounded-lg border-2 border-[var(--line)] bg-paper px-3 py-1.5 text-sm outline-none"
+            className="rounded-lg border border-[var(--line)] bg-paper px-3 py-1.5 text-sm outline-none"
           >
             <option value={-1} className="bg-card">Custom</option>
             {(eq.presets ?? []).map((name, i) => (

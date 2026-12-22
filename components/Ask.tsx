@@ -36,7 +36,7 @@ export function AskDialog() {
       ref={ref}
       onCancel={(e) => (e.preventDefault(), finish(null))}
       onClick={(e) => e.target === e.currentTarget && finish(null)}
-      className="ask brut m-auto w-[min(92vw,380px)] rounded-2xl bg-card p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="ask m-auto w-[min(92vw,380px)] rounded-2xl bg-card p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       {req && (
         <form
@@ -47,7 +47,7 @@ export function AskDialog() {
             finish(req.value === undefined ? "" : String(new FormData(e.currentTarget).get("v") ?? ""));
           }}
         >
-          <p className="display mb-4 text-2xl">{req.title}</p>
+          <p className="font-bold tracking-tight mb-4 text-2xl">{req.title}</p>
           {req.value !== undefined && (
             <input
               autoFocus
@@ -55,16 +55,16 @@ export function AskDialog() {
               defaultValue={req.value}
               onFocus={(e) => e.target.select()}
               maxLength={80}
-              className="mb-5 w-full rounded-xl border-2 border-[var(--line)] bg-paper px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent)]"
+              className="mb-5 w-full rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-base outline-none focus:border-[var(--accent)]"
             />
           )}
           <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => finish(null)} className="label-cond h-10 rounded-full border-2 border-[var(--line)] px-5 text-[15px]">
+            <button type="button" onClick={() => finish(null)} className="font-semibold h-10 rounded-full border border-[var(--line)] px-5 text-[14px]">
               Cancel
             </button>
             <button
               type="submit"
-              className={`label-cond h-10 rounded-full border-2 border-[var(--ink)] px-5 text-[15px] text-paper ${req.danger ? "bg-red-600" : "bg-accent"}`}
+              className={`font-semibold h-10 rounded-full border border-transparent px-5 text-[14px] text-paper ${req.danger ? "bg-red-600" : "bg-accent"}`}
             >
               {req.ok}
             </button>

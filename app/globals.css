@@ -1,43 +1,47 @@
 @import "tailwindcss";
 
 /* ── Theme tokens ────────────────────────────────────────────────
-   Editorial (default) matches vamsee.tech: cream paper, ink outlines,
-   hard offset shadows, rust accent. `.theme-dark` is the night theme and
-   is also used as a local "dark island" over photos (Now Playing, tiles). */
+   Black page, grey surfaces, white text: the artwork brings the colour (docs/BITCHORD-TEARDOWN.md, section 2).
+   Dark is the default. `.theme-dark` is also a local "dark island" over photos (Now Playing, tiles).
+   The light theme keeps its old id, "editorial", so saved settings and backups still load. */
 :root,
 .theme-editorial {
-  --paper: #f5efe6;
-  --card: #fbf8f2;
-  --card-2: #efe7da;
-  --ink: #191614;
-  --note: #2f6f6a;
-  --line: #191614; /* outline colour */
-  --hard: #191614; /* offset-shadow colour */
-  --dots: rgb(25 22 20 / 0.09);
+  --paper: #fff;
+  --bar: #f7f7f9; /* tab bar and mini player */
+  --card: #f2f2f4;
+  --card-2: #e3e3e8; /* selected pill, pressed surface */
+  --ink: #111;
+  --note: #1f7a35; /* success text */
+  --line: rgb(0 0 0 / 0.1);
   color-scheme: light;
 }
 /* html[data-theme] is set before first paint (layout.tsx) and survives React's hydration of <html>,
-   which resets the class; it outranks .theme-editorial so a dark start never flashes cream */
+   which resets the class; it outranks .theme-editorial so a dark start never flashes white */
 .theme-dark,
 html[data-theme="dark"] {
-  --paper: #121110;
-  --card: #1c1a18;
-  --card-2: #26231f;
-  --ink: #f5efe6;
-  --note: #7fc4bc;
-  --line: rgb(245 239 230 / 0.22);
-  --hard: #000;
-  --dots: rgb(245 239 230 / 0.05);
-  --accent: var(--accent-dark, #c8603a);
+  --paper: #000;
+  --bar: #0d0d0f;
+  --card: #1c1c1e;
+  --card-2: #2f2f31;
+  --ink: #fff;
+  --note: #30d158;
+  --line: rgb(255 255 255 / 0.1);
+  --accent: var(--accent-dark, #fff);
   color-scheme: dark;
 }
 :root {
-  --accent: #c8603a;
+  --accent: #111;
+  --pt: calc(env(safe-area-inset-top) + 1rem); /* phones: where a page starts, below the clock */
   --sb: 240px; /* sidebar width, updated by <Boot> */
+  /* phones: the floating tab bar's gap from the bottom edge, and where the mini player and toasts sit above it */
+  --tab-b: max(0.75rem, env(safe-area-inset-bottom));
+  --mini-b: calc(var(--tab-b) + 62px + 9px);
+  --toast-b: calc(var(--mini-b) + 56px + 10px);
 }
 
 @theme inline {
   --color-paper: var(--paper);
+  --color-bar: var(--bar);
   --color-card: var(--card);
   --color-card-2: var(--card-2);
   --color-ink: var(--ink);
@@ -45,17 +49,10 @@ html[data-theme="dark"] {
   --color-line: var(--line);
   --color-accent: var(--accent);
   --font-sans: var(--font-inter), system-ui, sans-serif;
-  --font-display: var(--font-anton), Impact, sans-serif;
-  --font-cond: var(--font-barlow), var(--font-inter), sans-serif;
-  --font-hand: var(--font-caveat), cursive;
-  --font-mono: var(--font-mono-jb), ui-monospace, monospace;
 }
 
 body {
   background-color: var(--paper);
-  /* dotted grid paper */
-  background-image: radial-gradient(var(--dots) 1.1px, transparent 1.5px);
-  background-size: 22px 22px;
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
@@ -66,6 +63,7 @@ button,
 a {
   -webkit-user-select: none;
   user-select: none;
+  touch-action: manipulation; /* no double-tap-zoom wait on taps */
 }
 
 * {
@@ -77,82 +75,6 @@ a {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
-}
-
-/* ── Editorial primitives ─────────────────────────────────────── */
-
-/* outlined card with a hard offset shadow; lifts on hover */
-.brut {
-  border: 2.4px solid var(--line);
-  box-shadow: 4px 5px 0 var(--hard);
-  transition:
-    transform 0.18s ease,
-    box-shadow 0.18s ease;
-}
-.brut-hover:hover {
-  transform: translate(-2px, -2px);
-  box-shadow: 6px 7px 0 var(--hard);
-}
-.brut-hover:active,
-.brut-press:active {
-  transform: translate(3px, 4px);
-  box-shadow: 1px 1px 0 var(--hard);
-}
-
-/* condensed uppercase button text (Barlow Condensed 700) */
-.label-cond {
-  font-family: var(--font-cond);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-/* big Anton headline */
-.display {
-  font-family: var(--font-display);
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: -0.02em;
-  line-height: 0.95;
-}
-
-/* the rust word-block behind a headline word */
-.hl {
-  display: inline-block;
-  background: var(--accent);
-  color: var(--paper);
-  border-radius: 8px;
-  padding: 0.02em 0.16em 0;
-  transform: rotate(-1.5deg);
-}
-
-/* handwritten margin note */
-.note {
-  font-family: var(--font-hand);
-  color: var(--note);
-  font-size: 1.35rem;
-  line-height: 1.2;
-}
-
-/* mono section index: "01 / TOP SONGS" */
-.eyebrow {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--accent);
-}
-
-/* auto-numbered sections: 01 / 02 / … per page */
-main {
-  counter-reset: sec;
-}
-.sec {
-  counter-increment: sec;
-}
-.sec-n::before {
-  content: counter(sec, decimal-leading-zero) " /";
-  margin-right: 0.5em;
 }
 
 /* slim filled range slider for seek + volume */
@@ -322,7 +244,8 @@ body:has(button[aria-label="Close menu"]) .mini-player {
   animation: none; /* chrome (sidebar, player) doesn't change → no whole-screen crossfade */
 }
 /* The sliding page is drawn in the transition layer, above normal content — keep the fixed chrome
-   (tab bar, mini player, desktop player) on top of it so nothing slides over them, like Spotify. */
+   (tab bar, mini player, desktop player) on top of it so nothing slides over them. */
+::view-transition-group(topfade),
 ::view-transition-group(tabbar),
 ::view-transition-group(mini),
 ::view-transition-group(player) {
@@ -581,17 +504,6 @@ html[data-ready] .splash-content {
   font-size: clamp(56px, 15vw, 92px);
   line-height: 0.95;
 }
-/* …then the rust highlight pill stamps on, like "NEW THIS [WEEK]" */
-.splash-hl {
-  margin-left: 0.18em;
-  animation: splash-stamp 460ms cubic-bezier(0.16, 1, 0.3, 1) 1.5s both;
-}
-@keyframes splash-stamp {
-  from {
-    opacity: 0;
-    scale: 1.9;
-  }
-}
 .splash-letter {
   position: relative;
   display: inline-block;
@@ -636,7 +548,7 @@ html[data-ready] .splash-content {
   }
 }
 
-/* ── 6 · the eyebrow types out above the headline (.eyebrow: rust mono caps) ── */
+/* ── 6 · the tagline types out above the name ── */
 .splash-tag {
   margin-bottom: 10px;
   font-size: 13px;

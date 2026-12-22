@@ -51,12 +51,12 @@ const luminance = (hex: string) => {
   });
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
-/** Keep accent text/icons visible: lift very dark accents on the dark theme, deepen very light ones on cream. */
+/** Keep accent text/icons visible: a near-black accent turns white on the dark theme, a near-white one black on light. */
 export const readableAccent = (hex: string, theme: string) => {
   if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
   const l = luminance(hex);
-  if (theme === "dark" && l < 0.12) return `color-mix(in oklab, ${hex} 35%, #f5efe6)`;
-  if (theme !== "dark" && l > 0.6) return `color-mix(in oklab, ${hex} 55%, #191614)`;
+  if (theme === "dark" && l < 0.12) return "#fff";
+  if (theme !== "dark" && l > 0.6) return "#111";
   return hex;
 };
 
@@ -121,7 +121,7 @@ export function Boot() {
     html.classList.toggle("theme-dark", theme === "dark");
     html.classList.toggle("theme-editorial", theme !== "dark");
     html.dataset.theme = theme; // kept in sync with the pre-paint script in layout.tsx
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#121110" : "#f5efe6");
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", theme === "dark" ? "#000000" : "#ffffff");
   }, [theme]);
   // --sb drives the sidebar width and the desktop player bar's left edge
   useEffect(() => {
@@ -136,7 +136,7 @@ export function Boot() {
       if (!app || !live) return;
       const syncTheme = () => {
         const dark = useLibrary.getState().settings.theme === "dark";
-        app.setTheme(dark, dark ? "#121110" : "#f5efe6");
+        app.setTheme(dark, dark ? "#000000" : "#ffffff");
       };
       syncTheme();
       unsub = useLibrary.subscribe((s, prev) => {
@@ -178,7 +178,7 @@ export function Sidebar() {
       href={href}
       title={collapsed ? label : undefined}
       aria-label={collapsed ? label : undefined}
-      className={`label-cond flex h-10 items-center gap-3 rounded-xl text-[16px] transition-colors ${collapsed ? "justify-center" : "px-3"} ${
+      className={`font-semibold flex h-10 items-center gap-3 rounded-xl text-[15px] transition-colors ${collapsed ? "justify-center" : "px-3"} ${
         active(href) ? "bg-ink text-paper" : "text-ink/70 hover:bg-ink/[0.06] hover:text-ink"
       }`}
     >
@@ -217,7 +217,7 @@ export function Sidebar() {
     <nav
       aria-label="Sidebar"
       style={{ width: "var(--sb, 240px)" }}
-      className={`relative hidden shrink-0 border-r-[2.4px] border-[var(--line)] bg-paper/70 md:block ${dragging ? "select-none" : "transition-[width] duration-200 ease-out"}`}
+      className={`relative hidden shrink-0 border-r border-[var(--line)] bg-paper/70 md:block ${dragging ? "select-none" : "transition-[width] duration-200 ease-out"}`}
     >
       <div className={`no-scrollbar flex h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden pb-4 pt-4 ${collapsed ? "px-3" : "px-4"}`}>
         <div className={`mb-5 flex items-center ${collapsed ? "flex-col gap-3" : "h-9 justify-between pl-1.5"}`}>
@@ -228,9 +228,8 @@ export function Sidebar() {
           ) : (
             <Link prefetch={false} href="/" className="flex items-center gap-2">
               <LogoMark live={playing} className="size-8 text-ink" />
-              <span className="display text-[30px]">Mimo</span>
-              <span className="label-cond -rotate-3 rounded-md border-2 border-[var(--ink)] bg-accent px-1.5 text-[11px] leading-[18px] text-paper">free</span>
-            </Link>
+              <span className="font-bold tracking-tight text-[20px]">Mimo</span>
+                          </Link>
           )}
           <button
             onClick={toggle}
@@ -245,7 +244,7 @@ export function Sidebar() {
 
         {main.map(link)}
 
-        {collapsed ? <hr className="mx-2 my-3 border-t-2 border-dashed border-ink/20" /> : <p className="eyebrow mb-1.5 mt-7 px-3">Library</p>}
+        {collapsed ? <hr className="mx-2 my-3 border-t border-ink/20" /> : <p className="text-[13px] text-ink/50 mb-1.5 mt-7 px-3">Library</p>}
         {library.map(link)}
 
         <div className="mt-auto flex flex-col gap-0.5 pt-6">
@@ -254,7 +253,7 @@ export function Sidebar() {
             href="/account"
             title={collapsed ? name || "Account" : undefined}
             aria-label={collapsed ? name || "Account" : undefined}
-            className={`label-cond flex h-11 items-center gap-3 rounded-xl text-[16px] text-ink/70 hover:bg-ink/[0.06] hover:text-ink ${collapsed ? "justify-center" : "px-3"}`}
+            className={`font-semibold flex h-11 items-center gap-3 rounded-xl text-[15px] text-ink/70 hover:bg-ink/[0.06] hover:text-ink ${collapsed ? "justify-center" : "px-3"}`}
           >
             <Avatar name={name} />
             {!collapsed && <span className="truncate">{name || "Account"}</span>}
@@ -293,27 +292,38 @@ export function Sidebar() {
 export function Avatar({ name, big }: { name: string; big?: boolean }) {
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent font-display text-paper ${big ? "size-24 border-[2.4px] text-5xl shadow-[4px_5px_0_var(--hard)]" : "size-8 text-sm"}`}
+      className={`grid shrink-0 place-items-center rounded-full border border-transparent bg-accent font-bold text-paper ${big ? "size-24 border text-5xl" : "size-8 text-sm"}`}
     >
       {name ? name[0].toUpperCase() : <Icon name="user" className={big ? "size-12" : "size-4"} />}
     </span>
   );
 }
 
+/** Phones: a floating pill. The page fades out behind it and the mini player (the ::before). */
 export function TabBar() {
   const active = useActive();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 [view-transition-name:tabbar] grid grid-cols-5 border-t-[2.4px] border-[var(--line)] bg-paper/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden">
-      {tabs.map(([href, label, icon]) => (
-        <Link prefetch={false}
-          key={href}
-          href={href}
-          className={`label-cond flex flex-col items-center gap-0.5 py-2 text-[12px] ${active(href) ? "text-accent" : "text-ink/55"}`}
-        >
-          <Icon name={icon} className="size-6" />
-          {label}
-        </Link>
-      ))}
+    <nav
+      aria-label="Tabs"
+      className="fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 grid h-[62px] grid-cols-5 gap-0.5 rounded-full border border-line bg-bar p-1 [view-transition-name:tabbar] before:pointer-events-none before:absolute before:-inset-x-[20px] before:-bottom-[calc(var(--tab-b)+1px)] before:-z-10 before:h-[calc(var(--toast-b)+0.5rem)] before:bg-gradient-to-t before:from-paper before:from-35% before:to-transparent md:hidden"
+    >
+      {/* the pill's own fill: the fade above is painted over the nav's background */}
+      <span aria-hidden className="absolute inset-0 -z-10 rounded-full bg-bar" />
+      {tabs.map(([href, label, icon]) => {
+        const on = active(href);
+        return (
+          <Link
+            prefetch={false}
+            key={href}
+            href={href}
+            aria-current={on ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-0.5 rounded-full text-[10px] font-medium ${on ? "bg-card-2 text-ink" : "text-ink/60"}`}
+          >
+            <Icon name={icon} className="size-[22px]" />
+            {label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

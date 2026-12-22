@@ -40,7 +40,7 @@ export function BackButton() {
   return (
     <div
       className={`fixed inset-x-0 top-0 z-40 flex items-center gap-1 px-2 pb-1.5 pt-[max(0.5rem,env(safe-area-inset-top))] transition-colors duration-200 md:hidden ${
-        solid ? "border-b-2 border-[var(--line)] bg-paper" : "pointer-events-none"
+        solid ? "border-b border-[var(--line)] bg-paper" : "pointer-events-none"
       }`}
     >
       <button
@@ -49,12 +49,12 @@ export function BackButton() {
         aria-label="Back"
         // over the artwork it needs its own backing to stay visible; on the solid bar it's a bare arrow
         className={`pointer-events-auto grid size-10 shrink-0 place-items-center rounded-full transition-colors duration-200 ${
-          solid ? "" : "bg-paper/75 shadow-sm backdrop-blur-sm"
+          solid ? "" : "bg-paper/50"
         }`}
       >
         <Icon name="left" className="size-7" />
       </button>
-      <p className={`label-cond truncate text-[19px] transition-opacity duration-200 ${solid ? "opacity-100" : "opacity-0"}`}>{title}</p>
+      <p className={`font-semibold truncate text-[17px] transition-opacity duration-200 ${solid ? "opacity-100" : "opacity-0"}`}>{title}</p>
     </div>
   );
 }

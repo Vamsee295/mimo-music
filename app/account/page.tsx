@@ -44,7 +44,7 @@ export default function AccountPage() {
 
   return (
     <div className="max-w-2xl">
-      <PageHeader title="Your" hl="Account" eyebrow="Profile & stats" />
+      <PageHeader title="Account" />
 
       <div className="mb-8 flex flex-col items-center gap-4 text-center">
         <Avatar name={lib.name} big />
@@ -60,17 +60,17 @@ export default function AccountPage() {
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map(([label, n]) => (
-          <div key={label} className="brut rounded-2xl bg-card p-4 text-center">
-            <p className="display text-[40px]">{n}</p>
-            <p className="label-cond text-[13px] text-ink/55">{label}</p>
+          <div key={label} className="rounded-2xl bg-card p-4 text-center">
+            <p className="font-bold tracking-tight text-[28px]">{n}</p>
+            <p className="font-semibold text-[13px] text-ink/55">{label}</p>
           </div>
         ))}
       </div>
 
       <ListeningTime listening={lib.listening} />
 
-      <p className="eyebrow mb-1.5">On repeat</p>
-      <h2 className="display mb-4 text-[32px]">Your Top Artists</h2>
+      <p className="text-[13px] text-ink/50 mb-1.5">On repeat</p>
+      <h2 className="font-bold tracking-tight mb-4 text-[24px]">Your Top Artists</h2>
       {top.length ? (
         <ol className="mb-8 space-y-2">
           {top.map(([artist, n], i) => (
@@ -81,7 +81,7 @@ export default function AccountPage() {
                   <span>{artist}</span>
                   <span className="text-ink/40">{n} plays</span>
                 </div>
-                <div className="mt-1 h-3 overflow-hidden rounded-full border-2 border-[var(--line)]">
+                <div className="mt-1 h-3 overflow-hidden rounded-full border border-[var(--line)]">
                   <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${(n / max) * 100}%` }} />
                 </div>
               </div>
@@ -92,7 +92,7 @@ export default function AccountPage() {
         <p className="mb-8 text-ink/40">Play some music to see your top artists.</p>
       )}
 
-      <div className="brut divide-y-2 divide-dashed divide-ink/15 overflow-hidden rounded-2xl bg-card">
+      <div className="divide-y divide-ink/15 overflow-hidden rounded-2xl bg-card">
         <Link prefetch={false} href="/replay" className="flex items-center justify-between px-4 py-3 hover:bg-ink/5">
           <span>
             Replay
@@ -164,12 +164,12 @@ function ListeningTime({ listening }: { listening: Record<string, MonthStats> })
 
   return (
     <section className="mb-10">
-      <p className="eyebrow mb-1.5">Listening time</p>
-      <div className="brut relative overflow-hidden rounded-2xl bg-card p-5 md:p-6">
+      <p className="text-[13px] text-ink/50 mb-1.5">Listening time</p>
+      <div className="relative overflow-hidden rounded-2xl bg-card p-5 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="label-cond text-[15px] text-ink/60">{monthName(thisKey)}</p>
-            <p className="display text-[64px] leading-none md:text-[80px]">{dur(secs)}</p>
+            <p className="font-semibold text-[14px] text-ink/60">{monthName(thisKey)}</p>
+            <p className="font-bold tracking-tight text-[34px] leading-none md:text-[44px]">{dur(secs)}</p>
             <p className="mt-2 text-sm text-ink/60">
               {Math.floor(secs / 60).toLocaleString()} min {Math.round(secs % 60)} sec this month
               {change !== null && (
@@ -179,41 +179,41 @@ function ListeningTime({ listening }: { listening: Record<string, MonthStats> })
               )}
             </p>
           </div>
-          <p className="note rotate-[-3deg] text-right">resets {resetOn} ↺</p>
+          <p className="text-[14px] text-ink/50 text-right">resets {resetOn} ↺</p>
         </div>
 
         {tops.length > 0 && (
           <ol className="mt-5 grid gap-2 sm:grid-cols-3">
             {tops.map(([artist, s], i) => (
-              <li key={artist} className="rounded-xl border-2 border-dashed border-ink/20 px-3 py-2">
-                <span className="eyebrow">#{i + 1}</span>
+              <li key={artist} className="rounded-xl border border-ink/20 px-3 py-2">
+                <span className="text-[13px] text-ink/50">#{i + 1}</span>
                 <span className="block truncate font-semibold">{artist}</span>
-                <span className="font-mono text-xs text-ink/55">{dur(s)}</span>
+                <span className="tabular-nums text-xs text-ink/55">{dur(s)}</span>
               </li>
             ))}
           </ol>
         )}
-        {!secs && <p className="note mt-4">press play — every minute you listen counts here.</p>}
+        {!secs && <p className="text-[14px] text-ink/50 mt-4">Press play: every minute you listen counts here.</p>}
       </div>
 
       {months.length > 0 && (
         <>
-          <h3 className="display mb-3 mt-8 text-[26px]">Month by month</h3>
+          <h3 className="font-bold tracking-tight mb-3 mt-8 text-[20px]">Month by month</h3>
           <ol className="space-y-3">
             {months.map((k) => {
               const m = listening[k];
               const fav = topArtist(m);
               return (
                 <li key={k} className="grid grid-cols-[5.5rem_1fr] items-center gap-3 md:grid-cols-[7rem_1fr]">
-                  <span className="label-cond text-[15px]">
+                  <span className="font-semibold text-[14px]">
                     {monthName(k, "short")}
                     {k === thisKey && <span className="block text-[11px] text-accent">so far</span>}
                   </span>
                   <div className="min-w-0">
-                    <div className="h-5 overflow-hidden rounded-full border-2 border-[var(--line)]">
+                    <div className="h-5 overflow-hidden rounded-full border border-[var(--line)]">
                       <div className={`h-full rounded-full ${k === thisKey ? "bg-accent" : "bg-ink"}`} style={{ width: `${Math.max(3, (m.seconds / peak) * 100)}%` }} />
                     </div>
-                    <p className="mt-1 truncate font-mono text-xs text-ink/60">
+                    <p className="mt-1 truncate tabular-nums text-xs text-ink/60">
                       {dur(m.seconds)}
                       {fav && ` · top: ${fav[0]}`}
                     </p>

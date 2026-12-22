@@ -36,9 +36,9 @@ export default function SearchPage() {
 
   return (
     <>
-      <PageHeader title="Find your" hl="sound" eyebrow="Search" />
-      <div className="sticky -top-5 z-10 -mx-4 -mt-6 mb-4 bg-paper px-4 pb-4 pt-5 md:-top-8 md:-mx-8 md:px-8 md:pt-8">
-      <label className="brut flex items-center gap-3 rounded-2xl bg-card px-4 py-3 focus-within:border-accent">
+      <PageHeader title="Search" />
+      <div className="sticky -top-4 z-10 -mx-4 -mt-4 mb-4 bg-paper px-4 pb-4 pt-2 md:-top-8 md:-mx-8 md:px-8 md:pt-8">
+      <label className="flex items-center gap-3 rounded-full bg-card px-4 py-3">
         <Icon name="search" className="size-5 text-ink/50" />
         <input
           value={q}
@@ -67,8 +67,8 @@ export default function SearchPage() {
               key={id}
               onClick={() => setFilter(id)}
               aria-pressed={filter === id}
-              className={`label-cond shrink-0 rounded-full border-2 px-4 py-1.5 text-[15px] ${
-                filter === id ? "border-[var(--ink)] bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
+              className={`font-semibold shrink-0 rounded-full border px-4 py-1.5 text-[14px] ${
+                filter === id ? "border-transparent bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
               }`}
             >
               {label}
@@ -121,7 +121,7 @@ export default function SearchPage() {
               {/* All: the first few, like Spotify; the Songs chip shows every one */}
               <TrackList tracks={all ? res.data.songs.slice(0, 5) : res.data.songs} single onPick={(track) => remember({ kind: "song", track })} />
               {all && res.data.songs.length > 5 && (
-                <button onClick={() => setFilter("songs")} className="label-cond mt-2 text-[15px] text-accent hover:underline">
+                <button onClick={() => setFilter("songs")} className="font-semibold mt-2 text-[14px] text-accent hover:underline">
                   See all {res.data.songs.length} songs →
                 </button>
               )}
@@ -208,19 +208,19 @@ function TopResult({ top, onOpen }: { top: NonNullable<Top>; onOpen: (r: Recent)
 
   return (
     <Section title="Top result">
-      <button onClick={open} className="brut brut-hover relative flex w-full flex-col items-start gap-4 rounded-2xl bg-card p-4 text-left md:max-w-md">
+      <button onClick={open} className="relative flex w-full flex-col items-start gap-4 rounded-2xl bg-card p-4 text-left md:max-w-md">
         {art ? (
-          <img src={art.replace("600x600", "300x300")} alt="" className="size-24 rounded-xl border-2 border-[var(--line)] object-cover" />
+          <img src={art.replace("600x600", "300x300")} alt="" className="size-24 rounded-xl border border-[var(--line)] object-cover" />
         ) : (
-          <ArtistAvatar name={title} className="size-24 bg-gradient-to-br from-ink/20 to-ink/5" textClass="display text-[40px]" />
+          <ArtistAvatar name={title} className="size-24 bg-gradient-to-br from-ink/20 to-ink/5" textClass="font-bold tracking-tight text-[28px]" />
         )}
         <span className="min-w-0 max-w-full pr-14">
-          <span className="display line-clamp-2 block text-[30px] leading-none">{title}</span>
-          <span className="label-cond mt-1.5 block truncate text-[15px] text-ink/60">{sub}</span>
+          <span className="font-bold tracking-tight line-clamp-2 block text-[20px] leading-none">{title}</span>
+          <span className="font-semibold mt-1.5 block truncate text-[14px] text-ink/60">{sub}</span>
         </span>
         <span
           aria-hidden
-          className="absolute bottom-4 right-4 grid size-12 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent text-paper shadow-[2px_3px_0_var(--hard)]"
+          className="absolute bottom-4 right-4 grid size-12 place-items-center rounded-full border border-transparent bg-accent text-paper"
         >
           <Icon name={top.kind === "song" ? "play" : "right"} className="size-6" />
         </span>
@@ -247,7 +247,7 @@ function RecentSearches({ onQuery }: { onQuery: (q: string) => void }) {
 
   return (
     <Section title="Recent Searches">
-      <button onClick={clearRecents} className="tap label-cond -mt-2 mb-1 block text-sm text-ink/50 hover:text-ink">
+      <button onClick={clearRecents} className="tap font-semibold -mt-2 mb-1 block text-sm text-ink/50 hover:text-ink">
         Clear all
       </button>
       <ul>
@@ -330,7 +330,7 @@ function GenreTile({ genre, index, size }: { genre: (typeof GENRES)[number]; ind
   return (
     <Link prefetch={false}
       href={`/genre?id=${genre.id}`}
-      className={`brut brut-hover theme-dark group relative isolate overflow-hidden rounded-2xl bg-paper text-ink ${
+      className={`theme-dark group relative isolate overflow-hidden rounded-2xl bg-paper text-ink ${
         size === "lead" ? "col-span-2 row-span-2" : size === "wide" ? "col-span-2" : ""
       }`}
     >

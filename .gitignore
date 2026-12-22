@@ -55,3 +55,6 @@ keystore.properties
 local.properties
 google-services.json
 .claude/settings.local.json
+
+# BitChord reference screenshots (third-party artwork + personal listening data)
+/docs/bitchord/

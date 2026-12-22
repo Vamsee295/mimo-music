@@ -127,7 +127,7 @@ const initial: State = {
   playLog: [],
   playMeta: {},
   taste: { songs: {}, artists: {} },
-  settings: { theme: "editorial", country: "in", accent: "#c8603a", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 const logHistory = (s: State, t: Track) => ({
@@ -230,7 +230,7 @@ export const useLibrary = create<State & Actions>()(
         libLoaded = true; // saved data is in memory now → writes are safe
       },
       // older saves lack new settings keys → fill them from defaults
-      version: 7,
+      version: 8,
       // v2 = editorial redesign: old Apple pink default → rust.
       migrate: (saved, v) => {
         const s = saved as Partial<State>;
@@ -241,6 +241,11 @@ export const useLibrary = create<State & Actions>()(
         // v7: loved songs were also copied into Library → Songs; keep them in Liked Songs only
         if (v < 7) s.songs = (s.songs ?? []).filter((t) => !(s.liked ?? []).some((l) => l.id === t.id));
         if (v < 6 && s.settings?.crossfade) s.settings.crossfade = Math.min(8, Math.max(5, s.settings.crossfade)); // v6: 5–8 s only
+        // v8: the cream print look is gone; everyone starts on the dark one (Settings → Appearance still has Light)
+        if (v < 8 && s.settings) {
+          s.settings.theme = "dark";
+          if (["#c8603a", "#191614"].includes(s.settings.accent)) s.settings.accent = "#ffffff";
+        }
         return s as State & Actions;
       },
       merge: (saved, cur) => {

@@ -62,9 +62,9 @@ export function YourMusic() {
         add(e.dataTransfer.files);
       }}
     >
-      <div className={`brut mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${drag ? "bg-accent text-paper" : "bg-card"}`}>
+      <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${drag ? "bg-accent text-paper" : "bg-card"}`}>
         <div className="min-w-0">
-          <p className="eyebrow flex items-center gap-1.5">
+          <p className="text-[13px] text-ink/50 flex items-center gap-1.5">
             <Icon name="device" className="size-3.5" /> From your phone · offline
           </p>
           <p className="text-[15px]">
@@ -80,7 +80,7 @@ export function YourMusic() {
             )}
           </p>
           {has && space && (
-            <p className="font-mono text-[11px] text-ink/45">
+            <p className="tabular-nums text-[11px] text-ink/45">
               {mb(space.used)} used · {mb(Math.max(0, space.quota - space.used))} free for Mimo
             </p>
           )}
@@ -103,7 +103,7 @@ export function YourMusic() {
             e.target.value = ""; // allow re-picking the same files
           }}
         />
-        {msg && <p className="note w-full">{msg}</p>}
+        {msg && <p className="text-[14px] text-ink/50 w-full">{msg}</p>}
       </div>
       {has && <TrackList tracks={tracks} onRemove={del} removeLabel="Delete from Mimo" />}
     </section>

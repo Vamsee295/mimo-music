@@ -35,7 +35,7 @@ export default function ArtistPage() {
           artwork, the round monogram beside the name, compact so Top Songs show on the first screen.
           One row of round buttons on phones; wide screens keep the poster layout. */}
       <div
-        className={`theme-dark relative -mx-4 -mt-5 mb-8 flex flex-col justify-end overflow-hidden border-b-[2.4px] border-[var(--ink)] bg-paper text-ink md:-mx-8 md:-mt-8 md:mb-10 md:min-h-96 ${
+        className={`theme-dark relative -mx-4 -mt-[var(--pt)] mb-8 flex flex-col justify-end overflow-hidden bg-paper text-ink md:-mx-8 md:-mt-8 md:mb-10 md:min-h-96 ${
           photo ? "max-md:min-h-[min(92vw,440px)]" : ""
         }`}
       >
@@ -44,18 +44,18 @@ export default function ArtistPage() {
         ) : (
           cover && <img src={cover} alt="" className="absolute inset-0 size-full scale-110 object-cover blur-xl brightness-50" />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-black/30 to-transparent" />
         <div className="relative mx-4 mb-5 mt-16 flex flex-wrap items-end justify-between gap-4 md:mx-8 md:mb-6">
           <div className="flex min-w-0 items-end gap-4 md:block">
             <ArtistAvatar
               name={artist.name}
-              className={`size-20 shrink-0 border-[2.4px] border-[var(--ink)] bg-accent text-paper shadow-[4px_5px_0_var(--hard)] md:mb-4 md:size-32 ${photo ? "max-md:hidden" : ""}`}
-              textClass="display text-4xl md:text-5xl"
+              className={`size-20 shrink-0 border border-transparent bg-accent text-paper md:mb-4 md:size-32 ${photo ? "max-md:hidden" : ""}`}
+              textClass="font-bold tracking-tight text-4xl md:text-5xl"
             />
             <div className="min-w-0">
-              <p className="eyebrow mb-1.5 md:mb-2">{artist.genre} · artist</p>
-              <h1 className="display break-words text-[clamp(26px,8vw,40px)] md:text-[clamp(56px,6.5vw,96px)]">
-                <span className="hl">{artist.name}</span>
+              <p className="text-[13px] text-ink/50 mb-1.5 md:mb-2">{artist.genre} · artist</p>
+              <h1 className="font-bold tracking-tight break-words text-[clamp(26px,8vw,40px)] md:text-[clamp(44px,5vw,72px)]">
+                {artist.name}
               </h1>
             </div>
           </div>
@@ -93,10 +93,10 @@ function About({ name }: { name: string }) {
   if (!bio || !aboutMusician(bio.extract)) return null;
   return (
     <Section title="About">
-      <div className="brut rounded-2xl bg-card p-5 md:max-w-2xl">
+      <div className="rounded-2xl bg-card p-5 md:max-w-2xl">
         <button onClick={() => setOpen((o) => !o)} className="block text-left" aria-expanded={open}>
           <p className={`text-[15px] leading-relaxed text-ink/80 ${open ? "" : "line-clamp-4"}`}>{bio.extract}</p>
-          <span className="label-cond mt-2 block text-[15px] text-accent">{open ? "Show less" : "Read more"}</span>
+          <span className="font-semibold mt-2 block text-[14px] text-accent">{open ? "Show less" : "Read more"}</span>
         </button>
         <a href={bio.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[13px] text-ink/50 underline-offset-2 hover:underline">
           From Wikipedia ↗
@@ -130,7 +130,7 @@ function AllSongs({ artistId, name }: { artistId: string; name: string }) {
               <button
                 key={l}
                 onClick={() => (setLang(l), setShown(100))}
-                className={`label-cond shrink-0 rounded-full px-4 py-1.5 text-[15px] ${lang === l ? "border-2 border-[var(--ink)] bg-ink text-paper" : "border-2 border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`}
+                className={`font-semibold shrink-0 rounded-full px-4 py-1.5 text-[14px] ${lang === l ? "border border-transparent bg-ink text-paper" : "border border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"}`}
               >
                 {l} <span className="opacity-60">{n}</span>
               </button>
@@ -176,14 +176,14 @@ function SaveAsPlaylist({ name, tracks, round }: { name: string; tracks: Track[]
     <button
       onClick={save}
       disabled={!tracks.length}
-      className="label-cond flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[var(--line)] px-4 text-[15px] hover:bg-ink/[0.06] disabled:opacity-40"
+      className="font-semibold flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full border border-[var(--line)] px-4 text-[14px] hover:bg-ink/[0.06] disabled:opacity-40"
     >
       <Icon name="plus" className="size-4" /> Add to Library
     </button>
   );
 }
 
-const ROUND = "grid size-11 shrink-0 place-items-center rounded-full border-2 border-[var(--line)] hover:bg-ink/[0.08] disabled:opacity-40";
+const ROUND = "grid size-11 shrink-0 place-items-center rounded-full border border-[var(--line)] hover:bg-ink/[0.08] disabled:opacity-40";
 
 /** Phones, Spotify's row: Add to Library and Shuffle as round icons, a big Play on the right. */
 function PhoneActions({ artistId, name, top }: { artistId: string; name: string; top: Track[] }) {
@@ -198,7 +198,7 @@ function PhoneActions({ artistId, name, top }: { artistId: string; name: string;
         disabled={!top.length}
         onClick={() => playList(top, -1, false)}
         aria-label={`Play ${name}`}
-        className="brut brut-press ml-auto grid size-14 place-items-center rounded-full bg-accent text-paper disabled:opacity-50"
+        className="ml-auto grid size-14 place-items-center rounded-full bg-accent text-paper disabled:opacity-50"
       >
         <Icon name="play" className="size-7" />
       </button>

@@ -14,8 +14,8 @@ export function MoodCover({ id, big = true }: { id: MoodId; big?: boolean }) {
   const study = id === "study";
   return (
     <div
-      className={`grid aspect-square w-full place-items-center rounded-2xl border-[2.4px] border-[var(--line)] text-paper ${
-        study ? "bg-[linear-gradient(135deg,#2f6f6a,#191614)]" : "bg-[linear-gradient(135deg,#3b3a6b,#0d0c0b)]"
+      className={`grid aspect-square w-full place-items-center rounded-xl text-white ${
+        study ? "bg-[linear-gradient(135deg,#2f6f6a,#0b1514)]" : "bg-[linear-gradient(135deg,#3b3a6b,#0d0c0b)]"
       }`}
     >
       <Icon name={MOODS[id].icon} className={big ? "size-1/3" : "size-6"} />
@@ -40,15 +40,14 @@ export function MoodPage({ id }: { id: MoodId }) {
     <>
       <div className="mb-6">
         <div className="flex items-center gap-4 md:gap-6">
-          <div className="brut w-24 shrink-0 -rotate-2 rounded-2xl md:w-36">
+          <div className="w-24 shrink-0 rounded-2xl md:w-36">
             <MoodCover id={id} />
           </div>
           <div className="min-w-0">
-            <p className="eyebrow mb-1">{m.eyebrow}</p>
-            <h2 className="display text-[34px] md:text-[56px]">
-              {m.title} <span className="hl">{m.hl}</span>
+            <h2 className="font-bold tracking-tight text-[24px] md:text-[40px]">
+              {m.title}
             </h2>
-            {!!tracks.length && <p className="mt-1 font-mono text-xs text-ink/50">{tracks.length} tracks</p>}
+            {!!tracks.length && <p className="mt-1 tabular-nums text-xs text-ink/50">{tracks.length} tracks</p>}
           </div>
         </div>
         <p className="mt-3 max-w-xl text-[14px] text-ink/65">{m.blurb}</p>

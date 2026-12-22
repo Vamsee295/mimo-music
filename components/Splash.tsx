@@ -1,7 +1,7 @@
 import type { CSSProperties } from "react";
 import { FRAME, TRIANGLE, WAVE } from "@/lib/logo";
 
-const TAG = "MUSIC, EVERYWHERE.";
+const TAG = "Music, everywhere.";
 
 // The play button with the "M" cut out, as a CSS mask: the glint slides *under* this fixed shape,
 // so only a transform animates (GPU), never the mask itself.
@@ -10,13 +10,13 @@ const PLAY_MASK = `url("data:image/svg+xml,${encodeURIComponent(
 )}")`;
 
 /**
- * Launch screen, in the app's own theme (cream or dark — applied before first paint by the script in
+ * Launch screen, in the app's own theme (dark or light — applied before first paint by the script in
  * layout.tsx). In the server HTML, so it shows the instant the page arrives. Every effect animates
  * transform / opacity on its own layer (GPU; no blur filters, Android repaints those every frame), so it stays smooth while the app starts up.
  *
- *   0.00 frame settles · 0.18 play button turns in · 0.55 the wave "M" sweeps across · 0.85 glow + eyebrow types
- *   1.00 M · I · M · O splash down one by one, a ripple where each lands · 1.50 the FREE pill stamps on
- *   1.80 a rust glint crosses the play button · then it waits for <Boot> (html[data-ready]) and fades
+ *   0.00 frame settles · 0.18 play button turns in · 0.55 the wave "M" sweeps across · 0.85 glow + tagline types
+ *   1.00 M · I · M · O splash down one by one, a ripple where each lands
+ *   1.80 a glint crosses the play button · then it waits for <Boot> (html[data-ready]) and fades
  * The layout persists across navigations, so this only runs when the app is opened or reloaded.
  */
 export function Splash() {
@@ -42,21 +42,19 @@ export function Splash() {
           </div>
         </div>
 
-        {/* same type as every page header (PageHeader): rust mono eyebrow, Anton headline, rust highlight pill */}
-        <p className="eyebrow splash-tag">
+        <p className="splash-tag text-ink/55">
           {[...TAG].map((c, i) => (
             <span key={i} style={{ "--i": i } as CSSProperties}>
               {c}
             </span>
           ))}
         </p>
-        <div className="display splash-word">
+        <div className="splash-word font-bold tracking-tight">
           {[..."Mimo"].map((c, i) => (
             <span key={i} className="splash-letter" style={{ "--i": i } as CSSProperties}>
               {c}
             </span>
           ))}
-          <span className="hl splash-hl">free</span>
         </div>
       </div>
     </div>

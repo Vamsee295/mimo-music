@@ -6,20 +6,16 @@ import type { Track } from "./store";
 
 export type MoodId = "study" | "sleep";
 
-export const MOODS: Record<MoodId, { title: string; hl: string; eyebrow: string; blurb: string; icon: "note" | "moon"; searches: string[]; timers: number[] }> = {
+export const MOODS: Record<MoodId, { title: string; blurb: string; icon: "note" | "moon"; searches: string[]; timers: number[] }> = {
   study: {
-    title: "Study",
-    hl: "Lofi",
-    eyebrow: "Focus · lofi & chillhop",
+    title: "Study Lofi",
     blurb: "Lofi beats, chillhop and Bollywood lofi flips. No lyrics in the way, just a steady groove to work to.",
     icon: "note",
     searches: ["chillhop", "bollywood lofi", "lofi jazz", "lofi hip hop"],
     timers: [25, 50], // focus sessions (Pomodoro-style)
   },
   sleep: {
-    title: "Sleep",
-    hl: "Sounds",
-    eyebrow: "Wind down · calm & ambient",
+    title: "Sleep Sounds",
     blurb: "Rain, ocean waves, soft piano and ambient drones. Set it to stop on its own and drift off.",
     icon: "moon",
     searches: ["rain sounds", "sleep piano", "ambient sleep", "ocean waves sleep"],

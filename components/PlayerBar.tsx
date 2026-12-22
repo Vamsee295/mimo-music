@@ -16,6 +16,7 @@ import { cleanTitle, getBio, getLyrics } from "@/lib/extras";
 import { listenAfter, scrobble } from "@/lib/scrobble";
 import { bindPlayer, broadcastNow, isGuest, partyVideo, resumeParty, useParty } from "@/lib/party";
 import { useShallow } from "zustand/react/shallow";
+import { create } from "zustand";
 import { useData } from "@/lib/useData";
 import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, pageWasLost, setStatusBarHidden, type Stream } from "@/lib/native";
 import { isBackground, useForeground } from "@/lib/appState";
@@ -23,7 +24,11 @@ import { rankPicks } from "@/lib/taste";
 import { director, radioAfter } from "@/lib/radio";
 import { useArtColor, useArtMesh } from "@/lib/artColor";
 
-type Seek = { time: number; dur: number; seek: (t: number) => void };
+// k = the song key the clock must belong to (null: nothing playable → 0:00). The time itself lives in useClock so
+// only the bits that show it (scrubbers, mini bar, lyrics) re-render 4×/s, not the whole 2,000-line player.
+type Seek = { k: string | null; dur: number; seek: (t: number) => void };
+const useClock = create<{ key: string; time: number }>(() => ({ key: "", time: 0 }));
+const useSongTime = (k: string | null) => useClock((c) => (k !== null && c.key === k && Number.isFinite(c.time) ? c.time : 0));
 
 export type Mode = "audio" | "yt" | "finding";
 
@@ -124,9 +129,10 @@ export function PlayerBar() {
   // The song's clock. Every reading is stamped with the song it belongs to, so when the song changes the screen and
   // the notification show 0:00 at once, not the previous song's position and length (the bar that flickered and
   // "started half way"). keyRef holds the current song's key.
-  const [clock, setClock] = useState({ key: "", time: 0, dur: 0 });
-  const setTime = (t: number) => setClock((c) => ({ key: keyRef.current, time: t, dur: c.key === keyRef.current ? c.dur : 0 }));
-  const setDur = (d: number) => setClock((c) => ({ key: keyRef.current, dur: d, time: c.key === keyRef.current ? c.time : 0 }));
+  const [clock, setClock] = useState({ key: "", dur: 0 });
+  const setTime = (t: number) => useClock.setState({ key: keyRef.current, time: t });
+  // same length again (every poll) → keep the same object, so React skips the re-render
+  const setDur = (d: number) => setClock((c) => (c.key === keyRef.current && c.dur === d ? c : { key: keyRef.current, dur: d }));
   const [panel, setPanel] = useState<"none" | "queue" | "full">("none");
   const ytHost = useRef<HTMLDivElement>(null);
   const ytMount = useRef<HTMLDivElement>(null); // the iframe goes in here, under the album-art cover
@@ -183,7 +189,6 @@ export function PlayerBar() {
     wantVideo.current = src?.key === curKey ? src.yt : undefined;
   });
   const fresh = clock.key === curKey; // false right after a song change, until the player reports this song
-  const time = fresh ? clock.time : 0;
   const dur = fresh ? clock.dur : 0;
   // which song the YouTube player was last told to load, and when (see "3. play / pause" and the PAUSED event)
   const loaded = useRef({ key: "", at: 0 });
@@ -773,7 +778,7 @@ export function PlayerBar() {
     const length = dur || cur.duration;
     if (length > 0 && isFinite(length)) {
       try {
-        navigator.mediaSession.setPositionState({ duration: length, position: Math.min(time, length), playbackRate: 1 });
+        navigator.mediaSession.setPositionState({ duration: length, position: Math.min(useClock.getState().key === curKey ? useClock.getState().time || 0 : 0, length), playbackRate: 1 });
       } catch {
         /* position briefly past the end while a song changes */
       }
@@ -872,7 +877,7 @@ export function PlayerBar() {
 
   // no full version → show an empty time bar instead of the last song's position
   const unavailable = src?.key === curKey && !src.yt && !src.url && !src.stream;
-  const sk: Seek = unavailable ? { time: 0, dur: 0, seek } : { time, dur, seek };
+  const sk: Seek = unavailable ? { k: null, dur: 0, seek } : { k: curKey, dur, seek };
   const toggle = () => cur && s.setPlaying(!s.playing);
 
   // The player only shows in Now Playing, exactly under the big cover (covered by the same art). Everywhere
@@ -949,9 +954,9 @@ export function PlayerBar() {
       </div>
 
       {panel === "queue" && (
-        <aside className="fixed bottom-24 right-4 top-4 z-40 hidden w-96 flex-col brut rounded-2xl bg-card p-4 md:flex">
+        <aside className="fixed bottom-24 right-4 top-4 z-40 hidden w-96 flex-col rounded-2xl bg-card p-4 md:flex">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="display text-2xl">Playing Next</h2>
+            <h2 className="font-bold tracking-tight text-2xl">Playing Next</h2>
             <button onClick={() => setPanel("none")} aria-label="Close queue">
               <Icon name="close" />
             </button>
@@ -966,7 +971,7 @@ export function PlayerBar() {
       {party.live && !onParty && panel !== "full" && (
         <Link prefetch={false}
           href="/party"
-          className="brut label-cond fixed left-1/2 top-[max(0.6rem,env(safe-area-inset-top))] z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-3.5 py-1.5 text-[13px] text-paper"
+          className="font-semibold fixed left-1/2 top-[max(0.6rem,env(safe-area-inset-top))] z-40 flex -translate-x-1/2 items-center gap-2 rounded-full bg-ink px-3.5 py-1.5 text-[13px] text-paper"
         >
           <span className="size-2 animate-pulse rounded-full bg-accent" />
           Party {party.code} · {party.n}
@@ -978,12 +983,12 @@ export function PlayerBar() {
       {cur && src?.key === curKey && src.why && src.why !== dismissed && !src.yt && !src.url && !src.stream && !onSettings && (
         <div
           role="status"
-          className="mini-player brut fixed inset-x-2 bottom-[calc(9rem+env(safe-area-inset-bottom))] z-30 flex items-center gap-3 rounded-2xl bg-accent px-4 py-2.5 text-[13px] font-medium text-paper md:bottom-[100px] md:left-[calc(var(--sb,240px)+1rem)] md:right-auto md:max-w-xl"
+          className="mini-player fixed inset-x-2 bottom-[var(--toast-b)] z-[41] flex items-center gap-3 rounded-2xl border border-line bg-card px-4 py-2.5 text-[13px] font-medium text-ink md:bottom-[100px] md:left-[calc(var(--sb,240px)+1rem)] md:right-auto md:max-w-xl"
         >
           <Icon name="info" className="size-5 shrink-0" />
           <span className="min-w-0 flex-1">{src.why}</span>
           {src.fail === "stop" && (
-            <Link prefetch={false} href="/settings?s=youtube" className="label-cond shrink-0 rounded-lg border-2 border-[var(--ink)] bg-paper px-2.5 py-1 text-[13px] text-ink">
+            <Link prefetch={false} href="/settings?s=youtube" className="font-semibold shrink-0 rounded-lg border border-transparent bg-paper px-2.5 py-1 text-[13px] text-ink">
               Settings
             </Link>
           )}
@@ -994,13 +999,13 @@ export function PlayerBar() {
       )}
 
       {/* Desktop: floating glass pill (Apple Music web) */}
-      <div className="fixed bottom-4 left-[calc(var(--sb,240px)+1rem)] transition-[left] duration-200 right-4 z-30 brut [view-transition-name:player] hidden h-[70px] grid-cols-[auto_1fr_auto] items-center gap-6 rounded-2xl bg-card px-5 md:grid">
+      <div className="fixed bottom-4 left-[calc(var(--sb,240px)+1rem)] transition-[left] duration-200 right-4 z-30 [view-transition-name:player] hidden h-[70px] grid-cols-[auto_1fr_auto] items-center gap-6 rounded-2xl bg-card px-5 md:grid">
         <Controls prev={prev} />
         <div className="flex min-w-0 items-center gap-3">
           {cur ? (
             <>
               <button onClick={() => setPanel("full")} aria-label="Open Now Playing" className="shrink-0">
-                <img src={cur.art} alt="" className="size-12 -rotate-3 rounded-lg border-2 border-[var(--line)] transition-transform hover:rotate-0" />
+                <img src={cur.art} alt="" className="size-12 rounded-lg border border-[var(--line)] transition-transform" />
               </button>
               <div className="min-w-0 flex-1">
                 <button onClick={() => setPanel("full")} className="group block w-full text-center" title="Open Now Playing">
@@ -1015,7 +1020,7 @@ export function PlayerBar() {
                 onClick={() => setPanel("full")}
                 aria-label="Open Now Playing"
                 title="Lyrics, artist & sleep timer"
-                className="grid size-9 shrink-0 place-items-center rounded-full border-2 border-[var(--line)] hover:bg-ink hover:text-paper"
+                className="grid size-9 shrink-0 place-items-center rounded-full border border-[var(--line)] hover:bg-ink"
               >
                 <Icon name="down" className="size-5 rotate-180" />
               </button>
@@ -1032,27 +1037,27 @@ export function PlayerBar() {
 
       {/* Phone: mini player above the tab bar */}
       {cur && (
-        <div data-mini className="mini-player fixed inset-x-2 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] brut z-30 [view-transition-name:mini] overflow-hidden rounded-2xl bg-card md:hidden">
+        <div data-mini className="mini-player fixed inset-x-4 bottom-[var(--mini-b)] z-[41] h-14 overflow-hidden rounded-full border border-line bg-bar [view-transition-name:mini] md:hidden">
           {/* swipe left for the next song, right for the previous one (Spotify / Apple Music) */}
           <Swipe dir="left" label="Next" icon="next" tone="accent" onSwipe={() => s.next()} alt={{ label: "Previous", icon: "prev", tone: "accent", onSwipe: prev }}>
-          <div className="flex items-center gap-3 bg-card p-2">
+          <div className="flex h-[54px] items-center gap-1 bg-bar pl-2 pr-3">
             <button onClick={() => setPanel("full")} aria-label="Open Now Playing" className="flex min-w-0 flex-1 items-center gap-3 text-left">
-              <img src={cur.art} alt="" className="size-11 rounded-lg border-2 border-[var(--line)]" />
+              <img src={cur.art} alt="" className="size-10 rounded-full object-cover" />
               <span className="min-w-0">
-                <span className="block truncate text-sm font-semibold">{cur.title}</span>
-                <span className="block truncate text-xs text-ink/50">{cur.artist}</span>
+                <span className="block truncate text-[14px] font-medium leading-tight">{cur.title}</span>
+                <span className="block truncate text-[12px] text-ink/55">{cur.artist}</span>
               </span>
             </button>
-            <button onClick={toggle} aria-label={s.playing ? "Pause" : "Play"} className="grid size-10 place-items-center">
-              <Icon name={s.playing ? "pause" : "play"} className="size-7" />
+            <button onClick={toggle} aria-label={s.playing ? "Pause" : "Play"} className="grid size-11 place-items-center">
+              <Icon name={s.playing ? "pause" : "play"} className="size-6" />
             </button>
             <button onClick={() => s.next()} aria-label="Next" className="grid size-10 place-items-center">
-              <Icon name="next" className="size-7" />
+              <Icon name="next" className="size-6" />
             </button>
           </div>
           </Swipe>
-          <div className="h-1 bg-ink/10">
-            <div className="h-full bg-[var(--accent)]" style={{ width: `${(time / (dur || 1)) * 100}%` }} />
+          <div className="absolute inset-x-7 bottom-0 h-0.5 overflow-hidden rounded-full bg-ink/10">
+            <MiniProgress k={sk.k} dur={dur} />
           </div>
         </div>
       )}
@@ -1080,7 +1085,7 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
         onClick={() => cur && s.setPlaying(!s.playing)}
         aria-label={s.playing ? "Pause" : "Play"}
         disabled={!cur}
-        className={`grid place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${big ? "size-16 border-[2.4px] border-[var(--ink)] bg-accent text-paper shadow-[3px_4px_0_var(--hard)]" : "size-10 rounded-full bg-ink text-paper"}`}
+        className={`grid place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${big ? "size-16 border border-transparent bg-accent text-paper" : "size-10 rounded-full bg-ink text-paper"}`}
       >
         <Icon name={s.playing ? "pause" : "play"} className={big ? "size-9" : "size-5"} />
       </button>
@@ -1098,7 +1103,7 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
         />
         {s.repeat === "one" && (
           // "this song" vs "all": both fill the button, so the 1 has to be easy to see
-          <span className="pointer-events-none absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent font-mono text-[11px] font-bold text-paper">
+          <span className="pointer-events-none absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border border-transparent bg-accent tabular-nums text-[11px] font-bold text-paper">
             1
           </span>
         )}
@@ -1123,10 +1128,15 @@ function Btn({ label, icon, onClick, on, size = "size-5" }: { label: string; ico
   );
 }
 
+function MiniProgress({ k, dur }: { k: string | null; dur: number }) {
+  const time = useSongTime(k);
+  return <div className="h-full bg-[var(--accent)]" style={{ width: `${(time / (dur || 1)) * 100}%` }} />;
+}
+
 function Scrubber({ sk: raw, thin, apple }: { sk: Seek; thin?: boolean; apple?: boolean }) {
   // the YouTube player returns undefined/NaN times before it's ready → keep the input controlled
-  const num = (n: number) => (Number.isFinite(n) ? n : 0);
-  const sk = { ...raw, time: num(raw.time), dur: num(raw.dur) };
+  const time = useSongTime(raw.k);
+  const sk = { ...raw, time, dur: Number.isFinite(raw.dur) ? raw.dur : 0 };
   const p = `${(sk.time / (sk.dur || 1)) * 100}%`;
   const idle = !sk.dur; // no playable song (no key / not found yet): a dim, untouchable bar, no fake 0:00
   if (apple)
@@ -1231,11 +1241,11 @@ function QueueList() {
       </div>
       {upcoming.length > 0 && <p className="mb-1 text-xs text-ink/45">Swipe right: play next · swipe left: remove · drag ⠿ to reorder</p>}
       <ol className="-mx-2 flex-1 overflow-y-auto">
-        {played.length > 0 && <li className="label-cond px-3 pb-1 pt-1 text-[12px] text-ink/40">Played</li>}
+        {played.length > 0 && <li className="font-semibold px-3 pb-1 pt-1 text-[12px] text-ink/40">Played</li>}
         {played.map(({ t, i }) => (
           <li key={`h${i}:${t.id}`}>
             <button onClick={() => s.jumpTo(i)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left opacity-55 hover:bg-ink/5 hover:opacity-100">
-              <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="size-10 rounded-lg border-2 border-[var(--line)]" />
+              <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="size-10 rounded-lg border border-[var(--line)]" />
               <span className="min-w-0">
                 <span className="block truncate text-sm">{t.title}</span>
                 <span className="block truncate text-xs text-ink/50">{t.artist}</span>
@@ -1245,15 +1255,15 @@ function QueueList() {
         ))}
         {cur && (played.length > 0 || upcoming.length > 0) && (
           <li ref={nowRow} className="px-3 pb-1 pt-2">
-            <span className="label-cond block pb-1 text-[12px] text-accent">Now playing</span>
+            <span className="font-semibold block pb-1 text-[12px] text-accent">Now playing</span>
             <span className="flex items-center gap-3">
-              <img src={cur.art.replace("600x600", "100x100")} alt="" className="size-10 rounded-lg border-2 border-[var(--accent)]" />
+              <img src={cur.art.replace("600x600", "100x100")} alt="" className="size-10 rounded-lg border border-[var(--accent)]" />
               <span className="min-w-0">
                 <span className="block truncate text-sm font-semibold">{cur.title}</span>
                 <span className="block truncate text-xs text-ink/50">{cur.artist}</span>
               </span>
             </span>
-            {upcoming.length > 0 && <span className="label-cond mt-3 block text-[12px] text-ink/40">Up next</span>}
+            {upcoming.length > 0 && <span className="font-semibold mt-3 block text-[12px] text-ink/40">Up next</span>}
           </li>
         )}
         {!upcoming.length && <li className="py-8 text-center text-sm text-ink/40">Nothing up next. Use “Play Next” on any song.</li>}
@@ -1285,7 +1295,7 @@ function QueueList() {
                   <span
                     aria-label="Drag to reorder"
                     title="Drag to reorder"
-                    className="grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center font-mono text-lg text-ink/35 hover:text-ink active:cursor-grabbing"
+                    className="grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center tabular-nums text-lg text-ink/35 hover:text-ink active:cursor-grabbing"
                     onPointerDown={(e) => {
                       e.stopPropagation(); // the handle drags vertically; don't start the row's sideways swipe
                       try {
@@ -1311,12 +1321,12 @@ function QueueList() {
                     ⠿
                   </span>
                   <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" onClick={() => s.jumpTo(i)}>
-                    <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="size-10 rounded-lg border-2 border-[var(--line)]" />
+                    <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="size-10 rounded-lg border border-[var(--line)]" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm">{t.title}</span>
                       <span className="block truncate text-xs text-ink/50">
                         {/* songs you queued yourself play first, in the order you added them */}
-                        {i <= s.index + s.manual && <span className="label-cond mr-1.5 text-[11px] text-accent">Queued ·</span>}
+                        {i <= s.index + s.manual && <span className="font-semibold mr-1.5 text-[11px] text-accent">Queued ·</span>}
                         {t.artist}
                       </span>
                     </span>
@@ -1373,7 +1383,7 @@ function NowPlaying({
       setPanelOpen(true);
     }
   };
-  const round = "grid size-10 place-items-center rounded-full bg-white/15 text-white backdrop-blur-md transition active:scale-90";
+  const round = "grid size-10 place-items-center rounded-full bg-black/25 text-white md:bg-white/15 md:backdrop-blur-md transition active:scale-90";
   // "Hukum (From "Jailer")" → title "Hukum", and "Jailer" goes in the line above; "… - Single" albums lose the suffix
   const title = cleanTitle(cur.title);
   const from = cur.title.match(/\(from\s+["“]?([^"”)]+)["”]?\)/i)?.[1] ?? cleanTitle(cur.album);
@@ -1386,7 +1396,7 @@ function NowPlaying({
           <p className="truncate text-[17px] font-semibold text-white">{title}</p>
         ) : (
           // Mimo's Anton headline: the one brand touch on this dark screen
-          <p className="display line-clamp-2 text-[32px] text-white [@media(max-height:720px)]:line-clamp-1 [@media(max-height:720px)]:text-[26px]">{title}</p>
+          <p className="font-bold tracking-tight line-clamp-2 text-[24px] text-white [@media(max-height:720px)]:line-clamp-1 [@media(max-height:720px)]:text-[26px]">{title}</p>
         )}
         {cur.artistId ? (
           <Link prefetch={false} href={`/artist?id=${cur.artistId}`} onClick={onClose} className={`block truncate text-white/60 hover:underline ${small ? "text-[15px]" : "text-[19px]"}`}>
@@ -1435,7 +1445,7 @@ function NowPlaying({
           onClick={(e) => (cur.albumId ? onClose() : e.preventDefault())}
           className={`mb-3 block truncate text-center md:mb-6 ${cur.albumId ? "hover:underline" : "cursor-default"}`}
         >
-          <span className="block font-mono text-[10px] uppercase tracking-[0.14em] text-white/45">Playing from</span>
+          <span className="block tabular-nums text-[10px] uppercase tracking-[0.14em] text-white/45">Playing from</span>
           <span className="text-[13px] font-medium text-white/80">{from}</span>
         </Link>
 
@@ -1466,7 +1476,7 @@ function NowPlaying({
                   className={`aspect-square w-full rounded-xl object-cover shadow-[0_24px_60px_rgba(0,0,0,0.5)] transition-transform duration-500 ease-[cubic-bezier(0.32,0.72,0,1)] ${playing ? "scale-100" : "scale-[0.9]"}`}
                 />
                 {mode === "finding" && (
-                  <span className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/60 px-3 py-1 text-[13px] backdrop-blur">
+                  <span className="absolute bottom-3 left-1/2 z-20 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-[13px] md:backdrop-blur">
                     Finding full song…
                   </span>
                 )}
@@ -1668,7 +1678,7 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
   return (
     <>
       <button aria-label="Close menu" className="fixed inset-0 z-[70] cursor-default bg-black/30" onClick={onClose} />
-      <div className="pop-in no-scrollbar fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[71] max-h-[78vh] overflow-y-auto rounded-[28px] border border-white/15 bg-neutral-900/60 py-2 shadow-2xl backdrop-blur-2xl md:inset-x-auto md:right-10 md:w-80">
+      <div className="pop-in no-scrollbar fixed inset-x-4 bottom-[max(1rem,env(safe-area-inset-bottom))] z-[71] max-h-[78vh] overflow-y-auto rounded-[28px] border border-white/15 bg-neutral-900/95 py-2 shadow-2xl md:bg-neutral-900/60 md:backdrop-blur-2xl md:inset-x-auto md:right-10 md:w-80">
         <button onClick={act(share)} className="flex w-full flex-col items-center gap-1 py-3 text-[15px] text-white active:bg-white/10">
           <Icon name="share" className="size-6" />
           Share
@@ -1778,7 +1788,7 @@ function LyricsPanel({ cur, sk, synced }: { cur: Track; sk: Seek; synced: boolea
   const sheet = useRef<HTMLDivElement>(null);
   const playing = usePlayer((s) => s.playing);
   const lines = data?.synced;
-  const t = useSmoothTime(sk.time, playing);
+  const t = useSmoothTime(useSongTime(sk.k), playing);
   const opts = useLibrary((st) => st.settings);
   const live = synced && opts.syncedLyrics && !!lines;
   const blurOthers = opts.blurLyrics && !opts.reduceBlur;
@@ -1840,10 +1850,10 @@ function LyricsPanel({ cur, sk, synced }: { cur: Track; sk: Seek; synced: boolea
     return () => ro.disconnect();
   }, [active, live, data]);
 
-  if (loading) return <p className="note">finding the words…</p>;
-  if (error) return <p className="note">couldn&apos;t reach the lyrics service.</p>;
-  if (!data) return <p className="note">no lyrics found for this one.</p>;
-  if (data.instrumental) return <p className="note">♪ instrumental — just vibe.</p>;
+  if (loading) return <p className="text-[14px] text-ink/50">finding the words…</p>;
+  if (error) return <p className="text-[14px] text-ink/50">couldn&apos;t reach the lyrics service.</p>;
+  if (!data) return <p className="text-[14px] text-ink/50">no lyrics found for this one.</p>;
+  if (data.instrumental) return <p className="text-[14px] text-ink/50">♪ instrumental — just vibe.</p>;
 
   if (!live)
     return (
@@ -1857,7 +1867,7 @@ function LyricsPanel({ cur, sk, synced }: { cur: Track; sk: Seek; synced: boolea
         ) : (
           <p className="whitespace-pre-line text-[19px] font-medium leading-relaxed text-ink/85">{show(data.plain ?? "")}</p>
         )}
-        {lines && opts.syncedLyrics && <p className="note mt-3 text-[17px]">lyrics move with the music on full songs</p>}
+        {lines && opts.syncedLyrics && <p className="text-[14px] text-ink/50 mt-3 text-[17px]">lyrics move with the music on full songs</p>}
       </div>
     );
 
@@ -1983,17 +1993,17 @@ function ArtistPanel({ cur, onClose }: { cur: Track; onClose: () => void }) {
 
   return (
     <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-6">
-      <div className="brut overflow-hidden rounded-2xl bg-card">
-        {data?.image && <img src={data.image} alt="" className="h-56 w-full border-b-[2.4px] border-[var(--line)] object-cover object-top" />}
+      <div className="overflow-hidden rounded-2xl bg-card">
+        {data?.image && <img src={data.image} alt="" className="h-56 w-full border-b border-[var(--line)] object-cover object-top" />}
         <div className="p-5">
-          <p className="eyebrow mb-1">About the artist</p>
-          <p className="display mb-3 text-[32px]">{data?.title ?? cur.artist.split(/,|&/)[0]}</p>
+          <p className="text-[13px] text-ink/50 mb-1">About the artist</p>
+          <p className="font-bold tracking-tight mb-3 text-[24px]">{data?.title ?? cur.artist.split(/,|&/)[0]}</p>
           {loading ? (
-            <p className="note">reading up on them…</p>
+            <p className="text-[14px] text-ink/50">reading up on them…</p>
           ) : data ? (
             <p className="line-clamp-[10] text-[15px] leading-relaxed text-ink/80">{data.extract}</p>
           ) : (
-            <p className="note">no bio found yet.</p>
+            <p className="text-[14px] text-ink/50">no bio found yet.</p>
           )}
           <div className="mt-5 flex flex-wrap gap-3">
             {cur.artistId && (
@@ -2012,8 +2022,8 @@ function ArtistPanel({ cur, onClose }: { cur: Track; onClose: () => void }) {
 
       <dl className="mt-5 grid grid-cols-2 gap-3">
         {facts.map(([k, v]) => (
-          <div key={k} className="rounded-xl border-2 border-dashed border-ink/20 p-3">
-            <dt className="eyebrow !text-ink/50">{k}</dt>
+          <div key={k} className="rounded-xl border border-ink/20 p-3">
+            <dt className="text-[13px] text-ink/50 !text-ink/50">{k}</dt>
             <dd className="truncate font-semibold">{v}</dd>
           </div>
         ))}

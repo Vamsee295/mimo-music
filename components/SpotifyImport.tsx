@@ -37,12 +37,12 @@ export function SpotifyImport({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="fixed inset-0 z-[80] grid place-items-center bg-ink/40 px-4" onClick={onClose}>
-      <div className="brut w-full max-w-md rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Import a Spotify playlist">
+      <div className="w-full max-w-md rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Import a Spotify playlist">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <p className="eyebrow">From Spotify</p>
-            <h2 className="display text-[30px]">
-              Import <span className="hl">playlist</span>
+            <p className="text-[13px] text-ink/50">From Spotify</p>
+            <h2 className="font-bold tracking-tight text-[20px]">
+              Import playlist
             </h2>
           </div>
           <button onClick={onClose} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-ink/10">
@@ -60,12 +60,12 @@ export function SpotifyImport({ onClose }: { onClose: () => void }) {
               placeholder="https://open.spotify.com/playlist/…"
               aria-label="Spotify playlist link"
               autoFocus
-              className="mb-3 w-full rounded-xl border-2 border-[var(--line)] bg-paper px-3 py-2.5 text-[15px] outline-none focus:border-accent"
+              className="mb-3 w-full rounded-xl border border-[var(--line)] bg-paper px-3 py-2.5 text-[15px] outline-none focus:border-accent"
             />
             <button
               onClick={run}
               disabled={!link || !!busy}
-              className="brut brut-press label-cond w-full rounded-xl bg-accent py-2.5 text-[17px] text-paper disabled:opacity-50"
+              className="font-semibold w-full rounded-full bg-accent py-2.5 text-[16px] text-paper disabled:opacity-50"
             >
               {busy ?? "Import"}
             </button>
@@ -76,7 +76,7 @@ export function SpotifyImport({ onClose }: { onClose: () => void }) {
             <p className="mb-4 text-sm text-ink/70">
               Importing uses Spotify&apos;s official API, so it needs your own free Spotify app (two minutes, one time). Add its Client ID and secret in Settings.
             </p>
-            <Link prefetch={false} href="/settings?s=connections" onClick={onClose} className="brut label-cond block rounded-xl bg-accent py-2.5 text-center text-[17px] text-paper">
+            <Link prefetch={false} href="/settings?s=connections" onClick={onClose} className="font-semibold block rounded-full bg-accent py-2.5 text-center text-[16px] text-paper">
               Set up in Settings →
             </Link>
           </>

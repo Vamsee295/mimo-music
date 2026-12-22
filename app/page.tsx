@@ -1,5 +1,4 @@
 "use client";
-import { ProfileLink } from "@/components/ProfileLink";
 import Link from "next/link";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { FEATURED, getArtist } from "@/lib/api";
@@ -7,11 +6,10 @@ import { loadForYou } from "@/lib/forYou";
 import { replay } from "@/lib/replay";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
-import { StackHero, Ticker } from "@/components/Hero";
 import { MadeForYou } from "@/components/MadeForYou";
 import { MoodCover } from "@/components/MoodPage";
 import { MOODS, type MoodId } from "@/lib/moods";
-import { ErrorNote, GenreShelf, Section, Shelf, Skeleton, SongGrid } from "@/components/ui";
+import { BigAlbumCard, ErrorNote, GenreShelf, PageHeader, Section, Shelf, Skeleton, SongGrid } from "@/components/ui";
 
 export default function Home() {
   // For You: new + trending from the artists you listen to, rebuilt once a day (lib/forYou.ts)
@@ -31,23 +29,18 @@ export default function Home() {
 
   return (
     <>
-      {albums.data?.length ? (
-        <StackHero albums={albums.data} songs={songs.data ?? []} />
-      ) : albums.error ? (
-        // no hero to carry it: keep the profile button in reach
-        <div className="mb-3 flex justify-end md:hidden">
-          <ProfileLink />
-        </div>
-      ) : (
-        <Skeleton className="mb-12 h-[420px] w-full" />
-      )}
+      <PageHeader title="Home" />
 
-      <Ticker songs={songs.data ?? []} />
+      {!albums.error && (
+        <Section title="Top Picks for You">
+          {albums.data ? <Shelf>{albums.data.slice(0, 10).map((a) => <BigAlbumCard key={a.id} album={a} />)}</Shelf> : <Skeleton rows={3} className="aspect-[3/4] w-[252px]" />}
+        </Section>
+      )}
 
       {/* your listening first (Spotify / Apple Music): mixes, what you played, more from artists you love.
           Charts and genres follow. With no history yet these are empty and Home starts with the charts. */}
       {fresh.length > 0 && (
-        <Section title="New for You" kicker="Fresh from your artists" note="released in the last 60 days ↓">
+        <Section title="New for You">
           <SongGrid tracks={fresh} />
         </Section>
       )}
@@ -55,7 +48,7 @@ export default function Home() {
       {show.homeMadeForYou && <MadeForYou />}
 
       {show.homeRecent && history.length > 0 && (
-        <Section title="Recently Played" kicker="Your rotation" href="/library?tab=recent" note="on repeat lately ↓">
+        <Section title="Recently Played" href="/library?tab=recent">
           <SongGrid tracks={history.slice(0, 12)} />
         </Section>
       )}
@@ -64,23 +57,13 @@ export default function Home() {
 
 
       {show.homeFeatured && (
-      <Section title="Featured Artists" kicker="Full catalogs" note="tamil + telugu, every song →">
+      <Section title="Featured Artists">
         <Shelf>
-          {FEATURED.map((a, i) => (
-            <Link prefetch={false}
-              key={a.id}
-              href={`/artist?id=${a.id}`}
-              className={`brut brut-hover flex w-72 shrink-0 snap-start items-center gap-4 rounded-2xl p-4 ${i % 2 ? "bg-card" : "bg-accent text-paper"}`}
-            >
-              <ArtistAvatar
-                name={a.name}
-                className={`size-16 border-[2.4px] border-[var(--ink)] ${i % 2 ? "bg-accent text-paper" : "bg-paper text-ink"}`}
-                textClass="display text-[34px]"
-              />
-              <span className="min-w-0">
-                <span className="display block truncate text-[22px]">{a.name}</span>
-                <span className="label-cond block text-[13px] opacity-75">{a.genre} · all songs</span>
-              </span>
+          {FEATURED.map((a) => (
+            <Link prefetch={false} key={a.id} href={`/artist?id=${a.id}`} className="w-28 shrink-0 snap-start text-center">
+              <ArtistAvatar name={a.name} className="size-28 bg-card text-ink" textClass="text-[34px] font-semibold" />
+              <span className="mt-2 block truncate text-[14px] font-medium">{a.name}</span>
+              <span className="block truncate text-[13px] text-ink/55">{a.genre}</span>
             </Link>
           ))}
         </Shelf>
@@ -88,17 +71,16 @@ export default function Home() {
       )}
 
       {show.homeMoods && (
-      <Section title="Study & Sleep" kicker="Background music" note="lofi to focus, calm to drift off →">
+      <Section title="Study & Sleep">
         <div className="grid gap-4 sm:grid-cols-2">
           {(Object.keys(MOODS) as MoodId[]).map((id) => (
-            <Link prefetch={false} key={id} href={`/library?tab=${id}`} className="brut brut-hover flex items-center gap-4 rounded-2xl bg-card p-3 pr-5">
+            <Link prefetch={false} key={id} href={`/library?tab=${id}`} className="flex items-center gap-4 rounded-2xl bg-card p-3 pr-5">
               <span className="w-24 shrink-0 md:w-28">
                 <MoodCover id={id} />
               </span>
               <span className="min-w-0">
-                <span className="eyebrow block">{MOODS[id].eyebrow}</span>
-                <span className="display mt-1 block text-[30px]">
-                  {MOODS[id].title} <span className="hl">{MOODS[id].hl}</span>
+                <span className="font-bold tracking-tight block text-[17px]">
+                  {MOODS[id].title}
                 </span>
                 <span className="mt-1 line-clamp-2 block text-[13px] text-ink/60">{MOODS[id].blurb}</span>
               </span>
@@ -109,7 +91,7 @@ export default function Home() {
       )}
 
       {show.homeCharts && (
-        <Section title="Trending for You" kicker="Picked daily" note="your artists' new songs and biggest hits">
+        <Section title="Trending for You">
           {songs.error ? <ErrorNote /> : songs.data ? <SongGrid tracks={songs.data} /> : <Skeleton rows={3} className="h-56 w-[30%]" />}
         </Section>
       )}
@@ -131,7 +113,7 @@ function BecauseYouLike({ id, name }: { id: string; name: string }) {
   const { data } = useData(`artist:${id}`, () => getArtist(id));
   if (!data?.songs.length) return null;
   return (
-    <Section title={`Because you like ${name}`} kicker="For you" href={`/artist?id=${id}`}>
+    <Section title={`Because you like ${name}`} href={`/artist?id=${id}`}>
       <SongGrid tracks={data.songs.slice(0, 12)} />
     </Section>
   );

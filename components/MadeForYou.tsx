@@ -79,22 +79,18 @@ export function MadeForYou() {
   };
 
   return (
-    <Section title="Made for You" kicker="Your mixes" note="from what you play most ↓">
+    <Section title="Made for You">
       <Shelf>
         {mixes.map((m) => (
-          <button key={m.key} onClick={() => play(m)} className="group w-40 shrink-0 snap-start text-left md:w-48">
-            <div className="brut brut-hover rounded-2xl bg-card p-2 group-hover:-rotate-1">
+          <button key={m.key} onClick={() => play(m)} className="w-[150px] shrink-0 snap-start text-left md:w-48">
               <div className="relative">
                 <Mosaic arts={m.arts} />
-                <span className="absolute bottom-2 right-2 grid size-10 place-items-center rounded-full border-2 border-[var(--ink)] bg-accent text-paper shadow-[2px_3px_0_var(--hard)]">
-                  <Icon name={busy === m.key ? "clock" : "shuffle"} className="size-5" />
+                <span className="absolute bottom-2 right-2 grid size-9 place-items-center rounded-full bg-black/60 text-white">
+                  <Icon name={busy === m.key ? "clock" : "shuffle"} className="size-[18px]" />
                 </span>
               </div>
-              <div className="px-1 pb-1 pt-2.5">
-                <p className="truncate text-[14px] font-semibold leading-tight">{m.title}</p>
-                <p className="truncate text-[13px] text-ink/55">{m.sub}</p>
-              </div>
-            </div>
+              <p className="mt-2 truncate text-[14px] font-medium leading-tight">{m.title}</p>
+              <p className="truncate text-[13px] text-ink/55">{m.sub}</p>
           </button>
         ))}
       </Shelf>

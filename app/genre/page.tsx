@@ -14,13 +14,13 @@ export default function GenrePage() {
     <>
       {/* phones: room for the floating back arrow, which would sit on the left-aligned title (BackButton) */}
       <div className="h-10 md:hidden" />
-      <PageHeader title="Top" hl={genre ? genre.name : "Songs"} eyebrow="Chart · updated daily">
+      <PageHeader title={genre ? genre.name : "Top Songs"}>
         <PlayShuffle tracks={songs.data ?? []} />
       </PageHeader>
-      <Section title={`Top 50 ${genre ? genre.name : ""} Songs`}>
+      <Section title={"Top 50 songs"}>
         {songs.error ? <ErrorNote /> : songs.data ? <TrackList tracks={songs.data} /> : <Skeleton className="h-96 w-full" />}
       </Section>
-      <GenreShelf genre={id || undefined} title={`Top ${genre ? genre.name : ""} Albums`} />
+      <GenreShelf genre={id || undefined} title={"Top albums"} />
     </>
   );
 }
