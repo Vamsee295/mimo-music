@@ -59,19 +59,20 @@ export const FEATURED = [
   { id: "1652280551", name: "Sai Abhyankkar", genre: "Tamil · Telugu" },
 ] as const;
 
+/** `color`: the Search tile. `rgb`: the genre's own page. */
 export const GENRES = [
-  { id: 14, name: "Pop", color: "from-pink-500 to-rose-700" },
-  { id: 18, name: "Hip-Hop", color: "from-amber-500 to-orange-700" },
-  { id: 1262, name: "Indian", color: "from-yellow-400 to-red-600" },
-  { id: 21, name: "Rock", color: "from-red-600 to-zinc-800" },
-  { id: 7, name: "Electronic", color: "from-lime-400 to-green-900" },
-  { id: 15, name: "R&B", color: "from-rose-300 to-red-900" },
-  { id: 20, name: "Alternative", color: "from-emerald-400 to-teal-800" },
-  { id: 6, name: "Country", color: "from-orange-300 to-amber-800" },
-  { id: 12, name: "Latin", color: "from-red-400 to-orange-600" },
-  { id: 51, name: "K-Pop", color: "from-pink-300 to-pink-700" },
-  { id: 17, name: "Dance", color: "from-yellow-300 to-lime-700" },
-  { id: 11, name: "Jazz", color: "from-stone-400 to-stone-800" },
+  { id: 14, name: "Pop", color: "from-pink-500 to-rose-700", rgb: [226, 50, 120] },
+  { id: 18, name: "Hip-Hop", color: "from-amber-500 to-orange-700", rgb: [214, 110, 20] },
+  { id: 1262, name: "Indian", color: "from-yellow-400 to-red-600", rgb: [222, 72, 30] },
+  { id: 21, name: "Rock", color: "from-red-600 to-zinc-800", rgb: [180, 28, 36] },
+  { id: 7, name: "Electronic", color: "from-lime-400 to-green-900", rgb: [70, 150, 30] },
+  { id: 15, name: "R&B", color: "from-rose-300 to-red-900", rgb: [170, 40, 80] },
+  { id: 20, name: "Alternative", color: "from-emerald-400 to-teal-800", rgb: [14, 138, 112] },
+  { id: 6, name: "Country", color: "from-orange-300 to-amber-800", rgb: [190, 110, 40] },
+  { id: 12, name: "Latin", color: "from-red-400 to-orange-600", rgb: [228, 76, 40] },
+  { id: 51, name: "K-Pop", color: "from-pink-300 to-pink-700", rgb: [214, 70, 170] },
+  { id: 17, name: "Dance", color: "from-yellow-300 to-lime-700", rgb: [150, 150, 10] },
+  { id: 11, name: "Jazz", color: "from-stone-400 to-stone-800", rgb: [130, 100, 70] },
 ] as const;
 
 const IT = "https://itunes.apple.com";

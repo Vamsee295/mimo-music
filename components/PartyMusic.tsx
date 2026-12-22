@@ -10,6 +10,7 @@ import { useData } from "@/lib/useData";
 import { requestSong, useParty } from "@/lib/party";
 import { Icon } from "./Icon";
 import { Swipe, toast } from "./Swipe";
+import { PlayingBars } from "./playerMotion";
 
 const small = (art: string) => art.replace("600x600", "100x100");
 
@@ -24,34 +25,22 @@ export function PartyNowPlaying({ host }: { host: boolean }) {
   const now = host ? mine : (hostTrack ?? mine);
   if (!now)
     return (
-      <p className="text-[14px] text-ink/50 mb-6 px-1">
+      <p className="mb-8 text-center text-[15px] text-ink/60">
         {host
-          ? "nothing playing yet. add a song below to start the party ↓"
-          : "waiting for the host to play something…"}
+          ? "Nothing playing yet. Add a song below to start the party."
+          : "Waiting for the host to play something…"}
       </p>
     );
   return (
-    <section className="mb-6 overflow-hidden rounded-2xl bg-card">
-      <div className="flex items-center gap-4 p-3">
-        <img
-          src={now.art}
-          alt=""
-          className="size-20 shrink-0 rounded-xl border border-[var(--line)] object-cover"
-        />
-        <div className="min-w-0 flex-1">
-          <p className="text-[13px] text-ink/50">{playing ? "Playing now" : "Paused"}</p>
-          <p className="truncate text-[17px] font-semibold">{now.title}</p>
-          <p className="truncate text-[14px] text-ink/60">{now.artist}</p>
-        </div>
-      </div>
-      <button
-        onClick={openPlayer}
-        className="font-semibold flex w-full items-center justify-center gap-2 border-t border-ink/10 py-3 text-[14px] hover:bg-ink/5"
-      >
-        <Icon name="lyricsBubble" className="size-5 text-[var(--accent)]" />{" "}
+    <button onClick={openPlayer} className="mb-8 block w-full text-center">
+      <img src={now.art} alt="" className={`cover mx-auto aspect-square w-[min(66vw,280px)] rounded-2xl object-cover shadow-[0_18px_50px_rgb(0_0_0/0.45)] transition-transform duration-500 ${playing ? "" : "scale-90"}`} />
+      <span className="mt-5 block truncate text-[22px] font-bold leading-tight tracking-tight">{now.title}</span>
+      <span className="mt-1 block truncate text-[16px] text-ink/70">{now.artist}</span>
+      <span className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-ink/[0.13] px-4 text-[14px] font-medium">
+        {playing ? <PlayingBars on /> : <Icon name="lyricsBubble" className="size-[18px]" />}
         Open player & lyrics
-      </button>
-    </section>
+      </span>
+    </button>
   );
 }
 
@@ -158,7 +147,7 @@ export function PartyAddSongs({ host }: { host: boolean }) {
 
   return (
     <section className="mb-6">
-      <h2 className="text-[13px] text-ink/50 mb-2.5 px-1">
+      <h2 className="mb-2.5 text-[20px] font-bold tracking-tight">
         {host ? "Add songs" : "Request songs"}
       </h2>
       <label className="mb-3 flex items-center gap-3 rounded-2xl bg-card px-4 py-3">
@@ -184,9 +173,9 @@ export function PartyAddSongs({ host }: { host: boolean }) {
           Quick picks from your artists
         </p>
       )}
-      {searching && busy && !found && <p className="text-[14px] text-ink/50 px-1">searching…</p>}
+      {searching && busy && !found && <p className="text-[14px] text-ink/50 px-1">Searching…</p>}
       {list && list.length > 0 ? (
-        <ul className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card">
+        <ul className="divide-y divide-ink/10 overflow-hidden rounded-[22px] bg-card">
           {list.map((t) => (
             <SongRow
               key={t.id}
@@ -200,7 +189,7 @@ export function PartyAddSongs({ host }: { host: boolean }) {
       ) : (
         searching &&
         !busy &&
-        found && <p className="text-[14px] text-ink/50 px-1">nothing found for “{q.trim()}”</p>
+        found && <p className="text-[14px] text-ink/50 px-1">Nothing found for “{q.trim()}”</p>
       )}
       {!host && (
         <p className="mt-2 px-1 text-xs text-ink/45">
@@ -218,11 +207,11 @@ export function PartyUpNext({ host }: { host: boolean }) {
   const next = host ? queue.slice(index + 1, index + 11) : (remote ?? []);
   return (
     <section className="mb-6">
-      <h2 className="text-[13px] text-ink/50 mb-2.5 px-1">
+      <h2 className="mb-2.5 text-[20px] font-bold tracking-tight">
         Up next {next.length ? `· ${next.length}` : ""}
       </h2>
       {next.length ? (
-        <ol className="divide-y divide-ink/10 overflow-hidden rounded-2xl bg-card">
+        <ol className="divide-y divide-ink/10 overflow-hidden rounded-[22px] bg-card">
           {next.map((t, i) => {
             const row = (
               <div className="flex items-center gap-3 bg-card px-3 py-2">
@@ -275,7 +264,7 @@ export function PartyUpNext({ host }: { host: boolean }) {
         </ol>
       ) : (
         <p className="text-[14px] text-ink/50 px-1">
-          nothing queued. {host ? "add songs above" : "request one above"}
+          Nothing queued. {host ? "Add songs above." : "Request one above."}
         </p>
       )}
     </section>

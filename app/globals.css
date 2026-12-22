@@ -298,6 +298,32 @@ a {
   transform-origin: center;
 }
 
+/* Party: rings spreading out like sound, and covers slowly circling them */
+.party-ring {
+  animation: party-ring 4.5s cubic-bezier(0.2, 0.6, 0.4, 1) infinite backwards;
+}
+@keyframes party-ring {
+  from {
+    opacity: 0.55;
+    transform: scale(0.36);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1);
+  }
+}
+.party-orbit {
+  animation: party-orbit 48s linear infinite;
+}
+.party-orbit > * > * {
+  animation: party-orbit 48s linear infinite reverse; /* the covers stay upright */
+}
+@keyframes party-orbit {
+  to {
+    rotate: 360deg;
+  }
+}
+
 .story-bar {
   animation: story-bar 7s linear both;
 }

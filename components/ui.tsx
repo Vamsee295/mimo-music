@@ -157,12 +157,12 @@ export function PlayShuffle({ tracks, children }: { tracks: Track[]; children?: 
 }
 
 /** Top of an album / playlist: the cover, its name, one line about it, the buttons. The page takes the cover's colour. */
-export function CoverHero({ art, color, cover, title, sub, meta, children }: { art?: string; color?: RGB; cover: ReactNode; title: ReactNode; sub?: ReactNode; meta: string; children: ReactNode }) {
+export function CoverHero({ art, color, cover, flat, title, sub, meta, children }: { art?: string; color?: RGB; cover: ReactNode; flat?: boolean; title: ReactNode; sub?: ReactNode; meta: string; children: ReactNode }) {
   return (
     <>
       <PageTint art={art} color={color} />
       <div className="mb-7 flex flex-col items-center gap-5 text-center md:flex-row md:items-end md:gap-7 md:text-left">
-        <div className="w-[min(66vw,280px)] shrink-0 rounded-xl shadow-[0_18px_50px_rgb(0_0_0/0.45)] md:w-72">{cover}</div>
+        <div className={`w-[min(66vw,280px)] shrink-0 md:w-72 ${flat ? "" : "rounded-xl shadow-[0_18px_50px_rgb(0_0_0/0.45)]"}`}>{cover}</div>
         <div className="w-full min-w-0 max-w-[420px] md:max-w-none">
           <h1 className="break-words text-[24px] font-bold leading-tight tracking-tight md:text-[40px]">{title}</h1>
           {sub}
@@ -244,10 +244,10 @@ export function SongShelf({ tracks }: { tracks: Track[] }) {
 }
 
 /** Album row for one Apple genre chart. `look` keeps a page of these from being the same row again and again. */
-export function GenreShelf({ genre, title, look = "covers" }: { genre?: number; title: string; look?: "covers" | "wide" | "ranked" }) {
+export function GenreShelf({ genre, title, look = "covers", more = true }: { genre?: number; title: string; look?: "covers" | "wide" | "ranked"; more?: boolean }) {
   const { data, error } = useData(`albums:${genre}`, () => topAlbums(genre, 20));
   return (
-    <Section title={title} href={genre ? `/genre?id=${genre}` : undefined}>
+    <Section title={title} href={more && genre ? `/genre?id=${genre}` : undefined}>
       {error ? (
         <ErrorNote />
       ) : data ? (
