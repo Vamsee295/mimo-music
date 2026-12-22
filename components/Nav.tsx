@@ -13,7 +13,7 @@ type Item = readonly [href: string, label: string, icon: IconName];
 const main: Item[] = [
   ["/search", "Search", "search"],
   ["/", "Home", "home"],
-  ["/new", "New", "grid"],
+  ["/new", "Explore", "grid"],
   ["/party", "Party", "radio"], // Listen Together (same as the phone tab)
 ];
 const library: Item[] = [
@@ -26,7 +26,7 @@ const library: Item[] = [
 ];
 const tabs: Item[] = [
   ["/", "Home", "home"],
-  ["/new", "New", "grid"],
+  ["/new", "Explore", "grid"],
   ["/library", "Library", "library"],
   ["/search", "Search", "search"],
   ["/party", "Party", "radio"], // Listen Together: one tap to start or join

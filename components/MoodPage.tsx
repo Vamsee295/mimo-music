@@ -4,6 +4,8 @@
 import { MOODS, loadMood, type MoodId } from "@/lib/moods";
 import { useData } from "@/lib/useData";
 import { usePlayer } from "@/lib/store";
+import { editorPlaylists } from "@/lib/deezer";
+import { PlaylistShelf } from "./Discover";
 import { TrackList } from "./TrackRow";
 import { Icon } from "./Icon";
 import { CoverHero, ErrorNote, PlayShuffle, Skeleton } from "./ui";
@@ -41,6 +43,7 @@ export function MoodPage({ id }: { id: MoodId }) {
   const m = MOODS[id];
   const songs = useData(`mood:${id}`, () => loadMood(id));
   const tracks = songs.data ?? [];
+  const lists = useData(`mood-lists:${id}`, () => editorPlaylists(m.lists));
 
   const session = (min: number) => {
     if (!tracks.length) return;
@@ -66,6 +69,7 @@ export function MoodPage({ id }: { id: MoodId }) {
         )}
       </CoverHero>
 
+      <PlaylistShelf title="Playlists for This Mood" lists={lists.data} />
       {songs.error ? <ErrorNote /> : songs.data ? <TrackList tracks={tracks} /> : <Skeleton rows={1} className="h-96 w-full" />}
     </>
   );

@@ -76,8 +76,8 @@ export function toneMesh(px: Uint8ClampedArray) {
     const c: RGB = [px[i], px[i + 1], px[i + 2]];
     const l = luma(c);
     const lift = l && l < 64 ? (Math.min(2.6, 64 / l) - 1) * Math.min(1, chroma(c) / 24) : 0;
-    const k = l > 108 ? (108 + (l - 108) * 0.13) / l : 1 + lift;
-    for (let j = 0; j < 3; j++) px[i + j] = (l + (c[j] - l) * 1.3) * k;
+    const k = l > 116 ? (116 + (l - 116) * 0.09) / l : 1 + lift;
+    for (let j = 0; j < 3; j++) px[i + j] = (l + (c[j] - l) * 1.55) * k;
   }
 }
 

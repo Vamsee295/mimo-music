@@ -5,14 +5,15 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 import { BACK_EVENT } from "@/lib/native";
-import { dayDate, hm, type Range, type replay } from "@/lib/replay";
-import { usePlayer } from "@/lib/store";
+import { clock, dayDate, hm, type Range, type replay } from "@/lib/replay";
+import { usePlayer, type Track } from "@/lib/store";
 import { ArtistAvatar } from "./ArtistAvatar";
 import { Icon } from "./Icon";
 import { calm, useBack } from "./playerMotion";
 
 type Data = ReturnType<typeof replay>;
-type Slide = { key: string; color: RGB; body: ReactNode };
+/** `song`: whose clip plays under it (neighbours with the same one play straight on) */
+type Slide = { key: string; color: RGB; body: ReactNode; song?: Track };
 
 const WHEN: Record<Range, string> = { week: "this week", month: "this month", year: "this year", all: "so far" };
 const small = (art: string, px = 300) => art.replace("600x600", `${px}x${px}`);
@@ -80,6 +81,57 @@ function MonthDots({ days, top }: { days: Data["days"]; top: number }) {
   );
 }
 
+/** A day as a clock face: a ray per hour, longer the more you played then. Midnight is at the top. */
+function DayClock({ hours, best }: { hours: number[]; best: number }) {
+  const max = hours[best] || 1;
+  return (
+    <div aria-hidden className="relative mx-auto aspect-square w-full max-w-[300px]">
+      {hours.map((n, h) => (
+        <span key={h} className="absolute left-1/2 top-1/2 h-0 w-0" style={{ transform: `rotate(${h * 15}deg)` }}>
+          <span className="clock-ray absolute bottom-[86px] left-[-5px] w-[10px] rounded-full bg-white" style={{ height: 8 + 52 * (n / max), opacity: h === best ? 1 : 0.25 + 0.45 * (n / max), animationDelay: `${300 + h * 35}ms` }} />
+        </span>
+      ))}
+      <span className="np-swap absolute inset-0 grid place-items-center text-[38px] font-bold tracking-tight" style={late(6)}>{clock(best)}</span>
+    </div>
+  );
+}
+
+const partOf = (h: number) => (h < 5 ? ["You're a night owl", "The best songs came after midnight."] : h < 9 ? ["You're an early bird", "Music first, everything else after."] : h < 12 ? ["Mornings are yours", "You press play before lunch."] : h < 17 ? ["Afternoons are your time", "Music carries you through the day."] : h < 21 ? ["Evenings are your time", "The day ends and the music starts."] : ["You come alive at night", "The later it gets, the louder it gets."]);
+
+/** The clip under the story. It fades between songs; the music you had on waits until the story closes. */
+function useClip(src: string | undefined, on: boolean) {
+  const audio = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const p = usePlayer.getState();
+    const was = p.playing;
+    p.setPlaying(false);
+    const a = (audio.current = new Audio());
+    a.loop = true;
+    return () => {
+      a.pause();
+      a.removeAttribute("src");
+      if (was) usePlayer.getState().setPlaying(true);
+    };
+  }, []);
+  useEffect(() => {
+    const a = audio.current!;
+    if (src && a.src !== src) {
+      a.src = src;
+      a.volume = 0;
+    }
+    const goal = on && src ? 0.8 : 0;
+    if (goal) a.play().catch(() => {}); // no network or no clip: the story just stays silent
+    const id = setInterval(() => {
+      const next = a.volume + Math.sign(goal - a.volume) * 0.05;
+      a.volume = Math.abs(goal - next) < 0.05 ? goal : Math.min(1, Math.max(0, next));
+      if (a.volume !== goal) return;
+      clearInterval(id);
+      if (!goal) a.pause();
+    }, 40);
+    return () => clearInterval(id);
+  }, [src, on]);
+}
+
 export function ReplayStory({ data, range, onClose, onShare }: { data: Data; range: Range; onClose: () => void; onShare: () => void }) {
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false); // finger down
@@ -90,6 +142,12 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
   const top = data.songs[0];
   const artist = data.artists[0];
   const songColor = useArtColor(top.track.art);
+  const [sound, setSound] = useState(true);
+  const best = data.hours.indexOf(Math.max(...data.hours));
+  const timed = data.hours.reduce((a, b) => a + b, 0);
+  const clips = data.songs.map((s) => s.track).filter((t) => t.src);
+  const opener = clips.find((t) => t.id !== top.track.id) ?? clips[0];
+  const theirs = clips.find((t) => t.artist.startsWith(artist.name)) ?? opener;
   const when = WHEN[range];
 
   useBack(BACK_EVENT, onClose);
@@ -104,6 +162,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
   const slides: Slide[] = [
     {
       key: "intro",
+      song: opener,
       color: [214, 40, 74],
       body: (
         <>
@@ -122,6 +181,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
     },
     {
       key: "time",
+      song: opener,
       color: [224, 108, 20],
       body: (
         <>
@@ -138,6 +198,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
     },
     {
       key: "day",
+      song: opener,
       color: [20, 132, 70],
       body: (
         <>
@@ -147,8 +208,24 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
         </>
       ),
     },
+    // only once enough plays have a time: Mimo has kept the hour since December 2026
+    ...(timed >= 5
+      ? [{
+          key: "hour",
+          color: [58, 66, 190] as RGB,
+          song: opener,
+          body: (
+            <>
+              <Title>{partOf(best)[0]}</Title>
+              <div className="my-auto"><DayClock hours={data.hours} best={best} /></div>
+              <p className="np-swap pr-16 text-[20px] font-semibold" style={late(8)}>{partOf(best)[1]}</p>
+            </>
+          ),
+        }]
+      : []),
     {
       key: "artist",
+      song: theirs,
       color: [30, 92, 200],
       body: (
         <>
@@ -166,6 +243,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
     ...(data.artists.length > 1
       ? [{
           key: "artists",
+          song: theirs,
           color: [122, 48, 176] as RGB,
           body: (
             <>
@@ -177,6 +255,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
       : []),
     {
       key: "song",
+      song: top.track.src ? top.track : opener,
       color: songColor ? richer(songColor) : [90, 60, 200],
       body: (
         <>
@@ -192,6 +271,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
     ...(data.songs.length > 1
       ? [{
           key: "songs",
+          song: top.track.src ? top.track : opener,
           color: [16, 128, 140] as RGB,
           body: (
             <>
@@ -203,6 +283,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
       : []),
     {
       key: "end",
+      song: top.track.src ? top.track : opener,
       color: [214, 40, 74],
       body: (
         <>
@@ -221,6 +302,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
           </dl>
           <button
             onClick={() => {
+              setSound(false);
               usePlayer.getState().playList(data.songs.slice(0, 25).map((s) => s.track), 0);
               onClose();
             }}
@@ -239,6 +321,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
     else setAt(Math.max(0, at + d));
   };
   const slide = slides[Math.min(at, last)];
+  useClip(slide.song?.src, sound && !paused);
   const deep = pageTint(slide.color, true, 34).join(" ");
 
   return createPortal(
@@ -305,6 +388,11 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
           {auto && (
             <button onClick={() => setPaused(!paused)} aria-label={paused ? "Resume" : "Pause"} className="grid size-11 place-items-center rounded-full">
               <Icon name={paused ? "play" : "pause"} className="size-5" />
+            </button>
+          )}
+          {clips.length > 0 && (
+            <button onClick={() => setSound(!sound)} aria-label={sound ? "Mute" : "Unmute"} className="grid size-11 place-items-center rounded-full">
+              <Icon name={sound ? "volume" : "mute"} className="size-6" />
             </button>
           )}
           <button onClick={onClose} aria-label="Close" className="-mr-2.5 grid size-11 place-items-center rounded-full">

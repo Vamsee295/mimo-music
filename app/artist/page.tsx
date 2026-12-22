@@ -1,16 +1,18 @@
 "use client";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { useState } from "react";
-import { getArtist, getDiscography } from "@/lib/api";
+import { artistVideos, getArtist, getDiscography } from "@/lib/api";
 import { aboutMusician, artistPhotos } from "@/lib/artistPhoto";
 import { getBio } from "@/lib/extras";
 import { useData } from "@/lib/useData";
 import { TrackList } from "@/components/TrackRow";
 import { AlbumCard, btnRound, ErrorNote, PlayShuffle, Section, Shelf, Skeleton, SongGrid } from "@/components/ui";
 import { useLibrary } from "@/lib/library";
-import { toast } from "@/components/Swipe";
+import { SaveAsPlaylist } from "@/components/AddToLibrary";
+import { ArtistShelf, compact, PlaylistShelf, VideoShelf } from "@/components/Discover";
+import { artistExtras } from "@/lib/deezer";
 import { Icon } from "@/components/Icon";
 import { PageTint } from "@/components/PageTint";
 import { usePlayer, type Track } from "@/lib/store";
@@ -20,6 +22,8 @@ export default function ArtistPage() {
   const { data, error } = useData(id ? `artist:${id}` : null, () => getArtist(id));
   const name = data?.artist.name ?? "";
   const { data: photo } = useData(name ? `photo:${name}` : null, () => artistPhotos(name)); // same key as ArtistAvatar: one lookup
+  const videos = useData(id ? `videos:${id}` : null, () => artistVideos(id));
+  const extras = useData(name ? `extras:${name}` : null, () => artistExtras(name)); // fans, similar artists, playlists
   const dataSaver = useLibrary((s) => s.settings.dataSaver);
   const playList = usePlayer((s) => s.playList);
 
@@ -82,14 +86,17 @@ export default function ArtistPage() {
           <Shelf>{singles.map((a) => <AlbumCard key={a.id} album={a} />)}</Shelf>
         </Section>
       )}
-      <About name={artist.name} />
+      <VideoShelf title="Videos" videos={videos.data} />
+      <PlaylistShelf title="Featured On" lists={extras.data?.playlists} />
+      <ArtistShelf title="Fans Might Also Like" names={extras.data?.related} />
+      <About name={artist.name} fans={extras.data?.fans} />
       <AllSongs artistId={id} name={artist.name} />
     </>
   );
 }
 
 /** Spotify's "About": the artist's Wikipedia summary, only when that page is clearly about a musician. */
-function About({ name }: { name: string }) {
+function About({ name, fans }: { name: string; fans?: number }) {
   const { data: bio } = useData(`bio:${name}`, () => getBio(name));
   const [open, setOpen] = useState(false);
   if (!bio || !aboutMusician(bio.extract)) return null;
@@ -103,6 +110,11 @@ function About({ name }: { name: string }) {
         <a href={bio.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[13px] text-ink/50 underline-offset-2 hover:underline">
           From Wikipedia ↗
         </a>
+        {!!fans && (
+          <p className="mt-4 flex w-fit items-center gap-2 rounded-full bg-ink/10 px-3.5 py-2 text-[14px]">
+            <Icon name="people" className="size-[18px]" /> {compact(fans)} fans on Deezer
+          </p>
+        )}
       </div>
     </Section>
   );
@@ -152,36 +164,6 @@ function AllSongs({ artistId, name }: { artistId: string; name: string }) {
         </button>
       )}
     </Section>
-  );
-}
-
-/** "Add to Library" for a whole artist: a playlist with all their songs (the language filter applies). Saving
- *  again refreshes that playlist with the latest songs instead of making a copy. */
-function SaveAsPlaylist({ name, tracks, round }: { name: string; tracks: Track[]; round?: boolean }) {
-  const router = useRouter();
-  const save = () => {
-    const lib = useLibrary.getState();
-    const old = lib.playlists.find((p) => p.name === name);
-    if (old) lib.deletePlaylist(old.id);
-    const id = lib.createPlaylist(name);
-    tracks.forEach((t) => useLibrary.getState().addToPlaylist(id, t));
-    toast(old ? `Updated “${name}” · ${tracks.length} songs` : `Saved “${name}” to your Library · ${tracks.length} songs`);
-    router.push(`/playlist?id=${id}`);
-  };
-  if (round)
-    return (
-      <button onClick={save} disabled={!tracks.length} aria-label="Add to Library" className={btnRound}>
-        <Icon name="plus" className="size-6" />
-      </button>
-    );
-  return (
-    <button
-      onClick={save}
-      disabled={!tracks.length}
-      className="font-semibold flex h-10 items-center gap-1.5 whitespace-nowrap rounded-full bg-ink/10 px-4 text-[14px] hover:bg-ink/[0.06] disabled:opacity-40"
-    >
-      <Icon name="plus" className="size-4" /> Add to Library
-    </button>
   );
 }
 

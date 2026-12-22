@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { GENRES, search, topAlbums } from "@/lib/api";
+import { GENRES, search, searchVideos, topAlbums } from "@/lib/api";
+import { searchPlaylists } from "@/lib/deezer";
+import { PlaylistRows, PlaylistShelf, VideoRows, VideoShelf } from "@/components/Discover";
 import { useData } from "@/lib/useData";
 import { recentKey, useLibrary, type Recent } from "@/lib/library";
 import { arrange } from "@/lib/arrange";
@@ -34,7 +36,18 @@ export default function SearchPage() {
   const remember = useLibrary((s) => s.addRecent);
   const [filter, setFilter] = useState<Filter>("all");
   const all = filter === "all";
+  // only once you've stopped typing: every pause would otherwise cost an extra request
+  const [settled, setSettled] = useState(debounced);
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(debounced), 700);
+    return () => clearTimeout(id);
+  }, [debounced]);
+  const want = (f: Filter) => !!settled && settled === debounced && (all || filter === f);
+  const videos = useData(want("videos") ? `search-videos:${settled}` : null, () => searchVideos(settled));
+  const lists = useData(want("playlists") ? `search-lists:${settled}` : null, () => searchPlaylists(settled, 40));
   const top = res.data && all ? pickTop(debounced, res.data) : null;
+
+  const catalogue = !["library", "videos", "playlists"].includes(filter);
 
   return (
     <>
@@ -45,7 +58,7 @@ export default function SearchPage() {
         <input
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          placeholder="Artists, Songs, Albums"
+          placeholder="Songs, Artists, Videos and More"
           enterKeyHint="search"
           onKeyDown={(e) => {
             if (e.key === "Enter" && q.trim()) {
@@ -67,7 +80,7 @@ export default function SearchPage() {
           {FILTERS.map(([id, label]) => (
             <button
               key={id}
-              onClick={() => setFilter(id)}
+              onClick={(e) => (setFilter(id), e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }))}
               aria-pressed={filter === id}
               className={`font-semibold shrink-0 rounded-full border px-4 py-1.5 text-[14px] ${
                 filter === id ? "border-transparent bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
@@ -94,9 +107,11 @@ export default function SearchPage() {
       )}
 
       {debounced && filter === "library" && <InLibrary q={debounced} />}
-      {debounced && filter !== "library" && res.loading && <Skeleton className="h-96 w-full" />}
-      {filter !== "library" && res.error && <ErrorNote />}
-      {filter !== "library" && res.data && !res.data.songs.length && !res.data.albums.length && <p className="text-ink/50">No results for “{debounced}”.</p>}
+      {debounced && filter === "videos" && <Found state={videos} what="videos" q={debounced}>{(v) => <VideoRows videos={v} />}</Found>}
+      {debounced && filter === "playlists" && <Found state={lists} what="playlists" q={debounced}>{(l) => <PlaylistRows lists={l} />}</Found>}
+      {debounced && catalogue && res.loading && <Skeleton className="h-96 w-full" />}
+      {catalogue && res.error && <ErrorNote />}
+      {catalogue && res.data && !res.data.songs.length && !res.data.albums.length && <p className="text-ink/50">No results for “{debounced}”.</p>}
 
       {res.data && (
         <>
@@ -150,6 +165,7 @@ export default function SearchPage() {
               ))}
             </ul>
           )}
+          {all && <VideoShelf title="Videos" videos={videos.data?.slice(0, 12)} />}
           {(all || filter === "albums") && res.data.albums.length > 0 && (
             <Section title="Albums">
               {all ? (
@@ -171,6 +187,7 @@ export default function SearchPage() {
               )}
             </Section>
           )}
+          {all && <PlaylistShelf title="Playlists" lists={lists.data?.slice(0, 12)} />}
         </>
       )}
     </>
@@ -180,8 +197,10 @@ export default function SearchPage() {
 const FILTERS = [
   ["all", "All"],
   ["songs", "Songs"],
-  ["artists", "Artists"],
+  ["videos", "Videos"],
   ["albums", "Albums"],
+  ["artists", "Artists"],
+  ["playlists", "Playlists"],
   ["library", "Library"],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
@@ -231,6 +250,14 @@ function TopResult({ top, onOpen }: { top: NonNullable<Top>; onOpen: (r: Recent)
       </button>
     </Section>
   );
+}
+
+/** One filter's results: loading, nothing found, or the list. */
+function Found<T>({ state, what, q, children }: { state: { data?: T[]; error?: boolean }; what: string; q: string; children: (list: T[]) => React.ReactNode }) {
+  if (state.error) return <ErrorNote />;
+  if (!state.data) return <Skeleton className="h-96 w-full" />;
+  if (!state.data.length) return <p className="py-10 text-center text-[15px] text-ink/60">No {what} for “{q}”.</p>;
+  return children(state.data);
 }
 
 const FEW = 3; // the genre tiles below stay in sight

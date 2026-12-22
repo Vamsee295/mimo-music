@@ -8,11 +8,16 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioDeviceCallback;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.media.MediaRouter2;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.provider.Settings;
 import android.support.v4.media.MediaMetadataCompat;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.support.v4.media.session.PlaybackStateCompat;
@@ -111,6 +116,7 @@ public class MimoMediaPlugin extends Plugin {
             wifiLock = wifi.createWifiLock(mode, "mimo:playback");
             wifiLock.setReferenceCounted(false);
         }
+        audio().registerAudioDeviceCallback(devices, main);
         session = session(ctx);
         android.content.SharedPreferences prefs = ctx.getSharedPreferences("mimo", Context.MODE_PRIVATE);
         eqOn = prefs.getBoolean("eqOn", false);
@@ -135,6 +141,65 @@ public class MimoMediaPlugin extends Plugin {
             ch.setShowBadge(false);
             ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
+    }
+
+    // Where the sound comes out, for the output button in Now Playing.
+    private final AudioDeviceCallback devices = new AudioDeviceCallback() {
+        @Override
+        public void onAudioDevicesAdded(AudioDeviceInfo[] d) {
+            notifyListeners("output", outputName());
+        }
+
+        @Override
+        public void onAudioDevicesRemoved(AudioDeviceInfo[] d) {
+            notifyListeners("output", outputName());
+        }
+    };
+
+    private AudioManager audio() {
+        return (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+    }
+
+    private JSObject outputName() {
+        String name = "This phone";
+        for (AudioDeviceInfo d : audio().getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (d.getType()) {
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_BLE_HEADSET:
+                case AudioDeviceInfo.TYPE_BLE_SPEAKER:
+                    CharSequence own = d.getProductName();
+                    return new JSObject().put("name", own == null || own.length() == 0 ? "Bluetooth" : own.toString());
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                    name = "Headphones";
+                    break;
+                default:
+            }
+        }
+        return new JSObject().put("name", name);
+    }
+
+    @PluginMethod
+    public void output(PluginCall call) {
+        call.resolve(outputName());
+    }
+
+    /** Android's own output picker (14+), its volume panel (10+), or the Bluetooth settings. */
+    @PluginMethod
+    public void openOutput(PluginCall call) {
+        main.post(() -> {
+            try {
+                if (Build.VERSION.SDK_INT >= 34 && MediaRouter2.getInstance(getContext()).showSystemOutputSwitcher()) {
+                    call.resolve();
+                    return;
+                }
+                getActivity().startActivity(new Intent(Build.VERSION.SDK_INT >= 29 ? Settings.Panel.ACTION_VOLUME : Settings.ACTION_BLUETOOTH_SETTINGS));
+                call.resolve();
+            } catch (RuntimeException e) {
+                call.reject("This phone has no output picker");
+            }
+        });
     }
 
     private void emit(String type, double position) {
@@ -1044,6 +1109,7 @@ public class MimoMediaPlugin extends Plugin {
 
     @Override
     protected void handleOnDestroy() {
+        audio().unregisterAudioDeviceCallback(devices);
         holdLocks(false);
         main.removeCallbacks(tick);
         main.removeCallbacks(sleepNow);

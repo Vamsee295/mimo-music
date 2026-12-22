@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { Inter } from "next/font/google";
 import { PlayerBar } from "@/components/PlayerBar";
+import { VideoPlayer } from "@/components/VideoPlayer";
 import { Boot, Sidebar, TabBar } from "@/components/Nav";
 import { Toaster } from "@/components/Swipe";
 import { AskDialog } from "@/components/Ask";
@@ -54,6 +55,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <BackButton />
         </Suspense>
         <PlayerBar />
+        <VideoPlayer />
         <Toaster />
         <AskDialog />
         <Suspense>

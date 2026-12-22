@@ -1,6 +1,6 @@
 // Artist photos. The free music catalog has none, so: Deezer's public API first (1000px photos, no key), then the
 // artist's Wikipedia page, else null (the app shows a monogram). Saved on the device, so each photo is looked up once.
-import { Capacitor, CapacitorHttp } from "@capacitor/core";
+import { deezer } from "./deezer";
 import { getBio } from "./extras";
 
 export type Photos = { small: string; large: string };
@@ -21,23 +21,6 @@ export function pickDeezer(name: string, list: DeezerArtist[]): Photos | null {
     .filter((a) => norm(a.name) === want && a.picture_big && a.picture_xl && !a.picture_xl.includes("/artist//"))
     .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0))[0];
   return best ? { small: best.picture_big!, large: best.picture_xl! } : null;
-}
-
-/** Deezer sends no CORS headers: the APK asks through Android's HTTP client, the website uses Deezer's JSONP. */
-function deezer(url: string): Promise<{ data?: DeezerArtist[] }> {
-  if (Capacitor.isNativePlatform())
-    return CapacitorHttp.get({ url, responseType: "text" }).then((r) => (typeof r.data === "string" ? JSON.parse(r.data) : r.data));
-  return new Promise((resolve, reject) => {
-    const cb = `__dz${Math.random().toString(36).slice(2)}`;
-    const w = window as unknown as Record<string, unknown>;
-    const s = document.createElement("script");
-    const done = () => (delete w[cb], s.remove(), clearTimeout(t));
-    const t = setTimeout(() => (done(), reject(new Error("deezer timeout"))), 8000);
-    w[cb] = (j: { data?: DeezerArtist[] }) => (done(), resolve(j));
-    s.onerror = () => (done(), reject(new Error("deezer failed")));
-    s.src = `${url}&output=jsonp&callback=${cb}`;
-    document.head.appendChild(s);
-  });
 }
 
 /** Is this Wikipedia summary clearly about a musician? (a same-named actor or place would put the wrong face, or the
@@ -73,7 +56,7 @@ export function artistPhotos(artist: string): Promise<Photos | null> {
     live.set(
       name,
       (async () => {
-        const dz = await deezer(`https://api.deezer.com/search/artist?q=${encodeURIComponent(name)}&limit=10`)
+        const dz = await deezer<{ data?: DeezerArtist[] }>(`search/artist?q=${encodeURIComponent(name)}&limit=10`)
           .then((j) => pickDeezer(name, j.data ?? []))
           .catch(() => null);
         const p = dz ?? (await wikipedia(name));

@@ -111,7 +111,10 @@ type MimoMediaPlugin = {
   setVolume(o: { volume: number }): Promise<void>;
   unload(): Promise<void>;
   takeResume(): Promise<{ resume: boolean }>;
+  output(): Promise<{ name: string }>;
+  openOutput(): Promise<void>;
   addListener(event: "action", fn: (a: MediaAction) => void): Promise<PluginListenerHandle>;
+  addListener(event: "output", fn: (o: { name: string }) => void): Promise<PluginListenerHandle>;
 };
 const MimoMedia = registerPlugin<MimoMediaPlugin>("MimoMedia");
 
@@ -168,6 +171,24 @@ export const engine = {
   seek: (position: number) => isNative() && quiet(MimoMedia.seek({ position })),
   setVolume: (volume: number) => isNative() && quiet(MimoMedia.setVolume({ volume })),
   unload: () => isNative() && quiet(MimoMedia.unload()),
+};
+
+/** Where the sound comes out (Android): "This phone", or the headphones' / speaker's own name. */
+export const output = {
+  /** Android's own picker for speakers and headphones */
+  open: () => isNative() && quiet(MimoMedia.openOutput()),
+  /** calls back now and whenever headphones connect or leave; returns the stop function */
+  watch(fn: (name: string) => void) {
+    if (!isNative()) return () => {};
+    let live = true;
+    const tell = (o: { name: string }) => live && fn(o.name);
+    MimoMedia.output().then(tell, () => {});
+    const sub = MimoMedia.addListener("output", tell);
+    return () => {
+      live = false;
+      void sub.then((s) => s.remove(), () => {});
+    };
+  },
 };
 
 // ── Downloads (Android): songs saved inside the app, played with no network (MimoMediaPlugin) ──

@@ -49,8 +49,19 @@ export type Settings = {
   noRepeatAutoplay: boolean; // Autoplay never suggests a song already played or suggested since the app opened
   hideStatusBar: boolean; // Android: hide the clock / battery bar while Now Playing is open
   queueHistory: boolean; // Up Next also shows the last songs played (tap one to go back)
+  translate: boolean; // lyrics: show a translation under each line
+  translateTo: string; // …into this language (lib/translate.ts)
+  lyricSize: "s" | "m" | "l";
+  lyricFocus: boolean; // lyrics: the buttons fade away while the song plays
+  lyricLine: boolean; // Now Playing: the line being sung, above the time bar
+  playingFrom: boolean; // Now Playing: "Playing from …" at the top
+  totalTime: boolean; // Now Playing: the song's length instead of the time left
+  sleepFade: boolean; // sleep timer: fade out before it stops
   loudness: boolean; // even out volume between native songs (Android 9+)
   // which sections Home shows
+  homeTopPicks: boolean;
+  homeVideos: boolean;
+  homePlaylists: boolean;
   homeFeatured: boolean;
   homeMadeForYou: boolean;
   homeMoods: boolean;
@@ -127,7 +138,7 @@ const initial: State = {
   playLog: [],
   playMeta: {},
   taste: { songs: {}, artists: {} },
-  settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 const logHistory = (s: State, t: Track) => ({
@@ -166,7 +177,7 @@ export const useLibrary = create<State & Actions>()(
 
       logPlay: (t, seconds = 0) =>
         set((s) => {
-          const playLog: PlayLog = [...s.playLog, [t.id, dayOf(), Math.round(seconds)] as [string, number, number]].slice(-4000);
+          const playLog: PlayLog = [...s.playLog, [t.id, dayOf(), Math.round(seconds), new Date().getHours()] as PlayLog[number]].slice(-4000);
           const kept = new Set(playLog.map(([id]) => id));
           const playMeta = Object.fromEntries(Object.entries({ ...s.playMeta, [t.id]: t }).filter(([id]) => kept.has(id)));
           return { playLog, playMeta, ...logHistory(s, t) };
@@ -182,8 +193,8 @@ export const useLibrary = create<State & Actions>()(
           const at = s.playLog.findLastIndex(([x]) => x === id);
           if (at < 0 || sec <= 0) return {};
           const playLog = [...s.playLog];
-          const [x, day, old = 0] = playLog[at];
-          playLog[at] = [x, day, old + Math.round(sec)];
+          const [x, day, old = 0, hour] = playLog[at];
+          playLog[at] = hour == null ? [x, day, old + Math.round(sec)] : [x, day, old + Math.round(sec), hour];
           return { playLog };
         }),
 

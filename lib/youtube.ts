@@ -1,5 +1,6 @@
 // Full-length songs through YouTube's official IFrame Player API (the supported way to play YouTube).
 // The player stays visible at YouTube's 200x200 minimum: a small card, with the album art as the hero.
+import type { Video } from "./api";
 import type { Track } from "./store";
 import { cleanTitle } from "./extras";
 
@@ -219,6 +220,46 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
     c[t.id] = id;
     write(c);
   }
+  return id;
+}
+
+type Item = { id: string; snippet?: { title?: string; channelTitle?: string; thumbnails?: Record<string, { url: string }> }; contentDetails?: { duration?: string }; statistics?: { viewCount?: string } };
+
+/** Titles on YouTube carry their label's extras: "Song | Film | Star (Official Video)" → "Song". */
+export const videoTitle = (s: string) => s.split(/\s*[|｜]\s*/)[0].replace(/\s*[([](official|full|lyric|4k|hd|video|audio)[^)\]]*[)\]]/gi, "").trim() || s;
+
+/** Music videos popular in a country right now. Costs 1 of the daily 10,000 units (a song search costs 100). */
+export async function popularVideos(key: string, region: string): Promise<Video[]> {
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&chart=mostPopular&videoCategoryId=10&maxResults=24&regionCode=${region.toUpperCase()}&key=${encodeURIComponent(key)}`);
+  if (!r.ok) throw new Error(`YouTube API ${r.status}`);
+  const { items = [] } = (await r.json()) as { items?: Item[] };
+  return items
+    .map((v) => ({
+      id: `yt:${v.id}`,
+      yt: v.id,
+      title: videoTitle(v.snippet?.title ?? ""),
+      artist: (v.snippet?.channelTitle ?? "").replace(/ - Topic$/, ""),
+      artistId: "",
+      art: v.snippet?.thumbnails?.medium?.url ?? `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
+      seconds: isoSeconds(v.contentDetails?.duration),
+      views: Number(v.statistics?.viewCount ?? 0),
+    }))
+    .filter((v) => v.seconds > 90 && v.seconds < 900); // no shorts, jukeboxes or live streams
+}
+
+/** The YouTube id for one of Apple's music videos: one search, then remembered. null = not there. */
+export async function findClip(v: Video, key: string): Promise<string | null> {
+  if (v.yt) return v.yt;
+  const c = read();
+  const k = `video:${v.id}`;
+  if (k in c) return c[k];
+  const q = `${cleanTitle(v.title)} ${v.artist.split(/,|&/)[0].trim()} official video`;
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&videoEmbeddable=true&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`);
+  if (!r.ok) throw new Error(`YouTube API ${r.status}`);
+  const { items = [] } = (await r.json()) as { items?: { id?: { videoId?: string }; snippet?: { title?: string } }[] };
+  const id = items.find((i) => titleMatch(v.title, i.snippet?.title ?? "") >= 0.6)?.id?.videoId ?? null;
+  c[k] = id;
+  write(c);
   return id;
 }
 

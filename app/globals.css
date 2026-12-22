@@ -265,6 +265,16 @@ a {
   mask-image: linear-gradient(transparent, #000 calc(var(--drop) * 0.7), #000 66%, rgb(0 0 0 / 0.74) 78%, rgb(0 0 0 / 0.3) 90%, transparent);
 }
 /* lyrics, queue and the title rise in as they swap places */
+/* Replay's clock: each hour's ray grows out of the middle */
+.clock-ray {
+  transform-origin: bottom;
+  animation: clock-ray 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes clock-ray {
+  from {
+    transform: scaleY(0);
+  }
+}
 .np-swap {
   animation: np-swap 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
 }

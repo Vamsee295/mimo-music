@@ -2,8 +2,9 @@
 import type { Track } from "./store";
 
 export type LyricSpan = { t: number; end: number; text: string };
-export type LyricLine = { t: number; text: string; spans?: LyricSpan[] };
-export type Lyrics = { synced: LyricLine[] | null; plain: string | null; instrumental: boolean };
+/** `right`: a duet's other singer, shown on the right */
+export type LyricLine = { t: number; text: string; spans?: LyricSpan[]; right?: boolean };
+export type Lyrics = { synced: LyricLine[] | null; plain: string | null; instrumental: boolean; source?: string };
 export type Bio = { title: string; extract: string; image?: string; url: string };
 
 const cache = new Map<string, Promise<unknown>>();
@@ -27,6 +28,7 @@ export function parseTtml(ttml: string): LyricLine[] {
   const spanRegex = /<span\b[^>]*begin="([^"]+)"[^>]*end="([^"]+)"[^>]*>([\s\S]*?)<\/span>/gi;
   const lines: LyricLine[] = [];
   let pMatch: RegExpExecArray | null;
+  let lead: string | undefined; // whoever sings first is on the left
 
   while ((pMatch = pRegex.exec(ttml)) !== null) {
     const beginStr = pMatch[1];
@@ -57,7 +59,9 @@ export function parseTtml(ttml: string): LyricLine[] {
       .trim();
 
     if (text) {
-      lines.push({ t, text, spans: spans.length ? spans : undefined });
+      const singer = /ttm:agent="([^"]+)"/.exec(pMatch[0].slice(0, pMatch[0].indexOf(">")))?.[1];
+      lead ??= singer;
+      lines.push({ t, text, spans: spans.length ? spans : undefined, ...(singer && singer !== lead ? { right: true } : {}) });
     }
   }
 
@@ -115,7 +119,7 @@ export async function fetchBiniLyrics(title: string, artist: string, duration: n
     const ttml = await docRes.text();
     const lines = parseTtml(ttml);
     if (!lines.length) return null;
-    return { synced: lines, plain: null, instrumental: false };
+    return { synced: lines, plain: null, instrumental: false, source: "BiniLyrics" };
   } catch {
     return null;
   }
@@ -151,7 +155,7 @@ export function getLyrics(t: Track): Promise<Lyrics | null> {
     if (fallback) return toLyrics(fallback);
     // LRCLIB has nothing: a second free source (lyrics.ovh, plain lyrics only, no timing)
     const plain = await lyricsOvh(artist, title).catch(() => undefined);
-    if (plain) return { synced: null, plain, instrumental: false };
+    if (plain) return { synced: null, plain, instrumental: false, source: "lyrics.ovh" };
     // every lookup failed (offline): throw, so the cache forgets it and a later play tries again
     if (failed === tries.length && plain === undefined) throw new Error("lyrics unreachable");
     return null;
@@ -171,6 +175,7 @@ const toLyrics = (row: LrcRow): Lyrics => ({
   synced: row.syncedLyrics ? parseLrc(row.syncedLyrics) : null,
   plain: row.plainLyrics,
   instrumental: row.instrumental,
+  source: "LRCLIB",
 });
 
 export function getBio(artist: string): Promise<Bio | null> {

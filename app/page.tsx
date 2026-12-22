@@ -3,7 +3,11 @@ import Link from "next/link";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { FEATURED, getArtist } from "@/lib/api";
 import { loadForYou } from "@/lib/forYou";
-import { replay } from "@/lib/replay";
+import { dayOf, replay } from "@/lib/replay";
+import { artistExtras } from "@/lib/deezer";
+import { THEME_SHELVES } from "@/lib/themes";
+import { chartVideos, yourVideos } from "@/lib/videos";
+import { PlaylistShelf, ThemeShelf, VideoShelf } from "@/components/Discover";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
 import { MadeForYou } from "@/components/MadeForYou";
@@ -28,11 +32,19 @@ export default function Home() {
     .filter((a) => a.id);
   const artists = [...yours, ...FEATURED.filter((f) => !yours.some((a) => a.id === f.id))];
 
+  const ids = yours.map((a) => a.id);
+  const charts = useData(show.homeVideos ? "chart-videos" : null, chartVideos);
+  const mine = useData(show.homeVideos && ids.length ? `your-videos:${ids.slice(0, 3)}` : null, () => yourVideos(ids));
+  const lists = useData(show.homePlaylists ? `your-lists:${artists[0].name}` : null, async () => (await artistExtras(artists[0].name))?.playlists ?? []);
+  // the themed rows take turns being first, so Home isn't the same every day
+  const turn = dayOf() % THEME_SHELVES.length;
+  const themes = show.country === "in" ? [...THEME_SHELVES.slice(turn), ...THEME_SHELVES.slice(0, turn)] : [];
+
   return (
     <>
       <PageHeader title="Home" />
 
-      {!albums.error && (
+      {show.homeTopPicks && !albums.error && (
         <Section title="Top Picks for You">
           {albums.data ? <Shelf>{albums.data.slice(0, 10).map((a) => <BigAlbumCard key={a.id} album={a} />)}</Shelf> : <Skeleton rows={3} className="aspect-[3/4] w-[252px]" />}
         </Section>
@@ -59,7 +71,11 @@ export default function Home() {
         </Section>
       )}
 
+      {show.homeVideos && <VideoShelf title="Music Videos" videos={charts.data} />}
+
       {show.homeMadeForYou && <MadeForYou />}
+
+      {show.homePlaylists && themes[0] && <ThemeShelf title={themes[0][0]} ids={themes[0][1]} />}
 
       {show.homeRecent && history.length > 0 && (
         <Section title="Recently Played" href="/library?tab=recent">
@@ -80,6 +96,8 @@ export default function Home() {
         </Section>
       )}
 
+      {show.homePlaylists && <PlaylistShelf title="Playlists for You" lists={lists.data} />}
+
       {show.homeMadeForYou && yours.slice(0, 2).map((a) => <BecauseYouLike key={a.id} id={a.id} name={a.name} />)}
 
       {show.homeCharts && (
@@ -88,10 +106,14 @@ export default function Home() {
         </Section>
       )}
 
+      {show.homePlaylists && themes[1] && <ThemeShelf title={themes[1][0]} ids={themes[1][1]} />}
+      {show.homeVideos && <VideoShelf title="Videos from Your Artists" videos={mine.data} />}
+
       {show.homeGenres && (
         <>
           <GenreShelf genre={1262} title="Top 10 in India" look="ranked" />
           <GenreShelf genre={14} title="Pop Mix" look="wide" />
+          {show.homePlaylists && themes[2] && <ThemeShelf title={themes[2][0]} ids={themes[2][1]} />}
           <GenreShelf genre={18} title="Hip-Hop Mix" />
           <GenreShelf genre={7} title="Electronic Mix" look="wide" />
         </>

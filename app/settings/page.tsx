@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { clearAudioCache, deleteAllDownloads, engine, isNative, storageUse, type EqState } from "@/lib/native";
 import { Icon, type IconName } from "@/components/Icon";
 import { toast } from "@/components/Swipe";
+import { LANGUAGES } from "@/lib/translate";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cleanKey, looksLikeKey, testKey } from "@/lib/youtube";
 import { testListenBrainz } from "@/lib/scrobble";
@@ -70,14 +71,15 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-type SectionId = "youtube" | "playback" | "content" | "appearance" | "connections" | "storage" | "data" | "about";
+type SectionId = "youtube" | "playback" | "player" | "content" | "appearance" | "connections" | "storage" | "data" | "about";
 
 // The Settings home list. `words` is what the search box matches (every option inside the section).
 const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; words: string }[] = [
   { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "key", words: "youtube key api full songs google test" },
   { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "waves", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
   { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured your artists made for you find your mood study sleep recently played top songs charts genre mixes hide" },
-  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion, lyrics", icon: "sun", words: "theme dark light system accent colour color motion animation blur lyrics synced status bar english letters romanize transliterate telugu tamil hindi" },
+  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion", icon: "sun", words: "theme dark light system accent colour color motion animation blur" },
+  { id: "player", title: "Player and lyrics", hint: "Translation, text size, what the player shows", icon: "lyricsBubble", words: "lyrics synced translate translation language size bigger smaller focus fade buttons line playing from total time length status bar english letters romanize telugu tamil hindi" },
   { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
   { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "download", words: "cache clear storage space history recently played playing next reset erase library downloads" },
   { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "chart", words: "replay top songs artists stats backup restore export import" },
@@ -102,6 +104,8 @@ export default function SettingsPage() {
     );
 
   const needle = q.trim().toLowerCase();
+  // single options first: "crossfade" should land on Crossfade, not just on its section
+  const options = needle ? OPTIONS.filter(([label, , , extra]) => `${label} ${extra ?? ""}`.toLowerCase().includes(needle)).slice(0, 8) : [];
   const shown = SECTIONS.filter((x) => !needle || `${x.title} ${x.hint} ${x.words}`.toLowerCase().includes(needle));
   return (
     <div className="max-w-2xl">
@@ -128,9 +132,16 @@ export default function SettingsPage() {
           </Link>
         </Group>
       )}
-      {shown.length ? (
+      {options.length > 0 && (
+        <Group title="Options">
+          {options.map(([label, at, icon]) => (
+            <LinkRow key={label} icon={icon} href={`/settings?s=${at}`} label={label} hint={SECTIONS.find((x) => x.id === at)!.title} />
+          ))}
+        </Group>
+      )}
+      {!shown.length && options.length > 0 ? null : shown.length ? (
         // two cards: how Mimo plays and looks, then everything about your data
-        [shown.slice(0, needle ? 99 : 4), needle ? [] : shown.slice(4)].map(
+        [shown.slice(0, needle ? 99 : 5), needle ? [] : shown.slice(5)].map(
           (part, i) =>
             part.length > 0 && (
               <Group key={i}>
@@ -147,7 +158,42 @@ export default function SettingsPage() {
   );
 }
 
+const OPTIONS: [label: string, at: SectionId, icon: IconName, extra?: string][] = [
+  ["Save mobile data", "playback", "signal", "data saver"],
+  ["Autoplay", "playback", "infinity", "similar songs"],
+  ["Don't repeat songs", "playback", "repeat"],
+  ["Show queue history", "playback", "clock", "played"],
+  ["Swipe a song right", "playback", "swipe", "play next add to queue"],
+  ["Crossfade", "playback", "waves", "transition"],
+  ["Fade out the sleep timer", "playback", "moon"],
+  ["Loudness levelling", "playback", "volume", "volume normalise"],
+  ["Equalizer", "playback", "chart", "bass sound"],
+  ["Country / Region", "content", "globe"],
+  ["Allow explicit content", "content", "eye"],
+  ["Show on Home", "content", "home", "hide top picks videos playlists moods charts recently played"],
+  ["Theme", "appearance", "moon", "dark light system"],
+  ["Accent colour", "appearance", "drop", "color"],
+  ["Reduce motion", "appearance", "motion", "animation"],
+  ["Reduce blur", "appearance", "sparkle", "glass transparent"],
+  ["Synced lyrics", "player", "lyricsBubble"],
+  ["Translate lyrics", "player", "translate", "language english telugu hindi tamil"],
+  ["Lyrics size", "player", "text", "text bigger smaller font"],
+  ["Focus mode", "player", "sparkle", "lyrics hide buttons fade"],
+  ["Blur unfocused lyrics", "player", "eye"],
+  ["Lyrics line in the player", "player", "lyrics"],
+  ["Show “Playing from”", "player", "library", "album name"],
+  ["Show total time", "player", "clock", "length duration remaining"],
+  ["ListenBrainz", "connections", "share", "scrobble last.fm"],
+  ["Spotify import", "connections", "upload", "playlist"],
+  ["Clear Recently Played", "storage", "clock", "history"],
+  ["Reset Library", "storage", "trash", "erase delete"],
+  ["Back up or restore", "data", "download", "export import"],
+];
+
 const HOME_SECTIONS = [
+  ["homeTopPicks", "Top Picks for You", "sparkle"],
+  ["homeVideos", "Music videos", "video"],
+  ["homePlaylists", "Playlists", "list"],
   ["homeFeatured", "Your Artists", "mic"],
   ["homeMadeForYou", "Made for You", "sparkle"],
   ["homeMoods", "Find Your Mood", "moon"],
@@ -196,6 +242,11 @@ function SectionBody({ id }: { id: SectionId }) {
               options={[["queue", "Add to queue"], ["next", "Play next"]] as const}
               onChange={(v) => setSettings({ swipePlayNext: v === "next" })}
             />
+          </Row>
+        </Group>
+        <Group title="Sleep timer">
+          <Row icon="moon" label="Fade out before stopping" hint="The last 15 seconds get quieter, so a sudden stop doesn't wake you">
+            <Toggle label="Fade out before stopping" on={settings.sleepFade} onChange={(sleepFade) => setSettings({ sleepFade })} />
           </Row>
         </Group>
         <Group title="Transitions">
@@ -285,12 +336,49 @@ function SectionBody({ id }: { id: SectionId }) {
             <Toggle label="Reduce blur" on={settings.reduceBlur} onChange={(reduceBlur) => setSettings({ reduceBlur })} />
           </Row>
         </Group>
-        <Group title="Player">
+      </>
+    );
+
+  if (id === "player")
+    return (
+      <>
+        <Group title="Lyrics">
           <Row icon="lyricsBubble" label="Synced Lyrics" hint="Lights up the words as they're sung">
             <Toggle label="Synced lyrics" on={settings.syncedLyrics} onChange={(syncedLyrics) => setSettings({ syncedLyrics })} />
           </Row>
           <Row icon="eye" label="Blur Unfocused Lyrics" hint="Keeps the spotlight on the current line">
             <Toggle label="Blur unfocused lyrics" on={settings.blurLyrics} onChange={(blurLyrics) => setSettings({ blurLyrics })} />
+          </Row>
+          <Row icon="sparkle" label="Focus Mode" hint="The buttons fade away after a few seconds, so the words fill the screen. Touch to bring them back">
+            <Toggle label="Focus mode" on={settings.lyricFocus} onChange={(lyricFocus) => setSettings({ lyricFocus })} />
+          </Row>
+          <Row icon="text" label="Text Size" below>
+            <Segments label="Lyrics text size" value={settings.lyricSize} options={[["s", "Small"], ["m", "Medium"], ["l", "Large"]] as const} onChange={(lyricSize) => setSettings({ lyricSize })} />
+          </Row>
+        </Group>
+        <Group title="Translation">
+          <Row icon="translate" label="Translate Lyrics" hint="Shows each line's meaning under it. The words are sent to Google Translate">
+            <Toggle label="Translate lyrics" on={settings.translate} onChange={(translate) => setSettings({ translate })} />
+          </Row>
+          <Row icon="globe" label="Translate Into">
+            <select value={settings.translateTo} onChange={(e) => setSettings({ translateTo: e.target.value })} aria-label="Translate into" className="rounded-lg border border-[var(--line)] bg-paper px-3 py-1.5 text-sm outline-none">
+              {LANGUAGES.map(([c, n]) => (
+                <option key={c} value={c} className="bg-card">
+                  {n}
+                </option>
+              ))}
+            </select>
+          </Row>
+        </Group>
+        <Group title="Player">
+          <Row icon="lyrics" label="Lyrics Line" hint="The line being sung, above the time bar">
+            <Toggle label="Lyrics line in the player" on={settings.lyricLine} onChange={(lyricLine) => setSettings({ lyricLine })} />
+          </Row>
+          <Row icon="library" label="Show “Playing from”" hint="The album's name at the top of the player">
+            <Toggle label="Show Playing from" on={settings.playingFrom} onChange={(playingFrom) => setSettings({ playingFrom })} />
+          </Row>
+          <Row icon="clock" label="Show Total Time" hint="The song's full length instead of the time left">
+            <Toggle label="Show total time" on={settings.totalTime} onChange={(totalTime) => setSettings({ totalTime })} />
           </Row>
           {native && (
             <Row icon="device" label="Hide Status Bar in Player" hint="No clock or battery icons while Now Playing is open">
