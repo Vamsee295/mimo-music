@@ -1,6 +1,6 @@
 // Run: npx tsx lib/replay.check.ts
 import assert from "node:assert";
-import { dayDate, dayOf, heardSeconds, hm, rangeStart, replay, type PlayLog } from "./replay";
+import { dayDate, dayOf, heardSeconds, hm, listenedMinutes, rangeStart, replay, type PlayLog } from "./replay";
 import type { Track } from "./store";
 
 const t = (id: string, artist: string): Track => ({ id, title: `Song ${id}`, artist, artistId: "a", album: "", albumId: "", art: "", src: "", duration: 200, explicit: false });
@@ -37,6 +37,8 @@ assert.equal(heardSeconds(listening, "year", sun), 27014);
 assert.equal(heardSeconds(listening, "all", sun), 27614);
 assert.equal(heardSeconds(listening, "week", sun), null, "no daily totals: the play log is used");
 assert.equal(heardSeconds({}, "month", sun), 0);
+assert.equal(listenedMinutes({ minutes: 7 }, 600), 10);
+assert.equal(listenedMinutes({ minutes: 7 }, null), 7);
 assert.equal(hm(45), "45 min");
 assert.equal(hm(448), "7h 28m");
 assert.equal(hm(120), "2h");

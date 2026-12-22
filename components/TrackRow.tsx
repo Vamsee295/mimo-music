@@ -160,7 +160,7 @@ export function TrackRow({
         navigator.vibrate?.(10);
         more.click();
       }}
-      className={`group grid items-center gap-3 [contain-intrinsic-size:auto_60px] [content-visibility:auto] rounded-lg py-1.5 hover:bg-ink/[0.05] md:px-2 ${album ? "grid-cols-[1.5rem_1fr_2rem] md:grid-cols-[2rem_1fr_2rem_3rem_2rem]" : "grid-cols-[1fr_2rem] md:grid-cols-[1fr_2rem_3rem_2rem] lg:grid-cols-[1fr_1fr_2rem_3rem_2rem]"}`}
+      className={`group grid items-center gap-3 [contain-intrinsic-size:auto_60px] [content-visibility:auto] rounded-lg py-1.5 hover:bg-ink/[0.05] md:px-2 ${album ? "grid-cols-[1.5rem_1fr_2.5rem_2rem] md:grid-cols-[2rem_1fr_2rem_3rem_2rem]" : "grid-cols-[1fr_2rem] md:grid-cols-[1fr_2rem_3rem_2rem] lg:grid-cols-[1fr_1fr_2rem_3rem_2rem]"}`}
     >
       {album && (
         <button onClick={onPlay} aria-label={`Play ${track.title}`} className="grid place-items-center text-sm tabular-nums text-ink/45">
@@ -192,7 +192,7 @@ export function TrackRow({
         ) : (
           <span className="hidden truncate text-[13px] text-ink/50 lg:block">{track.album}</span>
         ))}
-      {/* phones: Love is in the ⋯ menu and the length on the song page, so titles get the room */}
+      {/* phones: Love is in the ⋯ menu; the length only shows on albums (no cover there), so titles get the room */}
       <button
         onClick={() => useLibrary.getState().toggleLike(track)}
         aria-label={liked ? `Unlike ${track.title}` : `Like ${track.title}`}
@@ -203,7 +203,7 @@ export function TrackRow({
       >
         <Icon name={liked ? "heart" : "heartOutline"} className="size-[18px]" />
       </button>
-      <span className="hidden text-right text-xs tabular-nums text-ink/50 md:block">{fmt(track.duration)}</span>
+      <span className={`text-right text-[13px] tabular-nums text-ink/55 md:block md:text-xs ${album ? "" : "hidden"}`}>{fmt(track.duration)}</span>
       <TrackMenu track={track} onRemove={onRemove} removeLabel={removeLabel} />
     </div>
     </Swipe>

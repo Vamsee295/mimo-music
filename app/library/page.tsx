@@ -7,6 +7,7 @@ import { YourMusic } from "@/components/YourMusic";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Swipe";
 import { LibraryGrid } from "@/components/LibraryGrid";
+import { ListeningCards } from "@/components/ListeningCards";
 import { PageHeader, PlayShuffle } from "@/components/ui";
 import { MoodPage } from "@/components/MoodPage";
 import { MOODS, type MoodId } from "@/lib/moods";
@@ -68,6 +69,7 @@ export default function LibraryPage() {
 
       {tab === "library" && (
         <>
+          <ListeningCards />
           <LibraryGrid />
           <YourMusic />
         </>

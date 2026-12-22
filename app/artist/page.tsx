@@ -63,7 +63,7 @@ export default function ArtistPage() {
           <img src={latest.art.replace("600x600", "300x300")} alt="" className="cover size-24 shrink-0 rounded-xl object-cover" />
           <span className="min-w-0">
             <span className="block text-[13px] text-ink/60">Latest release · {latest.year}</span>
-            <span className="mt-0.5 line-clamp-2 block text-[17px] font-semibold leading-snug">{latest.title}</span>
+            <span className="mt-0.5 line-clamp-2 text-[17px] font-semibold leading-snug">{latest.title}</span>
           </span>
           <Icon name="right" className="ml-auto size-5 shrink-0 text-ink/40" />
         </Link>

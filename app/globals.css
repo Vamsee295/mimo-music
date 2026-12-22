@@ -260,9 +260,9 @@ a {
     opacity: 0;
   }
 }
-/* the cover's bottom edge dissolves into its own colours */
+/* the cover's bottom edge dissolves into its own colours; so does the top when it sits lower (--drop) */
 .np-melt {
-  mask-image: linear-gradient(#000 58%, rgb(0 0 0 / 0.72) 72%, rgb(0 0 0 / 0.28) 87%, transparent);
+  mask-image: linear-gradient(transparent, #000 calc(var(--drop) * 0.7), #000 66%, rgb(0 0 0 / 0.74) 78%, rgb(0 0 0 / 0.3) 90%, transparent);
 }
 /* lyrics, queue and the title rise in as they swap places */
 .np-swap {

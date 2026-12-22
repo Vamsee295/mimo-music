@@ -39,6 +39,9 @@ export function heardSeconds(listening: Record<string, { seconds: number }>, ran
   return pick.reduce((n, k) => n + listening[k].seconds, 0);
 }
 
+/** Minutes to show: every second heard when that's known, never less than the plays that counted add up to. */
+export const listenedMinutes = (counted: { minutes: number }, heard: number | null) => Math.max(counted.minutes, Math.floor((heard ?? 0) / 60));
+
 /** Minutes as people read them: "45 min" under an hour, then "7h 28m" (448 min was hard to picture). */
 export const hm = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`);
 

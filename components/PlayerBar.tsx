@@ -1410,20 +1410,21 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
     <div
       ref={root}
       // phones: the sheet owns vertical touches while it can be pulled (nothing scrolls in it then)
-      style={{ "--tone": rgb ? `rgb(${inkTone(richer(rgb)).join(" ")})` : "#fff" } as CSSProperties}
+      // --drop: tall phones have room to start the cover below the clock and the "Playing from" line; short ones don't
+      style={{ "--drop": "clamp(0px, 100dvh - 100vw - 405px, env(safe-area-inset-top) + 56px)", "--tone": rgb ? `rgb(${inkTone(richer(rgb)).join(" ")})` : "#fff" } as CSSProperties}
       className={`theme-dark fixed inset-0 z-50 select-none overflow-clip text-white [--row:rgb(58_58_62)] ${!panelOpen && !menu ? "max-md:touch-none" : ""}`}
       {...handlers}
     >
       <div data-np="bg" className="absolute inset-0 overflow-hidden" style={{ backgroundColor: `rgb(${(rgb ? pageTint(rgb, true) : [18, 18, 18]).join(" ")})` }}>
         <Backdrop mesh={mesh} />
         {/* steady contrast for the controls, whatever the cover */}
-        <div className={`absolute inset-0 bg-gradient-to-b from-black/10 via-black/20 to-black/55 transition-opacity duration-500 ${panelOpen ? "opacity-100" : "opacity-80"}`} />
+        <div className={`absolute inset-0 bg-gradient-to-b from-black/10 via-black/20 to-black/45 transition-opacity duration-500 ${panelOpen ? "opacity-100" : "opacity-60"}`} />
       </div>
 
-      <div data-np="cover" aria-hidden className="pointer-events-none absolute left-0 top-0 aspect-square w-full origin-top-left will-change-transform md:hidden">
+      <div data-np="cover" aria-hidden className="pointer-events-none absolute left-0 top-[var(--drop)] aspect-square w-full origin-top-left will-change-transform md:hidden">
         <div className="np-melt absolute inset-0">
           <img key={cur.art} src={big} alt="" className={`${fade} size-full bg-cover object-cover`} style={{ backgroundImage: `url("${cur.art}")` }} />
-          <span className="absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-black/45 to-transparent" />
+          <span className="absolute inset-x-0 top-0 h-[max(0px,33%-var(--drop))] bg-gradient-to-b from-black/45 to-transparent" />
         </div>
         <img key={`s${cur.art}`} src={cur.art} alt="" className={`${fade} absolute inset-0 size-full rounded-[14%] object-cover`} />
       </div>
@@ -1460,7 +1461,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                 </div>
               </div>
             )}
-            <div className={`flex min-h-0 flex-1 flex-col justify-end md:justify-center ${panelOpen ? "max-md:hidden" : ""}`}>
+            <div className={`flex min-h-0 flex-col justify-end max-md:max-h-[calc(100vw_+_28px_+_var(--drop)_-_env(safe-area-inset-top))] max-md:grow-[9999] max-md:basis-0 md:flex-1 md:justify-center ${panelOpen ? "max-md:hidden" : ""}`}>
               {/* computers: the cover sits in the page */}
               <img
                 src={big}
@@ -1470,7 +1471,8 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
               <div className="mx-auto w-full max-w-[28rem] md:mt-6">{meta()}</div>
             </div>
 
-            <div className="mx-auto mt-[2.2dvh] w-full max-w-[28rem] shrink-0 text-[color:var(--tone)] transition-colors duration-700">
+            {/* phones: the title stops right under the cover (max-h above); height left over is shared out between the controls */}
+            <div className={`mx-auto mt-[2.2dvh] w-full max-w-[28rem] shrink-0 ${panelOpen ? "" : "max-md:flex max-md:grow max-md:flex-col max-md:justify-between"} text-[color:var(--tone)] transition-colors duration-700`}>
               {!panelOpen && <LyricLine cur={cur} sk={sk} onOpen={() => openTab("lyrics")} />}
               <Scrubber sk={sk} apple />
               {mode === "finding" ? (
@@ -1489,7 +1491,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                     {why}
                   </p>
                 ))}
-              <div className="my-[4.2dvh] flex items-center justify-between px-5">
+              <div className="my-[3.4dvh] flex items-center justify-between px-5">
                 <SkipButton back label="Previous" onClick={prev} className="np-btn" icon="size-[52px]" />
                 <button onClick={() => (navigator.vibrate?.(8), s.setPlaying(!playing))} aria-label={playing ? "Pause" : "Play"} className="np-btn">
                   <PlayPause playing={playing} className="size-[64px]" />

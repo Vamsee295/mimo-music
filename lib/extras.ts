@@ -44,7 +44,9 @@ export function parseTtml(ttml: string): LyricLine[] {
         .replace(/&lt;/g, "<")
         .replace(/&gt;/g, ">")
         .replace(/&quot;/g, '"');
-      spans.push({ t: sBegin, end: sEnd, text: sText });
+      // the space between two words usually sits after the </span>, not inside it
+      const gap = /^(?:<\/span>|\s)*/.exec(pBody.slice(spanRegex.lastIndex))![0];
+      spans.push({ t: sBegin, end: sEnd, text: /\s/.test(gap) && !/\s$/.test(sText) ? `${sText} ` : sText });
     }
 
     const text = (spans.length ? spans.map((s) => s.text).join("") : pBody.replace(/<[^>]+>/g, ""))

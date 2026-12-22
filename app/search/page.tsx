@@ -6,6 +6,8 @@ import { useEffect, useState } from "react";
 import { GENRES, search, topAlbums } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { recentKey, useLibrary, type Recent } from "@/lib/library";
+import { arrange } from "@/lib/arrange";
+import { PlaylistCover } from "@/components/LibraryGrid";
 import { usePlayer } from "@/lib/store";
 import { pickTop, type Top } from "@/lib/topResult";
 import { TrackList } from "@/components/TrackRow";
@@ -59,8 +61,8 @@ export default function SearchPage() {
           </button>
         )}
       </label>
-      {/* Spotify-style filter chips, once there are results */}
-      {res.data && (
+      {/* filter chips, once you search */}
+      {debounced && (
         <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
           {FILTERS.map(([id, label]) => (
             <button
@@ -91,9 +93,10 @@ export default function SearchPage() {
         </Section>
       )}
 
-      {debounced && res.loading && <Skeleton className="h-96 w-full" />}
-      {res.error && <ErrorNote />}
-      {res.data && !res.data.songs.length && !res.data.albums.length && <p className="text-ink/50">No results for “{debounced}”.</p>}
+      {debounced && filter === "library" && <InLibrary q={debounced} />}
+      {debounced && filter !== "library" && res.loading && <Skeleton className="h-96 w-full" />}
+      {filter !== "library" && res.error && <ErrorNote />}
+      {filter !== "library" && res.data && !res.data.songs.length && !res.data.albums.length && <p className="text-ink/50">No results for “{debounced}”.</p>}
 
       {res.data && (
         <>
@@ -179,6 +182,7 @@ const FILTERS = [
   ["songs", "Songs"],
   ["artists", "Artists"],
   ["albums", "Albums"],
+  ["library", "Library"],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
 
@@ -215,7 +219,7 @@ function TopResult({ top, onOpen }: { top: NonNullable<Top>; onOpen: (r: Recent)
           <ArtistAvatar name={title} className="size-24 bg-gradient-to-br from-ink/20 to-ink/5" textClass="font-bold tracking-tight text-[28px]" />
         )}
         <span className="min-w-0 max-w-full pr-14">
-          <span className="font-bold tracking-tight line-clamp-2 block text-[20px] leading-none">{title}</span>
+          <span className="font-bold tracking-tight line-clamp-2 text-[20px] leading-none">{title}</span>
           <span className="font-semibold mt-1.5 block truncate text-[14px] text-ink/60">{sub}</span>
         </span>
         <span
@@ -229,12 +233,15 @@ function TopResult({ top, onOpen }: { top: NonNullable<Top>; onOpen: (r: Recent)
   );
 }
 
+const FEW = 3; // the genre tiles below stay in sight
+
 /** What you opened from Search before: tap to open it again (a song plays straight away), X to forget it. */
 function RecentSearches({ onQuery }: { onQuery: (q: string) => void }) {
   const recents = useLibrary((s) => s.recentSearches);
   const playNextOnSwipe = useLibrary((s) => s.settings.swipePlayNext);
   const { addRecent, removeRecent, clearRecents } = useLibrary.getState();
   const router = useRouter();
+  const [more, setMore] = useState(false);
   if (!recents.length) return null;
 
   const open = (r: Recent) => {
@@ -246,12 +253,15 @@ function RecentSearches({ onQuery }: { onQuery: (q: string) => void }) {
   };
 
   return (
-    <Section title="Recent Searches">
-      <button onClick={clearRecents} className="tap font-semibold -mt-2 mb-1 block text-sm text-ink/50 hover:text-ink">
-        Clear all
-      </button>
+    <section className="mb-9">
+      <div className="mb-1 flex items-baseline justify-between">
+        <h2 className="text-[20px] font-semibold tracking-tight md:text-[24px]">Recent Searches</h2>
+        <button onClick={clearRecents} className="tap tap-lg text-[15px] text-ink/60 hover:text-ink">
+          Clear
+        </button>
+      </div>
       <ul>
-        {recents.map((r) => {
+        {(more ? recents : recents.slice(0, FEW)).map((r) => {
           const key = recentKey(r);
           const [title, sub] =
             r.kind === "song"
@@ -304,7 +314,44 @@ function RecentSearches({ onQuery }: { onQuery: (q: string) => void }) {
           );
         })}
       </ul>
-    </Section>
+      {recents.length > FEW && (
+        <button onClick={() => setMore(!more)} aria-expanded={more} className="tap mt-1 flex items-center gap-1 py-1.5 text-[15px] font-medium text-ink/70">
+          {more ? "Show less" : `Show all ${recents.length}`}
+          <Icon name="down" className={`size-4 transition-transform ${more ? "rotate-180" : ""}`} />
+        </button>
+      )}
+    </section>
+  );
+}
+
+/** What you already have that matches: your playlists and the songs you saved, loved, downloaded or put in one. */
+function InLibrary({ q }: { q: string }) {
+  const lib = useLibrary();
+  const mine = new Map([...lib.liked, ...lib.songs, ...lib.downloads, ...lib.playlists.flatMap((p) => p.tracks)].map((t) => [t.id, t]));
+  const songs = arrange([...mine.values()], "default", q).map((x) => x.track);
+  const lists = lib.playlists.filter((p) => p.name.toLowerCase().includes(q.toLowerCase()));
+  if (!songs.length && !lists.length) return <p className="py-10 text-center text-[15px] text-ink/60">Nothing in your library matches “{q}”.</p>;
+  return (
+    <>
+      {lists.length > 0 && (
+        <Section title="Playlists">
+          <Shelf>
+            {lists.map((p) => (
+              <Link prefetch={false} key={p.id} href={`/playlist?id=${p.id}`} className="w-[150px] shrink-0 snap-start md:w-48">
+                <PlaylistCover p={p} />
+                <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{p.name}</span>
+                <span className="block text-[13px] text-ink/55">{p.tracks.length} {p.tracks.length === 1 ? "song" : "songs"}</span>
+              </Link>
+            ))}
+          </Shelf>
+        </Section>
+      )}
+      {songs.length > 0 && (
+        <Section title="Songs">
+          <TrackList tracks={songs} />
+        </Section>
+      )}
+    </>
   );
 }
 

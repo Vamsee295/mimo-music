@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useLibrary } from "@/lib/library";
 import { TrackList } from "@/components/TrackRow";
+import { useSongTools } from "@/components/SongTools";
 import { Icon } from "@/components/Icon";
 import { CoverHero, PlayShuffle } from "@/components/ui";
 
@@ -9,6 +10,7 @@ import { CoverHero, PlayShuffle } from "@/components/ui";
 export default function LikedPage() {
   const liked = useLibrary((s) => s.liked);
   const toggleLike = useLibrary((s) => s.toggleLike);
+  const songs = useSongTools(liked);
   const minutes = Math.round(liked.reduce((n, t) => n + t.duration, 0) / 60);
 
   return (
@@ -23,11 +25,14 @@ export default function LikedPage() {
         title="Liked Songs"
         meta={`Playlist · ${liked.length} ${liked.length === 1 ? "song" : "songs"} · ${minutes} min`}
       >
-        <PlayShuffle tracks={liked} />
+        <PlayShuffle tracks={songs.sorted} />
       </CoverHero>
 
       {liked.length ? (
-        <TrackList tracks={liked} onRemove={(i) => toggleLike(liked[i])} removeLabel="Remove from Liked Songs" />
+        <>
+          {songs.tools}
+          {songs.none || <TrackList tracks={songs.shown} onRemove={(i) => toggleLike(songs.shown[i])} removeLabel="Remove from Liked Songs" />}
+        </>
       ) : (
         <div className="py-16 text-center">
           <p className="text-[14px] text-ink/50 mb-4">Tap ⋯ → Love on any song and it lands here.</p>

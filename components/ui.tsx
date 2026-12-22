@@ -199,7 +199,7 @@ function WideAlbumCard({ album }: { album: Album }) {
       <img src={album.art.replace("600x600", "300x300")} alt="" loading="lazy" className="cover size-[104px] shrink-0 rounded-xl object-cover" />
       <span className="min-w-0 pr-2">
         <span className="block text-[13px] text-white/65">{album.genre}{album.year && ` · ${album.year}`}</span>
-        <span className="mt-0.5 line-clamp-2 block text-[17px] font-semibold leading-snug">{album.title}</span>
+        <span className="mt-0.5 line-clamp-2 text-[17px] font-semibold leading-snug">{album.title}</span>
         <span className="mt-0.5 block truncate text-[14px] text-white/70">{album.artist}</span>
       </span>
     </Link>

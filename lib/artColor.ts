@@ -69,13 +69,15 @@ export function inkTone(rgb: RGB): RGB {
   return l < 205 ? mix(rgb, [255, 255, 255], (205 - l) / (255 - l)) : rgb;
 }
 
-/** Pure, in place: a little more colour, and nothing so bright that white lyrics on top can't be read. */
+/** Pure, in place: a little more colour, nothing so bright that white lyrics on top can't be read, and dark colours
+ *  lifted (dim photos gave a nearly black player). Black and grey stay as they are. */
 export function toneMesh(px: Uint8ClampedArray) {
   for (let i = 0; i < px.length; i += 4) {
     const c: RGB = [px[i], px[i + 1], px[i + 2]];
     const l = luma(c);
-    const k = l > 92 ? (92 + (l - 92) * 0.18) / l : 1;
-    for (let j = 0; j < 3; j++) px[i + j] = (l + (c[j] - l) * 1.2) * k;
+    const lift = l && l < 64 ? (Math.min(2.6, 64 / l) - 1) * Math.min(1, chroma(c) / 24) : 0;
+    const k = l > 108 ? (108 + (l - 108) * 0.13) / l : 1 + lift;
+    for (let j = 0; j < 3; j++) px[i + j] = (l + (c[j] - l) * 1.3) * k;
   }
 }
 

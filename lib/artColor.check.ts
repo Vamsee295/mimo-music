@@ -42,4 +42,7 @@ assert.ok(luma(white) < 130, `white cover still ${luma(white)}`);
 const black = px([10, 10, 10]);
 toneMesh(black);
 assert.ok(Math.abs(black[0] - 10) <= 1);
+const dim = px([40, 34, 16]);
+toneMesh(dim);
+assert.ok(luma(dim) > 48, `a dim photo should still glow, got ${luma(dim)}`);
 console.log("artColor ok");

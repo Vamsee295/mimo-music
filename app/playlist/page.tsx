@@ -6,6 +6,7 @@ import { search } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { blobToDataUrl } from "@/lib/local";
 import { TrackList } from "@/components/TrackRow";
+import { useSongTools } from "@/components/SongTools";
 import { Icon } from "@/components/Icon";
 import { askConfirm } from "@/components/Ask";
 import { toast } from "@/components/Swipe";
@@ -21,6 +22,8 @@ export default function PlaylistPage() {
   // a new, empty playlist opens with the song finder; it stays open while you add
   const [adding, setAdding] = useState(() => !useLibrary.getState().playlists.find((x) => x.id === id)?.tracks.length);
   const [editing, setEditing] = useState(() => params.get("edit") === "1"); // Library menu → "Edit details"
+
+  const songs = useSongTools(p?.tracks ?? []);
 
   if (!p) return <p className="text-ink/50">Playlist not found.</p>;
   const minutes = Math.round(p.tracks.reduce((n, t) => n + t.duration, 0) / 60);
@@ -38,7 +41,7 @@ export default function PlaylistPage() {
         sub={p.desc && <p className="mt-1 text-[15px] text-ink/70">{p.desc}</p>}
         meta={`Playlist · ${p.tracks.length} ${p.tracks.length === 1 ? "song" : "songs"}${p.tracks.length ? ` · ${minutes} min` : ""}`}
       >
-        <PlayShuffle tracks={p.tracks}>
+        <PlayShuffle tracks={songs.sorted}>
           <button onClick={() => setAdding(true)} aria-label="Add songs" className={btnRound}>
             <Icon name="plus" className="size-6" />
           </button>
@@ -61,7 +64,8 @@ export default function PlaylistPage() {
         </div>
       </CoverHero>
 
-      {!!p.tracks.length && <TrackList tracks={p.tracks} onRemove={(i) => removeFromPlaylist(p.id, i)} />}
+      {songs.tools}
+      {songs.none || (!!p.tracks.length && <TrackList tracks={songs.shown} onRemove={(i) => removeFromPlaylist(p.id, songs.at(i))} />)}
       {adding && <Finder p={p} onClose={() => setAdding(false)} />}
       {editing && <DetailsDialog p={p} onClose={() => setEditing(false)} />}
     </>

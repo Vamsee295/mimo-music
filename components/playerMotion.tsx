@@ -44,13 +44,14 @@ export function useMorph(corner: boolean, canDrag: boolean, onClosed: () => void
     const m = document.querySelector<HTMLElement>("[data-mini]");
     if (!cover?.offsetWidth || !m) return;
     const W = cover.offsetWidth;
+    const rest = cover.offsetTop; // moves are measured from where the cover sits when open
     let at = { x: 0, y: 0, s: 1 };
     const spot = cornerNow.current && ui.querySelector<HTMLElement>("[data-corner]");
     if (spot) {
       const r = spot.getBoundingClientRect();
-      at = { x: r.left, y: r.top - ui.getBoundingClientRect().top, s: spot.offsetWidth / W };
+      at = { x: r.left, y: r.top - ui.getBoundingClientRect().top - rest, s: spot.offsetWidth / W };
     }
-    const to = { x: m.offsetLeft + 9, y: top + 8, s: 40 / W };
+    const to = { x: m.offsetLeft + 9, y: top + 8 - rest, s: 40 / W };
     const go = (a: number, b: number) => a + (b - a) * p;
     cover.style.transition = ms ? `transform ${ms}ms ${EASE}` : "none";
     cover.style.transform = `translate3d(${go(at.x, to.x)}px, ${go(at.y, to.y)}px, 0) scale(${go(at.s, to.s)})`;

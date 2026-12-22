@@ -5,6 +5,7 @@ import { getAlbum, getArtist } from "@/lib/api";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
 import { TrackList } from "@/components/TrackRow";
+import { useSongTools } from "@/components/SongTools";
 import { Icon } from "@/components/Icon";
 import { AlbumCard, btnRound, CoverHero, ErrorNote, Explicit, PlayShuffle, Section, Shelf, Skeleton } from "@/components/ui";
 
@@ -13,6 +14,8 @@ export default function AlbumPage() {
   const { data, error } = useData(id ? `album:${id}` : null, () => getAlbum(id));
   const more = useData(data ? `artist:${data.album.artistId}` : null, () => getArtist(data!.album.artistId));
   const saved = useLibrary((s) => s.albums.some((a) => a.id === id));
+
+  const songs = useSongTools(data?.tracks ?? []);
 
   if (error) return <ErrorNote />;
   if (!data) return <Skeleton className="h-72 w-72" />;
@@ -37,14 +40,15 @@ export default function AlbumPage() {
         }
         meta={[album.genre, album.year, `${tracks.length} ${tracks.length === 1 ? "song" : "songs"}`, `${minutes} min`].filter(Boolean).join(" · ")}
       >
-        <PlayShuffle tracks={tracks}>
+        <PlayShuffle tracks={songs.sorted}>
           <button onClick={() => useLibrary.getState().toggleAlbum(album)} aria-label={saved ? "Remove from Library" : "Add to Library"} aria-pressed={saved} className={btnRound}>
             <Icon key={String(saved)} name={saved ? "check" : "plus"} className="pop-in size-6 !origin-center" />
           </button>
         </PlayShuffle>
       </CoverHero>
 
-      <TrackList tracks={tracks} album />
+      {songs.tools}
+      {songs.none || <TrackList tracks={songs.shown} album />}
       <p className="mb-12 mt-5 tabular-nums text-xs leading-relaxed text-ink/50">
         {album.copyright}
       </p>
