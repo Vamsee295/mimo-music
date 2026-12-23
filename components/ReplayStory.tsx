@@ -132,7 +132,7 @@ function useClip(src: string | undefined, on: boolean) {
   }, [src, on]);
 }
 
-export function ReplayStory({ data, range, onClose, onShare }: { data: Data; range: Range; onClose: () => void; onShare: () => void }) {
+export function ReplayStory({ data, range, when = WHEN[range], onClose, onShare }: { data: Data; range: Range; when?: string; onClose: () => void; onShare: () => void }) {
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false); // finger down
   const [paused, setPaused] = useState(false); // the pause button
@@ -147,7 +147,6 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
   const clips = data.songs.map((s) => s.track).filter((t) => t.src);
   const opener = clips.find((t) => t.id !== top.track.id) ?? clips[0];
   const theirs = clips.find((t) => t.artist.startsWith(artist.name)) ?? opener;
-  const when = WHEN[range];
 
   useBack(BACK_EVENT, onClose);
   useEffect(() => {

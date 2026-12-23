@@ -30,12 +30,14 @@ export function rangeStart(range: Range, now = new Date()): number {
   return 0;
 }
 
+const ymOf = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+
 type Heard = { seconds: number; artists: Record<string, number> };
 
 /** Every second heard in the period, skips included: from the monthly totals (lib/library `listening`), and for the
  *  week from the daily ones (`listenDays`, kept since December 2026). */
 export function heardIn(listening: Record<string, Heard>, days: Record<string, Heard>, range: Range, now = new Date()): Heard {
-  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  const ym = ymOf(now);
   const from = rangeStart("week", now);
   const parts =
     range === "week"
@@ -49,9 +51,30 @@ export function heardIn(listening: Record<string, Heard>, days: Record<string, H
 /** What Replay, Library's cards and Account all show, worked out in one place so they always agree: plays from the
  *  play log, time from every second heard. */
 export function listened(lib: { playLog: PlayLog; playMeta: Record<string, Track>; listening: Record<string, Heard>; listenDays: Record<string, Heard> }, range: Range, now = new Date()) {
-  const d = replay(lib.playLog, lib.playMeta, rangeStart(range, now));
+  // a month ends too: `now` can be a day in an earlier one (Replay → Month)
+  const until = range === "month" ? dayOf(new Date(now.getFullYear(), now.getMonth() + 1, 0).getTime()) : Infinity;
+  const d = replay(lib.playLog, lib.playMeta, rangeStart(range, now), until);
   const heard = heardIn(lib.listening, lib.listenDays, range, now);
   return { ...d, minutes: listenedMinutes(d, heard.seconds), artists: d.artists.map((a) => ({ ...a, minutes: listenedMinutes(a, heard.artists[a.name] ?? 0) })) };
+}
+
+export type MonthRow = { ym: string; minutes: number; perDay: number; plays: number; artists: number; topArtist?: string; topSong?: string };
+
+/** Every month from your first to this one (silent ones too), oldest first. `perDay` makes a month that isn't over, or
+ *  the one you started in, fair to compare: it counts only the days up to today, from the day of your first play. */
+export function monthRows(lib: Parameters<typeof listened>[0], now = new Date()): MonthRow[] {
+  const first = lib.playLog[0]?.[1];
+  const start = Object.keys(lib.listening).concat(first === undefined ? [] : ymOf(dayDate(first))).sort()[0];
+  if (!start) return [];
+  const out: MonthRow[] = [];
+  for (const d = new Date(Number(start.slice(0, 4)), Number(start.slice(5)) - 1, 1); d <= now; d.setMonth(d.getMonth() + 1)) {
+    const x = listened(lib, "month", d);
+    const from = dayOf(d.getTime());
+    const end = Math.min(dayOf(now.getTime()), dayOf(new Date(d.getFullYear(), d.getMonth() + 1, 0).getTime()));
+    const began = !out.length && first !== undefined && first > from && first <= end ? first : from;
+    out.push({ ym: ymOf(d), minutes: x.minutes, perDay: Math.round(x.minutes / (end - began + 1)), plays: x.plays, artists: x.artists.length, topArtist: x.artists[0]?.name, topSong: x.songs[0]?.track.title });
+  }
+  return out;
 }
 
 /** Minutes to show: every second heard when that's known, never less than the plays that counted add up to. */
@@ -66,7 +89,7 @@ export const clock = (h: number) => `${h % 12 || 12} ${h < 12 ? "AM" : "PM"}`;
 const mainArtist = (a: string) => a.split(/,|&/)[0].trim();
 
 /** Pure (tested in replay.check.ts): plays on or after `sinceDay`, most played first; ties keep the more recent. */
-export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: number) {
+export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: number, untilDay = Infinity) {
   const songs = new Map<string, number>();
   const artists = new Map<string, number>();
   const songSec = new Map<string, number>();
@@ -79,7 +102,7 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
   let seconds = 0;
   for (const [id, day, sec = 0, hour] of log) {
     const t = meta[id];
-    if (day < sinceDay || !t) continue;
+    if (day < sinceDay || day > untilDay || !t) continue;
     plays++;
     seconds += sec;
     days.set(day, (days.get(day) ?? 0) + 1);

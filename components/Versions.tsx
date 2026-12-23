@@ -32,7 +32,7 @@ function Sheet({ track }: { track: Track }) {
   const box = useRef<HTMLDivElement>(null);
   const now = savedVersion(track.id);
   useBack(BACK_EVENT, close);
-  useEffect(() => box.current?.focus(), []);
+  useEffect(() => void box.current?.focus(), []);
   return (
     <div role="dialog" aria-modal="true" aria-label={`Versions of ${track.title}`} ref={box} tabIndex={-1} onKeyDown={(e) => e.key === "Escape" && close()} className="theme-dark fixed inset-0 z-[90] text-white outline-none">
       <button aria-label="Close" onClick={close} className="fade-in absolute inset-0 cursor-default bg-black/50" />

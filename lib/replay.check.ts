@@ -1,6 +1,6 @@
 // Run: npx tsx lib/replay.check.ts
 import assert from "node:assert";
-import { clock, dayDate, dayOf, heardIn, hm, listened, listenedMinutes, rangeStart, replay, type PlayLog } from "./replay";
+import { clock, dayDate, dayOf, heardIn, hm, listened, monthRows, listenedMinutes, rangeStart, replay, type PlayLog } from "./replay";
 import type { Track } from "./store";
 
 const t = (id: string, artist: string): Track => ({ id, title: `Song ${id}`, artist, artistId: "a", album: "", albumId: "", art: "", src: "", duration: 200, explicit: false });
@@ -57,4 +57,13 @@ assert.equal(listenedMinutes({ minutes: 7 }, 0), 7);
 assert.equal(hm(45), "45 min");
 assert.equal(hm(448), "7h 28m");
 assert.equal(hm(120), "2h");
+// month by month: from the first play (16 Nov) to a December that isn't over
+const nov16 = dayOf(new Date(2026, 10, 16).getTime());
+const dec2 = dayOf(new Date(2026, 11, 2).getTime());
+const two = { playLog: [["a", nov16, 60], ["a", nov16, 60], ["c", dec2, 60]] as PlayLog, playMeta: meta, listening: { "2026-11": h(9000), "2026-12": h(1200, "Sai") }, listenDays: {} };
+const rows = monthRows(two, new Date(2026, 11, 10, 12));
+assert.deepEqual(rows.map((r) => [r.ym, r.minutes, r.perDay, r.plays, r.topArtist]), [["2026-11", 150, 10, 2, "Anirudh"], ["2026-12", 20, 2, 1, "Sai"]], "150 min over 15 days, 20 min over 10 days");
+assert.equal(monthRows(two, new Date(2027, 1, 1)).length, 4, "months without music are there too");
+assert.deepEqual(monthRows({ playLog: [], playMeta: {}, listening: {}, listenDays: {} }), []);
+assert.equal(listened(two, "month", new Date(2026, 10, 20)).plays, 2, "an earlier month stops at its end");
 console.log("replay ok");

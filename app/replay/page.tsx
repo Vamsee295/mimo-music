@@ -4,9 +4,10 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useLibrary } from "@/lib/library";
-import { RANGES, hm, listened, type Range } from "@/lib/replay";
+import { RANGES, hm, listened, monthRows, type Range } from "@/lib/replay";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { Icon } from "@/components/Icon";
+import { MonthCompare } from "@/components/MonthCompare";
 import { PageTint } from "@/components/PageTint";
 import { PageHeader, PlayShuffle } from "@/components/ui";
 import { Segments } from "@/components/playerMotion";
@@ -24,14 +25,19 @@ export default function ReplayPage() {
   const meta = lib.playMeta;
   const [range, setRange] = useState<Range>("month");
   const [open, setOpen] = useState(false);
-  const data = listened(lib, range);
+  const months = monthRows(lib);
+  const [picked, setPicked] = useState<string | null>(null); // Month: an earlier one, "2026-11"; null = this month
+  const at = Math.max(0, picked ? months.findIndex((m) => m.ym === picked) : months.length - 1);
+  const past = range === "month" && !!picked && at < months.length - 1;
+  const day = past ? new Date(Number(picked.slice(0, 4)), Number(picked.slice(5)) - 1, 15) : undefined;
+  const data = listened(lib, range, day);
   const songs = data.songs.slice(0, 25);
   const artists = data.artists.slice(0, 10);
-  const label = RANGES.find((r) => r[0] === range)![1];
+  const label = day ? day.toLocaleDateString(undefined, { month: "long", year: "numeric" }) : RANGES.find((r) => r[0] === range)![1];
 
   const share = async () => {
     try {
-      await shareImage(`mimo-replay-${range}.png`, await replayCard(label, data), `My Mimo Replay · ${label}`);
+      await shareImage(`mimo-replay-${past ? picked : range}.png`, await replayCard(label, data), `My Mimo Replay · ${label}`);
     } catch (e) {
       if ((e as Error)?.name !== "AbortError") toast("Couldn't share your Replay"); // AbortError = you closed the share sheet
     }
@@ -44,6 +50,8 @@ export default function ReplayPage() {
       <div className="mb-6">
         <Segments label="Period" value={range} options={RANGES.map(([id]) => [id, SHORT[id]] as const)} onChange={setRange} />
       </div>
+
+      {range === "month" && months.length > 0 && <MonthCompare months={months} at={at} onPick={(i) => setPicked(months[i].ym)} />}
 
       {!data.plays ? (
         <p className="py-16 text-center text-ink/60">Nothing played in this period yet. Play some music and it shows up here.</p>
@@ -151,7 +159,7 @@ export default function ReplayPage() {
           <Link prefetch={false} href="/history" className="mt-10 flex items-center justify-between rounded-[22px] bg-ink/10 px-5 py-4 text-[16px] font-semibold">
             Everything you&apos;ve played <Icon name="right" className="size-5 opacity-50" />
           </Link>
-          {open && <ReplayStory data={data} range={range} onClose={() => setOpen(false)} onShare={share} />}
+          {open && <ReplayStory data={data} range={range} when={day && `in ${day.toLocaleDateString(undefined, { month: "long" })}`} onClose={() => setOpen(false)} onShare={share} />}
         </>
       )}
     </div>
