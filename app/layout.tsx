@@ -48,7 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[calc(env(safe-area-inset-top)+1.5rem)] fade-top md:hidden" />
         {/* scroll-padding = the top padding: Next scrolls a new page's first element to the top of this box, and without
             it a page opened after scrolling started under the status bar */}
-        <main className="relative isolate flex-1 overflow-y-auto overflow-x-hidden px-4 pb-60 pt-[var(--pt)] scroll-pt-[var(--pt)] md:px-8 md:pb-28 md:pt-8 md:scroll-pt-8">
+        <main className="relative isolate flex-1 overflow-y-auto overflow-x-hidden overscroll-none px-4 pb-60 pt-[var(--pt)] scroll-pt-[var(--pt)] md:px-8 md:pb-28 md:pt-8 md:scroll-pt-8">
           <Suspense>
             <PageTransition>{children}</PageTransition>
           </Suspense>

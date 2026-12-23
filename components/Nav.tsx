@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { usePath } from "@/lib/usePath";
 import { useEffect, useState } from "react";
+import { useForeground } from "@/lib/appState";
+import { newDay } from "@/lib/refresh";
 import { useLibrary } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
@@ -113,6 +115,14 @@ export function Boot() {
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
     document.documentElement.classList.toggle("reduce-blur", reduceBlur);
   }, [accent, reduceMotion, reduceBlur, theme]);
+  // back in Mimo on a new day (it can stay open for days): Home and the charts load again
+  const onScreen = useForeground();
+  useEffect(() => {
+    if (onScreen) newDay();
+    const seen = () => void (document.visibilityState === "visible" && newDay()); // the website
+    document.addEventListener("visibilitychange", seen);
+    return () => document.removeEventListener("visibilitychange", seen);
+  }, [onScreen]);
   const smooth = useLibrary((s) => s.settings.smooth);
   useEffect(() => void setSmooth(smooth), [smooth]);
   // "System" theme: follow the phone's light / dark setting, now and whenever it changes

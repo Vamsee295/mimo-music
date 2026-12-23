@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useEffect } from "react";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { FEATURED, getArtist } from "@/lib/api";
 import { loadForYou } from "@/lib/forYou";
@@ -10,6 +11,8 @@ import { chartVideos, yourVideos } from "@/lib/videos";
 import { PlaylistShelf, ThemeShelf, VideoShelf } from "@/components/Discover";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
+import { newDay } from "@/lib/refresh";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { Lazy } from "@/components/Lazy";
 import { MadeForYou } from "@/components/MadeForYou";
 import { MoodCover } from "@/components/MoodPage";
@@ -18,6 +21,7 @@ import { BigAlbumCard, ErrorNote, GenreShelf, PageHeader, Section, Shelf, Skelet
 
 export default function Home() {
   // For You: new + trending from the artists you listen to, rebuilt once a day (lib/forYou.ts)
+  useEffect(() => void newDay(), []);
   const forYou = useData("for-you", () => loadForYou(useLibrary.getState()));
   const albums = { data: forYou.data?.albums, error: forYou.error };
   const songs = { data: forYou.data?.trending, error: forYou.error };
@@ -43,6 +47,7 @@ export default function Home() {
 
   return (
     <>
+      <PullToRefresh />
       <PageHeader title="Home" />
 
       {show.homeTopPicks && !albums.error && (

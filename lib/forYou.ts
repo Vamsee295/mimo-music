@@ -17,13 +17,13 @@ const mainArtist = (a: string) => a.split(/,|&/)[0].trim();
 type LibLike = { followed?: { id: string }[]; playLog: PlayLog; playMeta: Record<string, Track>; liked: Track[]; songs: Track[] };
 
 /** Pure (tested in forYou.check.ts): artist ids, best first. */
-export function pickArtists(lib: LibLike, today = dayOf(), max = 6): string[] {
+export function pickArtists(lib: LibLike, today = dayOf(), max = 12): string[] {
   const idOf = (name: string) =>
     Object.values(lib.playMeta).find((t) => mainArtist(t.artist) === name && t.artistId)?.artistId ??
     [...lib.liked, ...lib.songs].find((t) => mainArtist(t.artist) === name && t.artistId)?.artistId;
   const out: string[] = [];
   const add = (id?: string) => id && !out.includes(id) && out.length < max && out.push(id);
-  for (const a of (lib.followed ?? []).slice(0, 4)) add(a.id); // the artists you follow come first
+  for (const a of (lib.followed ?? []).slice(0, 8)) add(a.id); // the artists you follow come first
   for (const a of replay(lib.playLog, lib.playMeta, today - 29).artists) add(idOf(a.name));
   for (const a of replay(lib.playLog, lib.playMeta, 0).artists) add(idOf(a.name));
   const saved = new Map<string, number>();
@@ -92,7 +92,7 @@ export function mixAlbums(perArtist: Album[][], chart: Album[], now = Date.now()
 
 export type ForYou = { day: number; artists: string[]; newForYou: Track[]; trending: Track[]; albums: Album[] };
 
-const KEY = "for-you-v2"; // v2: Trending no longer repeats New for You
+const KEY = "for-you-v3"; // v2: Trending no longer repeats New for You · v3: 12 artists
 const read = (): ForYou | null => {
   try {
     return JSON.parse(localStorage.getItem(KEY) ?? "null");
@@ -101,23 +101,30 @@ const read = (): ForYou | null => {
   }
 };
 
-/** Today's For You. Built once a day (and when your top artists change); a failed lookup just adds less. */
-export async function loadForYou(lib: LibLike): Promise<ForYou> {
+/** Today's For You. Built once a day (when your top artists change, or `fresh`). A failed lookup or two just adds less;
+ *  with more than that it isn't worth replacing the list you have. */
+export async function loadForYou(lib: LibLike, fresh = false): Promise<ForYou> {
   const artists = pickArtists(lib);
   const today = dayOf();
   const saved = read();
-  if (saved && saved.day === today && saved.artists.slice(0, 3).join() === artists.slice(0, 3).join() && (saved.trending.length || saved.newForYou.length)) return saved;
+  if (!fresh && saved && saved.day === today && saved.artists.slice(0, 3).join() === artists.slice(0, 3).join() && (saved.trending.length || saved.newForYou.length)) return saved;
 
   const genres = pickGenres(lib);
   const inGenres = <T extends { genre?: string }>(x: T) => !genres.length || genres.includes(x.genre ?? "");
   const none = <T,>() => [] as T[];
+  let failed = 0;
   const [recent, hits, albums, chartSongs, chartAlbums] = await Promise.all([
-    Promise.all(artists.map((id) => recentSongs(id).catch(none<Track>))),
-    Promise.all(artists.map((id) => getArtist(id).then((a) => a.songs, none<Track>))),
-    Promise.all(artists.map((id) => recentAlbums(id).catch(none<Album>))),
+    Promise.all(artists.map((id) => recentSongs(id).catch(() => (failed++, none<Track>())))),
+    // hits and albums from the first six only: Apple allows so many requests a minute
+    Promise.all(artists.slice(0, 6).map((id) => getArtist(id).then((a) => a.songs, none<Track>))),
+    Promise.all(artists.slice(0, 6).map((id) => recentAlbums(id).catch(none<Album>))),
     topSongs(undefined, 100).then((ts) => ts.filter(inGenres), none<Track>),
     topAlbums(undefined, 50).then((as) => as.filter(inGenres), none<Album>),
   ]);
+  if (saved && failed > 2) {
+    if (fresh) throw new Error("offline");
+    return saved;
+  }
   const { newForYou, trending } = mixForYou(recent, hits, chartSongs);
   const result: ForYou = { day: today, artists, newForYou, trending, albums: mixAlbums(albums, chartAlbums) };
   if (!trending.length && !newForYou.length) throw new Error("offline"); // nothing at all: let the page show "couldn't load"

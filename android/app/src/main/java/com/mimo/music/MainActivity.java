@@ -28,6 +28,8 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         rebuilding = false;
         holdLaunchScreen(splash);
+        // pulling past the end stretched the whole screen, tab bar and player included
+        getBridge().getWebView().setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
         // Android 13+: ask once to show the "Now playing" notification (music plays either way)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

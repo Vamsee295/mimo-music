@@ -81,6 +81,8 @@ const settings = () => useLibrary.getState().settings;
 
 // ponytail: in-memory promise cache, lives for the app session; add TTL if data goes stale in long sessions
 const cache = new Map<string, Promise<unknown>>();
+/** Drop everything loaded so far, so the next look asks Apple again (lib/refresh.ts). */
+export const forgetCatalogue = () => cache.clear();
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Apple rate-limits the iTunes API per IP (roughly 20 calls a minute). Over the limit it answers without CORS

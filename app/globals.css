@@ -507,7 +507,7 @@ a {
 /* the launch screen is exempt here too: it always plays (owner's choice). So is Replay's time bar: it's the story's
    clock (the next slide comes when it's full), and without it the story looked stuck on its first slide */
 /* The tab bar is exempt too (owner's choice): its highlight slides from tab to tab. Android's own setting still stops it */
-.reduce-motion *:not(.splash, .splash *, .story-bar, .tab-bar *),
+.reduce-motion *:not(.splash, .splash *, .story-bar, .tab-bar *, .pull-spin),
 .reduce-motion *:not(.splash *)::before {
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important; /* a loop at 1ms would flicker */

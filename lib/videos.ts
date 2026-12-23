@@ -7,13 +7,13 @@ const DAY = 864e5;
 const KEY = "video-chart-v1";
 
 /** Popular in your country today (YouTube, one cheap request a day, kept on the device). Empty without a key. */
-export async function chartVideos(): Promise<Video[]> {
+export async function chartVideos(fresh = false): Promise<Video[]> {
   const key = ytKey();
   if (!key) return [];
   const { country } = useLibrary.getState().settings;
   try {
     const old = JSON.parse(localStorage.getItem(KEY) ?? "null") as { at: number; country: string; list: Video[] } | null;
-    if (old?.country === country && Date.now() - old.at < DAY && old.list.length) return old.list;
+    if (!fresh && old?.country === country && Date.now() - old.at < DAY && old.list.length) return old.list;
   } catch {} // unreadable: ask again
   const list = await popularVideos(key, country);
   try {
