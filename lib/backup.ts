@@ -3,6 +3,7 @@
 import type { Track } from "./store";
 import type { Album } from "./api";
 import type { MonthStats, Playlist, Settings } from "./library";
+import type { PlayLog } from "./replay";
 
 export type Backup = {
   app: "mimo";
@@ -16,6 +17,10 @@ export type Backup = {
   history: Track[];
   listening: Record<string, MonthStats>;
   settings: Partial<Settings>;
+  /** what Replay is made of (files from before December 2026 don't have it) */
+  playLog?: PlayLog;
+  playMeta?: Record<string, Track>;
+  listenDays?: Record<string, MonthStats>;
 };
 
 type LibraryLike = Omit<Backup, "app" | "version" | "exported" | "settings"> & { settings: Settings };
@@ -35,6 +40,9 @@ export function makeBackup(lib: LibraryLike): Backup {
     playlists: lib.playlists,
     history: lib.history,
     listening: lib.listening,
+    playLog: lib.playLog,
+    playMeta: lib.playMeta,
+    listenDays: lib.listenDays,
     settings,
   };
 }
@@ -100,15 +108,20 @@ export function readBackup(text: string): Omit<Backup, "app" | "version" | "expo
       if (typeof v === type) (settings as Record<string, unknown>)[k] = v;
     }
   }
-  const listening: Record<string, MonthStats> = {};
-  if (isObj(raw.listening)) {
-    for (const [month, m] of Object.entries(raw.listening)) {
-      if (/^\d{4}-\d{2}$/.test(month) && isObj(m) && typeof m.seconds === "number" && isObj(m.artists)) {
+  const stats = (v: unknown, key: RegExp) => {
+    const out: Record<string, MonthStats> = {};
+    for (const [k, m] of Object.entries(isObj(v) ? v : {})) {
+      if (key.test(k) && isObj(m) && typeof m.seconds === "number" && isObj(m.artists)) {
         const artists = Object.fromEntries(Object.entries(m.artists).filter(([, s]) => typeof s === "number")) as Record<string, number>;
-        listening[month] = { seconds: m.seconds, artists };
+        out[k] = { seconds: m.seconds, artists };
       }
     }
-  }
+    return out;
+  };
+  const listening = stats(raw.listening, /^\d{4}-\d{2}$/);
+  // Replay's plays: only entries whose song came along too
+  const playMeta = Object.fromEntries(tracks(isObj(raw.playMeta) ? Object.values(raw.playMeta) : []).map((t) => [t.id, t]));
+  const playLog = (Array.isArray(raw.playLog) ? raw.playLog : []).filter((e): e is PlayLog[number] => Array.isArray(e) && str(e[0]) && Object.hasOwn(playMeta, e[0]) && e.length > 1 && e.length < 5 && e.slice(1).every((n) => Number.isFinite(n))).slice(-4000);
   const playlists = raw.playlists.filter(isPlaylist).map((p) => ({
     id: p.id,
     name: p.name,
@@ -126,5 +139,6 @@ export function readBackup(text: string): Omit<Backup, "app" | "version" | "expo
     history: tracks(raw.history).slice(0, 100),
     listening,
     settings,
+    ...(Array.isArray(raw.playLog) ? { playLog, playMeta, listenDays: stats(raw.listenDays, /^\d+$/) } : {}),
   };
 }

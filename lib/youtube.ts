@@ -46,9 +46,8 @@ const write = (c: Record<string, string | null>) => {
 };
 
 export const forgetVideo = (trackId: string) => {
-  const c = read();
-  c[trackId] = null;
-  write(c);
+  write({ ...read(), [trackId]: null });
+  mark(FIT, trackId); // final: don't look it up again
 };
 
 export class QuotaError extends Error {}
@@ -88,7 +87,7 @@ export const isoSeconds = (iso = "") => {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
 };
 
-export type Candidate = { id: string; title: string; channel: string; seconds: number };
+export type Candidate = { id: string; title: string; channel: string; seconds: number; description?: string };
 
 /** Prefer the version that sounds like the album: the artist's official "Topic" audio whose
  *  length matches; avoid film video songs, teasers and shorts (different intro/length). */
@@ -129,6 +128,9 @@ const words = (s: string) =>
 export function titleMatch(songTitle: string, videoTitle: string): number {
   const want = [...new Set(words(songTitle))];
   if (!want.length) return 1; // nothing to compare (e.g. a title in another script): don't judge by words
+  // Indian titles are spaced differently everywhere: "Poo Vaasam" / "Poovaasam", "Kathakaadhey" / "Katha Kaadhey"
+  const joined = words(songTitle).join("");
+  if (joined.length > 5 && words(videoTitle.replace(/[-–—|:([\])]/g, " ")).join("").includes(joined)) return 1;
   const have = new Set(words(videoTitle).concat(words(videoTitle.replace(/^.*?[-–—|:]\s+/, "")))); // also "Artist - Song" forms
   return want.filter((w) => have.has(w)).length / want.length;
 }
@@ -141,43 +143,72 @@ export const lengthClose = (videoSeconds: number, albumSeconds: number) =>
 export const lengthOff = (videoSeconds: number, albumSeconds: number) =>
   videoSeconds > 0 && albumSeconds > 0 && !lengthClose(videoSeconds, albumSeconds);
 
-type Song = { title: string; duration: number };
+type Song = { title: string; duration: number; artist?: string; album?: string; genre?: string };
+
+const LANGS = ["tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"];
+const langsIn = (s: string) => LANGS.filter((l) => new RegExp(`\\b${l}\\b`, "i").test(s));
+// a changed or live recording: never what an album track sounds like, unless the song itself says so
+const ALTERED = [/\b[3-9]d\b/i, /bass.?boost/i, /slowed|reverb/i, /\bre-?mix|\bmix\b/i, /mash.?up/i, /night.?core|sped.?up/i, /karaoke|instrumental/i, /lo-?fi|chill flip/i, /\blive\b|performance|audio launch|concert/i, /\bcover\b|reaction/i, /extended/i, /unplugged|acoustic/i, /ringtone|whatsapp|status/i, /teaser|promo\b|glimpse|trailer|#shorts/i, /jukebox/i];
+const tokens = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w.length > 3);
+
+/** Could this video be THIS recording? No: another language's version, a remix / 8D / live cut, a different song of
+ *  the same film ("Vikram" is in every song title of that film), or nothing that names its artist or album. */
+export function fits(t: Song, c: Candidate): boolean {
+  if (titleMatch(t.title, c.title) < 0.6) return false;
+  // the label's own upload carries the song's exact name, so a film's name in brackets isn't a match
+  if (/ - Topic$/i.test(c.channel) && titleMatch(t.title, c.title.replace(/[([]\s*from\b.*$/i, "")) < 0.6) return false;
+  if (ALTERED.some((re) => re.test(c.title) && !re.test(t.title))) return false;
+  const said = langsIn(`${t.title} ${t.album ?? ""}`);
+  const mine = said.length ? said : langsIn(t.genre ?? "");
+  const theirs = langsIn(c.title);
+  if (mine.length && theirs.length && !theirs.some((l) => mine.includes(l))) return false;
+  if (!t.artist) return true;
+  const about = `${c.title} ${c.channel} ${c.description ?? ""}`.toLowerCase().normalize("NFKD"); // "@SaiAbhyankkar" counts too
+  const film = (t.album ?? "").replace(/\b(original|motion|picture|soundtrack|single|from|feat|songs?|music)\b/gi, "");
+  const own = tokens(t.title.split(/[([]/)[0]); // the song's own words prove nothing about who made it
+  const names = [...tokens(t.artist), ...tokens(film)].filter((w) => !LANGS.includes(w) && !own.includes(w));
+  return !names.length || names.some((w) => about.includes(w));
+}
 
 /** The best video for the song out of every result so far (pure, tested).
- *  1. the same recording: length close AND the title words match → best by pickBest's scoring;
+ *  1. the same recording: it fits and the length is close → best by pickBest's scoring;
  *  2. otherwise the same song in another cut (title clearly matches, length within 50%): better than silence;
  *  3. otherwise null → "not on YouTube", never a different song. */
 export function choose(t: Song, results: Candidate[]): Candidate | null {
-  const close = results.filter((c) => lengthClose(c.seconds, t.duration) && titleMatch(t.title, c.title) >= 0.6);
+  const right = results.filter((c) => fits(t, c));
+  const close = right.filter((c) => lengthClose(c.seconds, t.duration));
   if (close.length) return pickBest(close, t.duration);
-  const near = results.filter((c) => Math.abs(c.seconds - t.duration) <= t.duration * 0.5 && titleMatch(t.title, c.title) >= 0.8);
+  const near = right.filter((c) => Math.abs(c.seconds - t.duration) <= t.duration * 0.5 && titleMatch(t.title, c.title) >= 0.8);
   return pickBest(near, t.duration);
 }
 
 /** Songs a match was already double-checked for while playing, so each is re-searched at most once ever. */
 const CHECKED = "yt-checked-v1";
-const readChecked = (): string[] => {
+/** Songs whose saved match passed (or was picked by) `fits`. Matches from before that rule are looked at once more. */
+const FIT = "yt-fit-v1";
+const marked = (list: string): string[] => {
   try {
-    return JSON.parse(localStorage.getItem(CHECKED) ?? "[]") ?? [];
+    return JSON.parse(localStorage.getItem(list) ?? "[]") ?? [];
   } catch {
     return [];
   }
 };
-export const wasChecked = (trackId: string) => readChecked().includes(trackId);
-export const markChecked = (trackId: string) => {
+const mark = (list: string, trackId: string) => {
   try {
-    localStorage.setItem(CHECKED, JSON.stringify([...new Set([...readChecked(), trackId])].slice(-3000)));
+    localStorage.setItem(list, JSON.stringify([...new Set([...marked(list), trackId])].slice(-3000)));
   } catch {
     /* storage full: it may be checked again */
   }
 };
+export const wasChecked = (trackId: string) => marked(CHECKED).includes(trackId);
+export const markChecked = (trackId: string) => mark(CHECKED, trackId);
 
 /** One search (100 units) + one length lookup (1 unit) per song, ever: cached on the device. If nothing from the
  *  first search is the same recording, a second search ("… audio") is made before settling for another cut.
  *  `exclude` + `force`: look again for a song whose current match turned out wrong. */
 export async function findVideo(t: Track, key: string, opts: { exclude?: string[]; force?: boolean } = {}): Promise<string | null> {
-  const c = read();
-  if (!opts.force && t.id in c) return c[t.id];
+  const had = read()[t.id]; // undefined = never looked up · null = nothing found
+  if (!opts.force && had !== undefined && marked(FIT).includes(t.id)) return had;
   const skip = new Set(opts.exclude ?? []);
   const base = cleanTitle(t.title);
   const artist = t.artist.split(/,|&/)[0].trim();
@@ -189,36 +220,63 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
     if (!r.ok) throw new Error(j.error?.message ?? `YouTube API ${r.status}`);
     return j;
   };
-  const search = async (q: string): Promise<Candidate[]> => {
-    const found = await call<{ items?: { id?: { videoId?: string } }[] }>(
-      `https://www.googleapis.com/youtube/v3/search?part=id&type=video&maxResults=8&videoEmbeddable=true&videoCategoryId=10&q=${encodeURIComponent(q)}${k}`,
-    );
-    const ids = (found.items ?? []).map((i) => i.id?.videoId).filter((x): x is string => !!x && !skip.has(x));
+  const details = async (ids: string[]): Promise<Candidate[]> => {
     if (!ids.length) return [];
-    const info = await call<{ items?: { id: string; snippet?: { title?: string; channelTitle?: string }; contentDetails?: { duration?: string } }[] }>(
+    const info = await call<{ items?: { id: string; snippet?: { title?: string; channelTitle?: string; description?: string }; contentDetails?: { duration?: string } }[] }>(
       `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${ids.join(",")}${k}`,
     );
     return (info.items ?? []).map((v) => ({
       id: v.id,
       title: v.snippet?.title ?? "",
       channel: v.snippet?.channelTitle ?? "",
+      description: v.snippet?.description,
       seconds: isoSeconds(v.contentDetails?.duration),
     }));
   };
-  const results = await search(`${base} ${artist}`);
+  const search = async (q: string, anyCategory = false): Promise<Candidate[]> => {
+    const found = await call<{ items?: { id?: { videoId?: string } }[] }>(
+      `https://www.googleapis.com/youtube/v3/search?part=id&type=video&maxResults=8&videoEmbeddable=true${anyCategory ? "" : "&videoCategoryId=10"}&q=${encodeURIComponent(q)}${k}`,
+    );
+    const ids = (found.items ?? []).map((i) => i.id?.videoId).filter((x): x is string => !!x && !skip.has(x));
+    return details(ids);
+  };
+  // A match saved before `fits` existed may be another version of the song: one cheap look (1 unit) at what it really
+  // is. If it's wrong, search again; if that fails or finds nothing, keep it as long as it's at least the same song.
+  let keep: string | null = null;
+  if (!opts.force && had) {
+    let v: Candidate | undefined;
+    try {
+      [v] = await details([had]);
+    } catch {
+      return had; // offline or out of quota: today it plays as it always did
+    }
+    if (v && fits(t, v)) {
+      mark(FIT, t.id);
+      return had;
+    }
+    if (v && titleMatch(t.title, v.title) >= 0.6) keep = had;
+    skip.add(had);
+  }
+  let results: Candidate[];
+  try {
+    results = await search(`${base} ${artist}`);
+  } catch (e) {
+    if (keep) return keep;
+    throw e;
+  }
   let pick = choose(t, results);
   // not the same recording yet (or only another cut): one more search with different words before settling
   if (!pick || !lengthClose(pick.seconds, t.duration)) {
-    const more = await search(`${base} ${artist} audio`).catch(() => []);
+    const more = await search(`${base} ${artist} audio`, true).catch(() => []);
     pick = choose(t, [...results, ...more]) ?? pick;
   }
   // a re-search for a song that already has a match: only the same recording (length close) is worth switching to,
   // and finding nothing must never erase the match that is working
   if (opts.force && pick && !lengthClose(pick.seconds, t.duration)) pick = null;
-  const id = pick?.id ?? null;
+  const id = pick?.id ?? keep;
   if (id || !opts.force) {
-    c[t.id] = id;
-    write(c);
+    write({ ...read(), [t.id]: id }); // read again: another song may have been saved while this one was looked up
+    mark(FIT, t.id);
   }
   return id;
 }

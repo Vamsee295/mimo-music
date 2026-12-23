@@ -6,7 +6,7 @@ import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 import { useData } from "@/lib/useData";
 import { artistPhotos } from "@/lib/artistPhoto";
 import { useLibrary } from "@/lib/library";
-import { dayDate, heardSeconds, hm, listenedMinutes, rangeStart, replay } from "@/lib/replay";
+import { dayDate, hm, listened } from "@/lib/replay";
 import { cleanTitle } from "@/lib/extras";
 import { Shelf } from "./ui";
 
@@ -40,23 +40,21 @@ function Card({ label, value, sub, art, corner }: { label: string; value: string
 }
 
 export function ListeningCards() {
-  const log = useLibrary((s) => s.playLog);
-  const meta = useLibrary((s) => s.playMeta);
-  const listening = useLibrary((s) => s.listening);
-  const all = replay(log, meta, 0);
-  const month = replay(log, meta, rangeStart("month"));
+  const lib = useLibrary();
+  const all = listened(lib, "all");
+  const month = listened(lib, "month");
   const artist = all.artists[0];
   const photo = useData(artist ? `photo:${artist.name}` : null, () => artistPhotos(artist.name)).data;
   if (!all.plays) return null;
   const song = all.songs[0];
-  const since = dayDate(log[0][1]).toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  const since = dayDate(lib.playLog[0][1]).toLocaleDateString(undefined, { month: "long", year: "numeric" });
   return (
     <section aria-label="Your listening" className="mb-6">
       <Shelf>
-        <Card label="Time listened" value={hm(listenedMinutes(all, heardSeconds(listening, "all")))} sub={`Since ${since}`} corner={/* a picture, not the vector: drawing its curves for the first time froze a phone for 0.13 s */ <img src="/mark.png" alt="" className="size-8" />} />
+        <Card label="Time listened" value={hm(all.minutes)} sub={`Since ${since}`} corner={/* a picture, not the vector: drawing its curves for the first time froze a phone for 0.13 s */ <img src="/mark.png" alt="" className="size-8" />} />
         <Card label="Your top song" value={cleanTitle(song.track.title)} sub={`${song.track.artist} · ${plays(song.n)}`} art={song.track.art} />
         <Card label="Your top artist" value={artist.name} sub={plays(artist.n)} art={photo?.small ?? all.songs.find((s) => s.track.artist.startsWith(artist.name))?.track.art} />
-        {month.plays > 0 && <Card label="This month" value={hm(listenedMinutes(month, heardSeconds(listening, "month")))} sub={`${plays(month.plays)} · ${month.artists.length} ${month.artists.length === 1 ? "artist" : "artists"}`} art={month.songs[0].track.art} />}
+        {month.plays > 0 && <Card label="This month" value={hm(month.minutes)} sub={`${plays(month.plays)} · ${month.artists.length} ${month.artists.length === 1 ? "artist" : "artists"}`} art={month.songs[0].track.art} />}
       </Shelf>
     </section>
   );

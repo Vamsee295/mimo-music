@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { monthKey, useLibrary, type MonthStats } from "@/lib/library";
+import { hm, listened } from "@/lib/replay";
 import { Avatar } from "@/components/Nav";
 import { Icon } from "@/components/Icon";
 import { PageHeader } from "@/components/ui";
@@ -12,10 +13,9 @@ import { saveTextFile } from "@/lib/native";
 
 export default function AccountPage() {
   const lib = useLibrary();
-  const top = Object.entries(lib.plays)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, 5);
-  const max = top[0]?.[1] ?? 1;
+  const all = listened(lib, "all"); // the same numbers as Replay → All time
+  const top = all.artists.slice(0, 5);
+  const max = top[0]?.n ?? 1;
 
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -36,7 +36,7 @@ export default function AccountPage() {
   };
 
   const stats = [
-    ["Songs played", lib.history.length],
+    ["Plays", all.plays],
     ["Loved", lib.liked.length],
     ["Albums", lib.albums.length],
     ["Playlists", lib.playlists.length],
@@ -73,7 +73,7 @@ export default function AccountPage() {
       <h2 className="font-bold tracking-tight mb-4 text-[24px]">Your Top Artists</h2>
       {top.length ? (
         <ol className="mb-8 space-y-2">
-          {top.map(([artist, n], i) => (
+          {top.map(({ name: artist, n }, i) => (
             <li key={artist} className="flex items-center gap-3">
               <span className="w-5 text-right text-sm text-ink/40">{i + 1}</span>
               <div className="flex-1">
@@ -133,13 +133,8 @@ export default function AccountPage() {
   );
 }
 
-/** 3h 05m · 42m · 35s */
-const dur = (sec: number) => {
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  if (h) return `${h}h ${String(m).padStart(2, "0")}m`;
-  return m ? `${m}m` : `${Math.round(sec)}s`; // under a minute: show seconds, not "0m"
-};
+/** Written like Replay ("9h 5m", "42 min"); under a minute it shows seconds, not "0 min". */
+const dur = (sec: number) => (sec < 60 ? `${Math.floor(sec)} sec` : hm(Math.floor(sec / 60)));
 const monthName = (k: string, style: "long" | "short" = "long") => {
   const [y, m] = k.split("-").map(Number);
   return new Date(y, m - 1, 1).toLocaleDateString("en", { month: style, year: "numeric" });
@@ -171,7 +166,7 @@ function ListeningTime({ listening }: { listening: Record<string, MonthStats> })
             <p className="font-semibold text-[14px] text-ink/60">{monthName(thisKey)}</p>
             <p className="font-bold tracking-tight text-[34px] leading-none md:text-[44px]">{dur(secs)}</p>
             <p className="mt-2 text-sm text-ink/60">
-              {Math.floor(secs / 60).toLocaleString()} min {Math.round(secs % 60)} sec this month
+              {Math.floor(secs / 60).toLocaleString()} min {Math.floor(secs % 60)} sec this month
               {change !== null && (
                 <span className={`ml-2 font-semibold ${change >= 0 ? "text-note" : "text-accent"}`}>
                   {change >= 0 ? "▲" : "▼"} {Math.abs(change)}% vs {monthName(lastKey, "short").split(" ")[0]}

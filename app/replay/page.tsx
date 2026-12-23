@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useLibrary } from "@/lib/library";
-import { RANGES, heardSeconds, hm, listenedMinutes, rangeStart, replay, type Range } from "@/lib/replay";
+import { RANGES, hm, listened, type Range } from "@/lib/replay";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { Icon } from "@/components/Icon";
 import { PageTint } from "@/components/PageTint";
@@ -20,15 +20,11 @@ const SHORT: Record<Range, string> = { week: "Week", month: "Month", year: "Year
 const plays = (n: number) => `${n} ${n === 1 ? "play" : "plays"}`;
 
 export default function ReplayPage() {
-  const log = useLibrary((s) => s.playLog);
-  const meta = useLibrary((s) => s.playMeta);
-  const listening = useLibrary((s) => s.listening);
+  const lib = useLibrary();
+  const meta = lib.playMeta;
   const [range, setRange] = useState<Range>("month");
   const [open, setOpen] = useState(false);
-  const counted = replay(log, meta, rangeStart(range));
-  // Minutes: every second you listened (skips too), the same total Account shows. The play log only has songs that
-  // played 30s+, so on its own it came out lower. (This week: only the play log has days.)
-  const data = { ...counted, minutes: listenedMinutes(counted, heardSeconds(listening, range)) };
+  const data = listened(lib, range);
   const songs = data.songs.slice(0, 25);
   const artists = data.artists.slice(0, 10);
   const label = RANGES.find((r) => r[0] === range)![1];

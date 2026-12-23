@@ -91,3 +91,47 @@ assert.equal(choose(song, [cand("long", "Gaali Vaaluga Full Movie Scene", 400)])
 // nothing found
 assert.equal(choose(song, []), null);
 console.log("match checks ok");
+
+// ── the right RECORDING (real wrong picks found on a phone, December 2026) ─────────────────────────────────
+import { findVideo, fits } from "./youtube";
+const vikram = { title: "Vikram (Title Track)", artist: "Anirudh Ravichander", album: "Vikram (Original Motion Picture Soundtrack)", genre: "Tamil", duration: 219 };
+const topic = "Anirudh Ravichander - Topic";
+assert.equal(fits(vikram, cand("hi", "Vikram Title Track (Hindi)", 219, topic)), false, "another language's version");
+assert.equal(fits(vikram, cand("pp", 'Pathala Pathala (From "Vikram")', 212, topic)), false, "another song of the same film");
+assert.equal(fits(vikram, cand("ok", "VIKRAM Title Track Lyric | Kamal Haasan | Anirudh", 218, "Sony Music South")), true);
+const senji = { title: "Senjitaley", artist: "Anirudh Ravichander", album: "Remo", genre: "Tamil", duration: 251 };
+for (const bad of ["Senjitaley - BASS BOOSTED AUDIO | Remo | Anirudh", "Senjitaley 8D AUDIO | Anirudh", "Senjitaley (Slowed + Reverb) Anirudh", "Senjitaley Live Performance Anirudh"])
+  assert.equal(fits(senji, cand("x", bad, 251)), false, bad);
+assert.equal(fits({ ...senji, title: "Senjitaley (Lofi Flip)" }, cand("x", "Senjitaley Lofi Flip | Anirudh", 251)), true, "a remix is right when the song IS the remix");
+assert.equal(fits(senji, cand("x", "Senjitaley", 251, "Some Other Singer")), false, "nothing names the artist or the film");
+assert.equal(fits({ title: "Radhimaa", artist: "Sai Abhyankkar", duration: 260 }, cand("x", "@SaiAbhyankkar - Radhimaa Music Video", 262)), true, "artist written as one word");
+assert.equal(titleMatch("Poo Vaasam", "Poovaasam"), 1, "spacing differs");
+
+// a match saved by the old rules is looked at once: right → kept for 1 unit, wrong → replaced, search down → still plays
+const store = new Map<string, string>();
+Object.assign(globalThis, { localStorage: { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) } });
+const videosDb: Record<string, [string, string, string]> = { hindi: ["Vikram Title Track (Hindi)", topic, "PT3M39S"], tamil: ["Vikram Title Track Lyric | Anirudh", "Sony Music South", "PT3M38S"] };
+let calls: string[] = [];
+let searchDown = false;
+globalThis.fetch = (async (u: string) => {
+  const url = new URL(u);
+  const search = url.pathname.endsWith("/search");
+  calls.push(search ? "search" : "videos");
+  if (search && searchDown) return new Response(JSON.stringify({ error: { errors: [{ reason: "quotaExceeded" }] } }), { status: 403 });
+  const items = search ? Object.keys(videosDb).map((videoId) => ({ id: { videoId } })) : url.searchParams.get("id")!.split(",").map((id) => ({ id, snippet: { title: videosDb[id][0], channelTitle: videosDb[id][1] }, contentDetails: { duration: videosDb[id][2] } }));
+  return new Response(JSON.stringify({ items }));
+}) as typeof fetch;
+const full = { ...vikram, id: "v1", artistId: "", albumId: "", art: "", src: "", explicit: false };
+void (async () => {
+  store.set("yt-ids-v3", JSON.stringify({ v1: "hindi", v2: "tamil" }));
+  searchDown = true;
+  assert.equal(await findVideo(full, "k"), "hindi", "no quota left: plays as before");
+  searchDown = false;
+  assert.equal(await findVideo(full, "k"), "tamil", "the wrong version is replaced");
+  calls = [];
+  assert.equal(await findVideo(full, "k"), "tamil");
+  assert.deepEqual(calls, [], "and then it's settled");
+  assert.equal(await findVideo({ ...full, id: "v2" }, "k"), "tamil");
+  assert.deepEqual(calls, ["videos"], "a right match costs one cheap look, no search");
+  console.log("right recording ok");
+})();

@@ -30,18 +30,32 @@ export function rangeStart(range: Range, now = new Date()): number {
   return 0;
 }
 
-/** Seconds heard in the period from the monthly listening totals (lib/library `listening`: every second that played,
- *  skips included; the same numbers Account shows). Weeks aren't kept there → null. */
-export function heardSeconds(listening: Record<string, { seconds: number }>, range: Range, now = new Date()): number | null {
+type Heard = { seconds: number; artists: Record<string, number> };
+
+/** Every second heard in the period, skips included: from the monthly totals (lib/library `listening`), and for the
+ *  week from the daily ones (`listenDays`, kept since December 2026). */
+export function heardIn(listening: Record<string, Heard>, days: Record<string, Heard>, range: Range, now = new Date()): Heard {
   const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  const keys = Object.keys(listening);
-  if (range === "week") return null;
-  const pick = range === "month" ? keys.filter((k) => k === ym) : range === "year" ? keys.filter((k) => k.startsWith(`${now.getFullYear()}-`)) : keys;
-  return pick.reduce((n, k) => n + listening[k].seconds, 0);
+  const from = rangeStart("week", now);
+  const parts =
+    range === "week"
+      ? Object.keys(days).filter((d) => Number(d) >= from).map((d) => days[d])
+      : Object.keys(listening).filter((k) => range === "all" || (range === "month" ? k === ym : k.startsWith(`${now.getFullYear()}-`))).map((k) => listening[k]);
+  const artists: Record<string, number> = {};
+  for (const p of parts) for (const [a, s] of Object.entries(p.artists)) artists[a] = (artists[a] ?? 0) + s;
+  return { seconds: parts.reduce((n, p) => n + p.seconds, 0), artists };
+}
+
+/** What Replay, Library's cards and Account all show, worked out in one place so they always agree: plays from the
+ *  play log, time from every second heard. */
+export function listened(lib: { playLog: PlayLog; playMeta: Record<string, Track>; listening: Record<string, Heard>; listenDays: Record<string, Heard> }, range: Range, now = new Date()) {
+  const d = replay(lib.playLog, lib.playMeta, rangeStart(range, now));
+  const heard = heardIn(lib.listening, lib.listenDays, range, now);
+  return { ...d, minutes: listenedMinutes(d, heard.seconds), artists: d.artists.map((a) => ({ ...a, minutes: listenedMinutes(a, heard.artists[a.name] ?? 0) })) };
 }
 
 /** Minutes to show: every second heard when that's known, never less than the plays that counted add up to. */
-export const listenedMinutes = (counted: { minutes: number }, heard: number | null) => Math.max(counted.minutes, Math.floor((heard ?? 0) / 60));
+export const listenedMinutes = (counted: { minutes: number }, heard: number) => Math.max(counted.minutes, Math.floor(heard / 60));
 
 /** Minutes as people read them: "45 min" under an hour, then "7h 28m" (448 min was hard to picture). */
 export const hm = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? ` ${min % 60}m` : ""}`);
@@ -78,10 +92,10 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
   const top = <K,>(m: Map<K, number>) => [...m.entries()].reverse().sort((a, b) => b[1] - a[1]);
   return {
     plays,
-    minutes: Math.round(seconds / 60),
+    minutes: Math.floor(seconds / 60), // whole minutes, rounded down everywhere (Account does too)
     days: top(days), // [day number, plays], biggest day first
     hours, // plays per hour of the day (only plays recorded since hours are kept)
-    songs: top(songs).map(([id, n]) => ({ track: meta[id], n, minutes: Math.round((songSec.get(id) ?? 0) / 60) })),
-    artists: top(artists).map(([name, n]) => ({ name, n, minutes: Math.round((artistSec.get(name) ?? 0) / 60) })),
+    songs: top(songs).map(([id, n]) => ({ track: meta[id], n, minutes: Math.floor((songSec.get(id) ?? 0) / 60) })),
+    artists: top(artists).map(([name, n]) => ({ name, n, minutes: Math.floor((artistSec.get(name) ?? 0) / 60) })),
   };
 }

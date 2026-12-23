@@ -1,6 +1,6 @@
 "use client";
 // Replay as a story: one full-screen slide per fact, each in its own colour. It moves on by itself; tap the right side
-// for the next slide, the left for the one before, hold to pause, pull down to close. With Reduce Motion it waits for you.
+// for the next slide, the left for the one before, hold to pause, pull down to close.
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
@@ -136,7 +136,6 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
   const [at, setAt] = useState(0);
   const [held, setHeld] = useState(false); // finger down
   const [paused, setPaused] = useState(false); // the pause button
-  const [auto] = useState(() => !calm());
   const box = useRef<HTMLDivElement>(null);
   const press = useRef<{ x: number; y: number; t: number } | null>(null);
   const top = data.songs[0];
@@ -375,7 +374,7 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
             <span key={s.key} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/30">
               {i <= at && (
                 <span
-                  className={`block h-full origin-left rounded-full bg-white ${i === at && auto ? "story-bar" : ""}`}
+                  className={`block h-full origin-left rounded-full bg-white ${i === at ? "story-bar" : ""}`}
                   style={{ animationPlayState: held || paused ? "paused" : "running" }}
                   onAnimationEnd={() => at < last && go(1)}
                 />
@@ -385,11 +384,9 @@ export function ReplayStory({ data, range, onClose, onShare }: { data: Data; ran
         </div>
         <div className="relative z-10 mt-2 flex items-center">
           <p aria-live="polite" className="flex-1 text-[15px] font-semibold">Mimo Replay<span className="sr-only">, slide {at + 1} of {slides.length}</span></p>
-          {auto && (
-            <button onClick={() => setPaused(!paused)} aria-label={paused ? "Resume" : "Pause"} className="grid size-11 place-items-center rounded-full">
-              <Icon name={paused ? "play" : "pause"} className="size-5" />
-            </button>
-          )}
+          <button onClick={() => setPaused(!paused)} aria-label={paused ? "Resume" : "Pause"} className="grid size-11 place-items-center rounded-full">
+            <Icon name={paused ? "play" : "pause"} className="size-5" />
+          </button>
           {clips.length > 0 && (
             <button onClick={() => setSound(!sound)} aria-label={sound ? "Mute" : "Unmute"} className="grid size-11 place-items-center rounded-full">
               <Icon name={sound ? "volume" : "mute"} className="size-6" />

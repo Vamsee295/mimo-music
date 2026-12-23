@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useLibrary } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
+import { TabIcon, type TabIconName } from "./TabIcon";
 import { LogoMark } from "./Logo";
 import { initNative } from "@/lib/native";
 
@@ -25,7 +26,7 @@ const library: Item[] = [
   ["/library?tab=sleep", "Sleep Sounds", "moon"],
   ["/library?tab=artists", "Artists", "user"],
 ];
-const tabs: Item[] = [
+const tabs: [string, string, TabIconName][] = [
   ["/", "Home", "home"],
   ["/new", "Explore", "grid"],
   ["/library", "Library", "library"],
@@ -315,30 +316,36 @@ export function TabBar() {
   // the highlight moves the moment you tap, not once the page has arrived
   const [tapped, setTapped] = useState<{ from: string; to: number } | null>(null);
   if (tapped && tapped.from !== path) setTapped(null); // it has arrived
-  const at = tapped?.from === path ? tapped.to : here;
+  // pages without a tab (an album, Settings, Replay) keep the highlight on the tab you came from
+  const [last, setLast] = useState(0);
+  if (here >= 0 && here !== last) setLast(here);
+  const at = tapped?.from === path ? tapped.to : here < 0 ? last : here;
   return (
     <>
       <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] md:hidden" />
-      <nav aria-label="Tabs" className="glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 md:hidden">
+      <nav aria-label="Tabs" className="tab-bar glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 md:hidden">
         <div className="relative grid h-full grid-cols-5">
           <span
             aria-hidden
-            className="absolute inset-y-0 left-0 w-1/5 rounded-full bg-ink/15 transition-[transform,opacity] duration-[420ms] ease-[cubic-bezier(0.3,1.25,0.4,1)]"
-            style={{ transform: `translateX(${Math.max(0, at) * 100}%)`, opacity: at < 0 ? 0 : 1 }}
-          />
+            className="absolute inset-y-0 left-0 w-1/5 transition-transform duration-[420ms] ease-[cubic-bezier(0.77,0,0.175,1)]"
+            style={{ transform: `translateX(${at * 100}%)` }}
+          >
+            {/* it stretches a little on the way, like a drop */}
+            <span key={at} className="tab-drop block size-full rounded-full bg-ink/15" />
+          </span>
           {tabs.map(([href, label, icon], i) => (
             <Link
               key={href} // the five tabs are fetched ahead (no prefetch={false} here), so they open straight away
               href={href}
-              aria-current={i === at ? "page" : undefined}
+              aria-current={i === (tapped?.from === path ? tapped.to : here) ? "page" : undefined}
               onClick={() => {
                 if (i === at) return;
                 navigator.vibrate?.(8);
                 setTapped({ from: path, to: i });
               }}
-              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium transition-[color,scale] duration-200 ${i === at ? "text-ink" : "text-ink/60"}`}
+              className={`relative flex flex-col items-center justify-center gap-0.5 text-[10px] font-medium text-ink transition-[opacity,scale] duration-200 active:scale-95 ${i === at ? "" : "opacity-60"}`} // fades as one shape: a see-through colour showed the icon's inner edges
             >
-              <Icon name={icon} className={`size-6 transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.6,0.4,1)] ${i === at ? "scale-110" : ""}`} />
+              <TabIcon name={icon} on={i === at} className={`size-6 transition-transform duration-[420ms] ease-[cubic-bezier(0.3,1.6,0.4,1)] ${i === at ? "scale-110" : ""}`} />
               {label}
             </Link>
           ))}

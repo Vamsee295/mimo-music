@@ -284,6 +284,106 @@ a {
     transform: translate3d(0, 22px, 0);
   }
 }
+.tab-drop {
+  animation: tab-drop 0.42s ease-in-out;
+}
+@keyframes tab-drop {
+  50% {
+    transform: scale(1.22, 0.86);
+  }
+}
+/* tab icons (components/TabIcon.tsx): one short move each when their tab opens. Transform and opacity only, and
+   nothing waits for them: the page is already changing underneath. */
+.ti-on :is(path, g) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.ti-on .ti-house {
+  transform-origin: bottom;
+  animation: ti-house 0.46s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ti-on .ti-roof {
+  animation: ti-roof 0.46s cubic-bezier(0.77, 0, 0.175, 1);
+}
+.ti-on .ti-grid {
+  animation: ti-grid 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ti-on .ti-grid path {
+  animation: ti-tile 0.5s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ti-on .ti-sleeve {
+  animation: ti-sleeve 0.4s cubic-bezier(0.3, 1.6, 0.4, 1) 0.05s backwards;
+}
+.ti-on .ti-box {
+  transform-origin: bottom;
+  animation: ti-house 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ti-on .ti-lens {
+  animation: ti-lens 0.52s cubic-bezier(0.45, 0, 0.3, 1);
+}
+.ti-on .ti-dot {
+  animation: ti-dot 0.4s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.ti-on .ti-wave {
+  animation: ti-wave 0.4s cubic-bezier(0.23, 1, 0.32, 1) 0.07s backwards;
+}
+.ti-on .ti-late {
+  animation-delay: 0.15s;
+}
+/* the house dips as its roof lifts off, and the roof drops back on */
+@keyframes ti-house {
+  30% {
+    transform: scale(1.05, 0.86);
+  }
+}
+@keyframes ti-roof {
+  45% {
+    transform: translateY(-3.5px);
+  }
+}
+/* a quarter turn: four tiles look the same again when it stops */
+@keyframes ti-grid {
+  from {
+    transform: rotate(-90deg);
+  }
+}
+@keyframes ti-tile {
+  35% {
+    transform: scale(0.68);
+  }
+}
+/* the records spring up out of the box, one after the other */
+@keyframes ti-sleeve {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+/* the lens looks around once */
+@keyframes ti-lens {
+  25% {
+    transform: translate(-2px, 1.5px) rotate(-9deg);
+  }
+  50% {
+    transform: translate(0.5px, -2px) rotate(5deg);
+  }
+  75% {
+    transform: translate(2px, 0.5px) rotate(9deg);
+  }
+}
+/* sound goes out from the middle */
+@keyframes ti-dot {
+  30% {
+    transform: scale(1.9);
+  }
+}
+@keyframes ti-wave {
+  from {
+    opacity: 0;
+    transform: scale(0.62);
+  }
+}
+
 .morph {
   transform-box: fill-box;
   transform-origin: center;
@@ -404,8 +504,10 @@ a {
   }
 }
 
-/* the launch screen is exempt here too: it always plays (owner's choice) */
-.reduce-motion *:not(.splash, .splash *),
+/* the launch screen is exempt here too: it always plays (owner's choice). So is Replay's time bar: it's the story's
+   clock (the next slide comes when it's full), and without it the story looked stuck on its first slide */
+/* The tab bar is exempt too (owner's choice): its highlight slides from tab to tab. Android's own setting still stops it */
+.reduce-motion *:not(.splash, .splash *, .story-bar, .tab-bar *),
 .reduce-motion *:not(.splash *)::before {
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important; /* a loop at 1ms would flicker */
@@ -413,7 +515,7 @@ a {
 }
 @media (prefers-reduced-motion: reduce) {
   /* the launch screen is exempt: it always plays (owner's choice); Mimo's own Reduce Motion still stops it */
-  *:not(.splash, .splash *) {
+  *:not(.splash, .splash *, .story-bar) {
     animation-duration: 1ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;

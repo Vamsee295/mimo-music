@@ -147,6 +147,7 @@ export function PlayerBar() {
   const ytReady = useRef<Promise<YT.Player> | null>(null);
   const wantVideo = useRef<string | undefined>(undefined); // the YouTube video the CURRENT song should be playing
   const retry = useRef({ key: "", n: 0 }); // connection errors on this song so far
+  const blocked = useRef(""); // the song whose first video its owner blocks here; a second one was looked for
   const [retryTick, setRetryTick] = useState(0); // bumped when the network is back, to look the song up again
   const onScreen = useForeground(); // false while the Android app is in the background / screen off
 
@@ -257,8 +258,16 @@ export function PlayerBar() {
                 // 100 removed · 101/150 the owner blocks playback outside YouTube · 2 bad id: this song can't be
                 // played → remember that, skip it
                 if ([100, 101, 150, 2].includes(e.data)) {
-                  if (t) forgetVideo(t.id);
-                  setSrc({ key, why: "This song isn't available on YouTube — skipping.", fail: "skip" });
+                  const giveUp = () => {
+                    if (t) forgetVideo(t.id);
+                    if (keyRef.current === key) setSrc({ key, why: "This song isn't available on YouTube — skipping.", fail: "skip" });
+                  };
+                  // one upload is blocked, another usually isn't: look for a second one before giving the song up
+                  const bad = wantVideo.current;
+                  const k = ytKey();
+                  if (!t || !bad || !k || blocked.current === t.id) return giveUp();
+                  blocked.current = t.id;
+                  findVideo(t, k, { exclude: [bad], force: true }).then((id) => (id ? keyRef.current === key && setSrc({ key, yt: id }) : giveUp()), giveUp);
                   return;
                 }
                 // 5 and anything else is almost always the connection (weak mobile data), not the song. Try again
@@ -520,6 +529,12 @@ export function PlayerBar() {
         // of a shorter song), like Spotify — not skips, not songs that failed to load. Once per play (turn).
         const heard = heardRef.current;
         if (heard.key !== curKey) heardRef.current = { key: curKey, sec: 0, logged: false, extra: 0, track: cur };
+        // Repeat One: every time round is a play of its own (it used to count as one play, however long it looped)
+        const once = (mode === "yt" && yt.current?.getDuration?.()) || cur.duration;
+        if (heardRef.current.logged && once > 0 && heardRef.current.sec >= once && usePlayer.getState().repeat === "one") {
+          flush();
+          heardRef.current = { key: curKey, sec: 0, logged: false, extra: 0, track: cur };
+        }
         const h = heardRef.current;
         h.sec += gap;
         if (h.logged) h.extra += gap;

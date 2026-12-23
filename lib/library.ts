@@ -83,6 +83,8 @@ type State = {
   plays: Record<string, number>; // artist → play count, for Account stats
   /** listening time per calendar month ("2026-11"): total seconds + seconds per artist. Old months are kept. */
   listening: Record<string, MonthStats>;
+  /** the same per day (day number, lib/replay dayOf) for the last two weeks: Replay's "This week" */
+  listenDays: Record<string, MonthStats>;
   settings: Settings;
   /** Library items kept at the top (keys like "playlist:<id>", "album:<id>", "artist:<id>") */
   pinned: string[];
@@ -136,6 +138,7 @@ const initial: State = {
   hiddenArtists: [],
   downloads: [],
   playLog: [],
+  listenDays: {},
   playMeta: {},
   taste: { songs: {}, artists: {} },
   settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
@@ -219,14 +222,11 @@ export const useLibrary = create<State & Actions>()(
 
       addListening: (sec, artist) =>
         set((s) => {
+          const plus = (m: MonthStats = { seconds: 0, artists: {} }) => ({ seconds: m.seconds + sec, artists: { ...m.artists, [artist]: (m.artists[artist] ?? 0) + sec } });
           const k = monthKey();
-          const m = s.listening[k] ?? { seconds: 0, artists: {} };
-          return {
-            listening: {
-              ...s.listening,
-              [k]: { seconds: m.seconds + sec, artists: { ...m.artists, [artist]: (m.artists[artist] ?? 0) + sec } },
-            },
-          };
+          const day = dayOf();
+          const recent = Object.fromEntries(Object.entries(s.listenDays).filter(([d]) => Number(d) > day - 14));
+          return { listening: { ...s.listening, [k]: plus(s.listening[k]) }, listenDays: { ...recent, [day]: plus(recent[day]) } };
         }),
       resetAll: () => set(initial),
 

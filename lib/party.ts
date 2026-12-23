@@ -197,7 +197,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
   await new Promise<void>((resolve, reject) => {
     // the first connection after opening the app can report a brief error while the socket is still opening;
     // Supabase retries by itself, so only this overall timeout gives up
-    const t = setTimeout(() => reject(new Error("Couldn't connect. Check your internet and try again.")), 15_000);
+    const t = setTimeout(() => reject(new Error(navigator.onLine ? "The party server isn't answering right now. Your internet is fine; try again later." : "You're offline. Connect to the internet and try again.")), 15_000);
     channel!.subscribe(async (st) => {
       if (st === "SUBSCRIBED") {
         clearTimeout(t);
