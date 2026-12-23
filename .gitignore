@@ -58,3 +58,6 @@ google-services.json
 
 # BitChord reference screenshots (third-party artwork + personal listening data)
 /docs/bitchord/
+
+# working files for testing (temporary, never part of Mimo)
+/.work/

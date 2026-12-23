@@ -115,6 +115,42 @@ export default function ReplayPage() {
               return <li key={name}>{id ? <Link prefetch={false} href={`/artist?id=${id}`} className="flex items-center gap-3 py-2">{row}</Link> : <div className="flex items-center gap-3 py-2">{row}</div>}</li>;
             })}
           </ol>
+          {data.albums.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-10 text-[22px] font-bold tracking-tight">Top Albums</h2>
+              <ol className="rows">
+                {data.albums.slice(0, 10).map(({ track: t, n }, i) => (
+                  <li key={t.albumId}>
+                    <Link prefetch={false} href={`/album?id=${t.albumId}`} className="flex items-center gap-3 py-2">
+                      <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/60">{i + 1}</span>
+                      <img src={t.art.replace("600x600", "100x100") || undefined} alt="" loading="lazy" className="cover size-12 shrink-0 rounded-lg bg-card object-cover" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[16px]">{t.album.replace(/\s*[([]Original.*$/i, "")}</span>
+                        <span className="block truncate text-[14px] text-ink/60">{t.artist}</span>
+                      </span>
+                      <span className="shrink-0 text-[13px] tabular-nums text-ink/60">{plays(n)}</span>
+                    </Link>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          {data.genres.length > 1 && (
+            <>
+              <h2 className="mb-3 mt-10 text-[22px] font-bold tracking-tight">Your Genres</h2>
+              <ol className="space-y-3">
+                {data.genres.slice(0, 6).map((g) => (
+                  <li key={g.name}>
+                    <span className="flex justify-between text-[15px]"><span>{g.name}</span><span className="tabular-nums text-ink/60">{Math.round((g.n / data.plays) * 100)}%</span></span>
+                    <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-ink/10"><span className="block h-full rounded-full bg-ink" style={{ width: `${(g.n / data.genres[0].n) * 100}%` }} /></span>
+                  </li>
+                ))}
+              </ol>
+            </>
+          )}
+          <Link prefetch={false} href="/history" className="mt-10 flex items-center justify-between rounded-[22px] bg-ink/10 px-5 py-4 text-[16px] font-semibold">
+            Everything you&apos;ve played <Icon name="right" className="size-5 opacity-50" />
+          </Link>
           {open && <ReplayStory data={data} range={range} onClose={() => setOpen(false)} onShare={share} />}
         </>
       )}

@@ -16,6 +16,7 @@ import { artistExtras } from "@/lib/deezer";
 import { Icon } from "@/components/Icon";
 import { PageTint } from "@/components/PageTint";
 import { Lazy } from "@/components/Lazy";
+import { toast } from "@/components/Swipe";
 import { usePlayer, type Track } from "@/lib/store";
 
 export default function ArtistPage() {
@@ -27,6 +28,7 @@ export default function ArtistPage() {
   const extras = useData(name ? `extras:${name}` : null, () => artistExtras(name)); // fans, similar artists, playlists
   const dataSaver = useLibrary((s) => s.settings.dataSaver);
   const playList = usePlayer((s) => s.playList);
+  const follows = useLibrary((s) => s.followed.some((a) => a.id === id));
 
   if (error) return <ErrorNote />;
   if (!data) return <Skeleton className="h-72 w-full" />;
@@ -61,6 +63,13 @@ export default function ArtistPage() {
           </button>
           <HeroSave artistId={id} name={artist.name} top={songs} />
         </div>
+        <button
+          onClick={() => (useLibrary.getState().toggleFollow(artist), toast(follows ? `Unfollowed ${artist.name}` : `Following ${artist.name}. New songs show up on Home`))}
+          aria-pressed={follows}
+          className={`mt-5 h-10 rounded-full px-6 text-[15px] font-semibold ${follows ? "bg-ink text-[var(--page)]" : "bg-ink/[0.13]"}`}
+        >
+          {follows ? "Following" : "Follow"}
+        </button>
       </div>
 
       {latest && (

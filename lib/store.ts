@@ -30,6 +30,7 @@ type State = {
   shuffle: boolean;
   repeat: Repeat;
   volume: number;
+  speed: number; // 1 = normal; back to normal when the app is opened again
   sleepAt: number | null; // epoch ms when playback pauses (sleep timer)
   sleepAfterTrack: boolean; // pause when the current song ends
   /** How many songs right after the current one YOU queued (Play Next / Add to Queue). They play before the
@@ -57,6 +58,7 @@ type Actions = {
   cycleRepeat: () => void;
   setRepeat: (r: Repeat) => void;
   setVolume: (v: number) => void;
+  setSpeed: (v: number) => void;
   setSleep: (s: number | "track" | null) => void; // minutes, end of song, or off
 };
 
@@ -73,7 +75,7 @@ const shuffled = <T,>(a: T[]) => {
  *  picking a song anywhere (tap, Play, Play Next, Add to Queue, swipe) sends it to the host as a request instead
  *  of changing only your own queue (the host's next update used to wipe that out, so songs seemed to vanish),
  *  and skipping by hand is refused. Songs ending on their own still move on. */
-type GuestGuard = { request: (t: Track) => void; refuse: () => void };
+type GuestGuard = { request: (t: Track) => void; refuse: (what?: "next" | "prev") => void };
 let guest: GuestGuard | null = null;
 export const setGuestGuard = (g: GuestGuard | null) => void (guest = g);
 export const guestActive = () => guest !== null;
@@ -87,6 +89,7 @@ export const usePlayer = create<State & Actions>()(
       shuffle: false,
       repeat: "off",
       volume: 0.8,
+      speed: 1,
       sleepAt: null,
       sleepAfterTrack: false,
       manual: 0,
@@ -165,13 +168,13 @@ export const usePlayer = create<State & Actions>()(
       next: (auto = false) => {
         const { queue, index, repeat, sleepAfterTrack, manual, turn } = get();
         if (auto && sleepAfterTrack) return set({ playing: false, sleepAfterTrack: false });
-        if (guest && !auto) return guest.refuse();
+        if (guest && !auto) return guest.refuse("next");
         if (index < queue.length - 1) return set({ index: index + 1, playing: true, manual: Math.max(0, manual - 1), turn: turn + 1 });
         if (repeat === "all" || !auto) return set({ index: 0, playing: auto ? true : get().playing, manual: 0, turn: turn + 1 });
         set({ playing: false });
       },
 
-      prev: () => (guest ? guest.refuse() : set((s) => (s.index > 0 ? { index: s.index - 1, manual: s.manual + 1, turn: s.turn + 1 } : {}))),
+      prev: () => (guest ? guest.refuse("prev") : set((s) => (s.index > 0 ? { index: s.index - 1, manual: s.manual + 1, turn: s.turn + 1 } : {}))),
 
       setPlaying: (playing) => set({ playing }),
 
@@ -192,6 +195,7 @@ export const usePlayer = create<State & Actions>()(
       setRepeat: (repeat) => set({ repeat }),
 
       setVolume: (volume) => set({ volume }),
+      setSpeed: (speed) => set({ speed }),
 
       setSleep: (v) =>
         set({ sleepAt: typeof v === "number" ? Date.now() + v * 60_000 : null, sleepAfterTrack: v === "track" }),
@@ -203,7 +207,7 @@ export const usePlayer = create<State & Actions>()(
       onRehydrateStorage: () => () => {
         playerLoaded = true; // saved data is in memory now → writes are safe
       },
-      partialize: (st) => ({ ...st, playing: false, sleepAt: null, sleepAfterTrack: false }),
+      partialize: (st) => ({ ...st, playing: false, speed: 1, sleepAt: null, sleepAfterTrack: false }),
     },
   ),
 );

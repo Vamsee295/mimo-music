@@ -3,6 +3,8 @@ import Link from "next/link";
 import { usePath } from "@/lib/usePath";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLibrary, ytKey } from "@/lib/library";
+import { hasVersions, openVersions, VERSION_EVENT } from "./Versions";
+import { askText } from "./Ask";
 import { QuotaError, findVideo, forgetVideo, lengthOff, loadYT, markChecked, wasChecked } from "@/lib/youtube";
 import { isLocal, localBlob, localUrl } from "@/lib/local";
 import { usePlayer, type Track } from "@/lib/store";
@@ -13,14 +15,15 @@ import { fmt } from "./TrackRow";
 import { Swipe, toast } from "./Swipe";
 import { btnPrimary, btnSecondary } from "./ui";
 import { hasIndic, romanize } from "@/lib/romanize";
-import { cleanTitle, getBio, getLyrics } from "@/lib/extras";
+import { cleanTitle, getBio } from "@/lib/extras";
+import { lyricsFor } from "@/lib/twin";
 import { LANGUAGES, translate } from "@/lib/translate";
 import { listenAfter, scrobble } from "@/lib/scrobble";
 import { bindPlayer, broadcastNow, isGuest, partyVideo, resumeParty, useParty } from "@/lib/party";
 import { useShallow } from "zustand/react/shallow";
 import { create } from "zustand";
 import { useData } from "@/lib/useData";
-import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, output, pageWasLost, setStatusBarHidden, type Stream } from "@/lib/native";
+import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, output, pageWasLost, setStatusBarHidden, shareSong, type Stream } from "@/lib/native";
 import { isBackground, useForeground } from "@/lib/appState";
 import { rankPicks } from "@/lib/taste";
 import { director, radioAfter } from "@/lib/radio";
@@ -227,6 +230,11 @@ export function PlayerBar() {
               onReady: () => resolve(p),
               onStateChange: (e) => {
                 const st = usePlayer.getState();
+                if (e.data === api.PlayerState.PLAYING) {
+                  // a newly loaded video starts at normal speed
+                  const want = useParty.getState().status === "live" ? 1 : st.speed;
+                  if (p.getPlaybackRate?.() !== want) p.setPlaybackRate?.(want);
+                }
                 if (e.data === api.PlayerState.ENDED) {
                   // "End of this song" sleep timer beats Repeat One
                   if (st.repeat === "one" && !st.sleepAfterTrack) {
@@ -356,6 +364,21 @@ export function PlayerBar() {
     if (cur) yt.current?.pauseVideo?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curKey]);
+
+  // Another version was picked for the song that's on (components/Versions.tsx): look it up again
+  useEffect(() => {
+    const changed = (e: Event) => (e as CustomEvent<string>).detail === cur?.id && setRetryTick((n) => n + 1);
+    window.addEventListener(VERSION_EVENT, changed);
+    return () => window.removeEventListener(VERSION_EVENT, changed);
+  }, [cur?.id]);
+
+  // Playback speed. In a party everyone hears the same moment, so it's always normal speed there.
+  const speed = party.live ? 1 : s.speed;
+  useEffect(() => {
+    yt.current?.setPlaybackRate?.(speed);
+    if (audio.current) audio.current.playbackRate = speed;
+    engine.setSpeed(speed);
+  }, [speed, src]);
 
   // The connection came back: carry on where it stopped (a lookup that was waiting, or a song that stalled).
   useEffect(() => {
@@ -530,7 +553,7 @@ export function PlayerBar() {
         const heard = heardRef.current;
         if (heard.key !== curKey) heardRef.current = { key: curKey, sec: 0, logged: false, extra: 0, track: cur };
         // Repeat One: every time round is a play of its own (it used to count as one play, however long it looped)
-        const once = (mode === "yt" && yt.current?.getDuration?.()) || cur.duration;
+        const once = ((mode === "yt" && yt.current?.getDuration?.()) || cur.duration) / usePlayer.getState().speed;
         if (heardRef.current.logged && once > 0 && heardRef.current.sec >= once && usePlayer.getState().repeat === "one") {
           flush();
           heardRef.current = { key: curKey, sec: 0, logged: false, extra: 0, track: cur };
@@ -1191,9 +1214,9 @@ function QueuePill({ icon, label, on, badge, onClick }: { icon: IconName; label:
 
 /** The line being sung, above the time bar. Tap it for all the lyrics. */
 function LyricLine({ cur, sk, onOpen }: { cur: Track; sk: Seek; onOpen: () => void }) {
-  const { data } = useData(`lyrics:${cur.id}`, () => getLyrics(cur));
+  const { data } = useData(`lyrics:${cur.id}`, () => lyricsFor(cur));
   const follow = useLibrary((st) => st.settings.syncedLyrics);
-  const t = useSongTime(sk.k);
+  const t = useSongTime(sk.k) - useLibrary((st) => st.lyricShift[cur.id] ?? 0);
   const now = follow && data?.synced?.findLast((l) => l.t <= t + 0.15);
   const text = !data ? "" : data.instrumental ? "Instrumental" : !follow || !data.synced ? "Lyrics" : now ? now.text || "♪" : "♪";
   // the height is kept while there is nothing to show, so the controls never jump
@@ -1686,18 +1709,11 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
   const act = (fn: () => void) => () => (fn(), onClose());
   const line = <div className="mx-5 my-1 h-px bg-white/15" />;
 
-  const share = async () => {
-    const text = `${cur.title} — ${cur.artist}`;
-    try {
-      if (navigator.share) await navigator.share({ title: cur.title, text });
-      else {
-        await navigator.clipboard.writeText(text);
-        toast("Song name copied");
-      }
-    } catch {
-      /* share sheet closed */
-    }
-  };
+  const share = () => void shareSong(cur);
+  const shift = useLibrary((st) => st.lyricShift[cur.id] ?? 0);
+  const [speedOpen, setSpeedOpen] = useState(false);
+  const inParty = useParty((p) => p.status === "live");
+  const small = "rounded-full px-3 py-1.5 text-[14px] text-white active:bg-white/25";
   const radio = () => {
     // fresh songs like this one after it (Autoplay's picks), replacing what was up next
     s.clearUpcoming();
@@ -1756,6 +1772,42 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
           <Icon name="info" className="size-6 text-white/80" /> About the artist
         </button>
         {line}
+        {hasVersions(cur) && !inParty && (
+          <button onClick={act(() => openVersions(cur))} className={row}>
+            <Icon name="video" className="size-6 shrink-0 text-white/80" />
+            <span className="min-w-0">
+              Wrong version?
+              <span className="block truncate text-[13px] text-white/50">Pick the right one from YouTube</span>
+            </span>
+          </button>
+        )}
+        <button onClick={act(() => (useLibrary.getState().dislike(cur), toast("Autoplay and radio will leave this song out")))} className={row}>
+          <Icon name="mute" className="size-6 text-white/80" /> Suggest less
+        </button>
+        <div className="flex items-center gap-4 px-5 py-2 text-[17px] text-white">
+          <Icon name="lyrics" className="size-6 shrink-0 text-white/80" />
+          <span className="min-w-0 flex-1">
+            Lyrics timing
+            <span className="block truncate text-[13px] text-white/50">{shift ? `${Math.abs(shift)}s ${shift > 0 ? "later" : "earlier"}` : "As supplied"}</span>
+          </span>
+          <button aria-label="Lyrics half a second earlier" onClick={() => useLibrary.getState().setLyricShift(cur.id, Math.max(-15, shift - 0.5))} className="grid size-10 place-items-center rounded-full bg-white/15 text-[20px] active:bg-white/25">−</button>
+          <button aria-label="Lyrics half a second later" onClick={() => useLibrary.getState().setLyricShift(cur.id, Math.min(15, shift + 0.5))} className="grid size-10 place-items-center rounded-full bg-white/15 text-[20px] active:bg-white/25">+</button>
+        </div>
+        {!inParty && (
+          <button onClick={() => setSpeedOpen((o) => !o)} aria-expanded={speedOpen} className={row}>
+            <Icon name="motion" className="size-6 text-white/80" /> Playback speed
+            <span className="ml-auto text-[14px] text-white/50">{s.speed === 1 ? "Normal" : `${s.speed}×`}</span>
+          </button>
+        )}
+        {speedOpen && !inParty && (
+          <div className="flex flex-wrap gap-2 px-5 pb-3">
+            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => (
+              <button key={v} aria-pressed={s.speed === v} onClick={() => s.setSpeed(v)} className={`${small} ${s.speed === v ? "bg-white !text-black" : "bg-white/15"}`}>
+                {v === 1 ? "Normal" : `${v}×`}
+              </button>
+            ))}
+          </div>
+        )}
         <button onClick={() => setSleepOpen((o) => !o)} className={row}>
           <Icon name="moon" className="size-6 text-white/80" /> Sleep timer
           <span className="ml-auto text-[14px] text-white/50">{s.sleepAt ? `${Math.max(0, Math.ceil((s.sleepAt - now) / 60_000))}m` : s.sleepAfterTrack ? "End of song" : "Off"}</span>
@@ -1774,6 +1826,18 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
                 {label}
               </button>
             ))}
+            <button
+              onClick={async () => {
+                const m = Math.round(Number(await askText("Stop after how many minutes?", "90", "Start")));
+                if (!(m > 0 && m <= 720)) return;
+                s.setSleep(m);
+                toast(`Stops after ${m} minutes`);
+                onClose();
+              }}
+              className={`${small} bg-white/15`}
+            >
+              Custom
+            </button>
           </div>
         )}
       </div>
@@ -1785,12 +1849,13 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
  *  the rest are dimmed and softly blurred, and the whole sheet glides so the current line sits
  *  near the top. Breaks show breathing dots. Previews can't sync (random 30s slice) → static. */
 function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced: boolean; quiet?: boolean }) {
-  const { data, error, loading } = useData(`lyrics:${cur.id}`, () => getLyrics(cur));
+  const { data, error, loading } = useData(`lyrics:${cur.id}`, () => lyricsFor(cur));
   const box = useRef<HTMLDivElement>(null);
   const sheet = useRef<HTMLDivElement>(null);
   const playing = usePlayer((s) => s.playing);
   const lines = data?.synced;
-  const t = useSmoothTime(useSongTime(sk.k), playing);
+  const shift = useLibrary((st) => st.lyricShift[cur.id] ?? 0); // your own timing for this song
+  const t = useSmoothTime(useSongTime(sk.k) - shift, playing);
   const opts = useLibrary((st) => st.settings);
   const live = synced && opts.syncedLyrics && !!lines;
   const blurOthers = opts.blurLyrics && !opts.reduceBlur;
@@ -1928,7 +1993,7 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
               <button
                 key={i}
                 data-i={i}
-                onClick={() => sk.seek(Math.max(0, l.t))}
+                onClick={() => sk.seek(Math.max(0, l.t + shift))}
                 style={style}
                 className={`block w-full py-2.5 font-extrabold leading-[1.18] tracking-tight transition-[opacity,filter,transform] duration-[600ms] ease-[cubic-bezier(0.25,1,0.5,1)] hover:!opacity-90 hover:![filter:none] ${size} ${l.right ? "origin-right pl-[14%] text-right" : `origin-left text-left ${duet ? "pr-[14%]" : ""}`}`}
               >

@@ -5,7 +5,7 @@ import { cleanKey } from "./youtube";
 
 let libLoaded = false; // flips once saved data has been read; blocks writes before that
 import type { Track } from "./store";
-import type { Album } from "./api";
+import type { Album, Artist } from "./api";
 import { dayOf, type PlayLog } from "./replay";
 import { learn, type Taste } from "./taste";
 
@@ -42,6 +42,7 @@ export type Settings = {
   spotifySecret: string;
   crossfade: number; // seconds of fade between native songs (Android); 0 = off
   themeSystem: boolean; // follow the phone's light / dark setting (it then sets `theme`)
+  smooth: boolean; // Android: the screen's fastest refresh rate while Mimo is open
   reduceBlur: boolean; // solid fills instead of frosted glass, no lyric blur
   syncedLyrics: boolean; // lyrics move with the song
   blurLyrics: boolean; // lines other than the current one are softly blurred
@@ -95,6 +96,10 @@ type State = {
   /** Replay: every song started, oldest first ([track id, day]), and those songs' details. Last 4000 plays. */
   playLog: PlayLog;
   playMeta: Record<string, Track>;
+  /** lyrics timing you set yourself: song id → seconds later (+) or earlier (-) */
+  lyricShift: Record<string, number>;
+  /** artists you follow: their new songs come first on Home */
+  followed: Artist[];
   /** Smarter Autoplay: skips vs listens per song and artist (lib/taste.ts) */
   taste: Taste;
 };
@@ -107,6 +112,10 @@ type Actions = {
   addPlaySeconds: (id: string, seconds: number) => void;
   learnTaste: (t: Track, how: "skip" | "done") => void;
   addListening: (seconds: number, artist: string) => void;
+  setLyricShift: (id: string, seconds: number) => void;
+  dislike: (t: Track) => void;
+  removePlay: (at: number) => void;
+  toggleFollow: (a: Artist) => void;
   createPlaylist: (name: string, first?: Track) => string;
   addToPlaylist: (id: string, t: Track) => void;
   removeFromPlaylist: (id: string, index: number) => void;
@@ -139,9 +148,11 @@ const initial: State = {
   downloads: [],
   playLog: [],
   listenDays: {},
+  lyricShift: {},
+  followed: [],
   playMeta: {},
   taste: { songs: {}, artists: {} },
-  settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 const logHistory = (s: State, t: Track) => ({
@@ -189,6 +200,25 @@ export const useLibrary = create<State & Actions>()(
       clearHistory: () => set({ history: [], plays: {}, playLog: [], playMeta: {}, taste: { songs: {}, artists: {} } }),
 
       learnTaste: (t, how) => set((s) => ({ taste: learn(s.taste ?? { songs: {}, artists: {} }, t, how) })),
+
+      setLyricShift: (id, seconds) =>
+        set((s) => {
+          const { [id]: _old, ...rest } = s.lyricShift; // eslint-disable-line @typescript-eslint/no-unused-vars
+          return { lyricShift: seconds ? { ...rest, [id]: seconds } : rest };
+        }),
+      // "Suggest less": Autoplay and radio leave the song out for good, and its artist comes up less
+      dislike: (t) =>
+        set((s) => {
+          const taste = learn(s.taste ?? { songs: {}, artists: {} }, t, "skip");
+          return { taste: { ...taste, songs: { ...taste.songs, [t.id]: { skip: 99, done: 0 } } } };
+        }),
+      removePlay: (at) =>
+        set((s) => {
+          const id = s.playLog[at]?.[0];
+          const playLog = s.playLog.filter((_, i) => i !== at);
+          return { playLog, history: playLog.some(([x]) => x === id) ? s.history : s.history.filter((t) => t.id !== id) };
+        }),
+      toggleFollow: (a) => set((s) => ({ followed: s.followed.some((x) => x.id === a.id) ? s.followed.filter((x) => x.id !== a.id) : [a, ...s.followed] })),
 
       // keep adding listening time to the play it belongs to (the last entry for that song)
       addPlaySeconds: (id, sec) =>

@@ -14,7 +14,7 @@ import type { Track } from "./store";
 const DAY = 86_400_000;
 const mainArtist = (a: string) => a.split(/,|&/)[0].trim();
 
-type LibLike = { playLog: PlayLog; playMeta: Record<string, Track>; liked: Track[]; songs: Track[] };
+type LibLike = { followed?: { id: string }[]; playLog: PlayLog; playMeta: Record<string, Track>; liked: Track[]; songs: Track[] };
 
 /** Pure (tested in forYou.check.ts): artist ids, best first. */
 export function pickArtists(lib: LibLike, today = dayOf(), max = 6): string[] {
@@ -23,6 +23,7 @@ export function pickArtists(lib: LibLike, today = dayOf(), max = 6): string[] {
     [...lib.liked, ...lib.songs].find((t) => mainArtist(t.artist) === name && t.artistId)?.artistId;
   const out: string[] = [];
   const add = (id?: string) => id && !out.includes(id) && out.length < max && out.push(id);
+  for (const a of (lib.followed ?? []).slice(0, 4)) add(a.id); // the artists you follow come first
   for (const a of replay(lib.playLog, lib.playMeta, today - 29).artists) add(idOf(a.name));
   for (const a of replay(lib.playLog, lib.playMeta, 0).artists) add(idOf(a.name));
   const saved = new Map<string, number>();

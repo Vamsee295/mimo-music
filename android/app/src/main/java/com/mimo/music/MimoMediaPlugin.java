@@ -337,8 +337,8 @@ public class MimoMediaPlugin extends Plugin {
             .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
                 | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
                 | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
-            // speed 1 while playing: the system advances the seek bar by itself between updates
-            .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, positionMs, playing ? 1f : 0f)
+            // the playback speed: the system advances the seek bar by itself between updates
+            .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, positionMs, playing ? speed : 0f)
             // ♥ on the lock screen / system media controls (Android 13+ draws these from the session)
             .addCustomAction(new PlaybackStateCompat.CustomAction.Builder(CUSTOM_LIKE, liked ? "Unlove" : "Love",
                 liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline).build())
@@ -465,6 +465,7 @@ public class MimoMediaPlugin extends Plugin {
             .build();
         exo.setRepeatMode(repeatOne ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
         exo.setVolume(baseVolume);
+        exo.setPlaybackSpeed(speed);
         attachEq(exo.getAudioSessionId());
         main.post(fade);
         exo.addListener(new Player.Listener() {
@@ -623,6 +624,79 @@ public class MimoMediaPlugin extends Plugin {
             main.removeCallbacks(sleepNow);
             long wait = at - System.currentTimeMillis();
             if (at > 0) main.postDelayed(sleepNow, Math.max(0, wait));
+            call.resolve();
+        });
+    }
+
+    /** Translate lines of text on the phone (ML Kit). The first time, a language's model (about 30 MB) is downloaded. */
+    @PluginMethod
+    public void translate(final PluginCall call) {
+        final java.util.List<String> lines = new java.util.ArrayList<>();
+        try {
+            for (Object o : call.getArray("lines").toList()) lines.add(String.valueOf(o));
+        } catch (Exception e) {
+            call.reject("bad lines");
+            return;
+        }
+        final String to = com.google.mlkit.nl.translate.TranslateLanguage.fromLanguageTag(call.getString("to", "en"));
+        com.google.mlkit.nl.languageid.LanguageIdentification.getClient().identifyLanguage(String.join("\n", lines))
+            .addOnFailureListener(e -> call.reject("language: " + e.getMessage()))
+            .addOnSuccessListener(tag -> {
+                final String from = com.google.mlkit.nl.translate.TranslateLanguage.fromLanguageTag(tag);
+                if (from == null || to == null) {
+                    call.reject("language not supported: " + tag);
+                    return;
+                }
+                final com.google.mlkit.nl.translate.Translator t = com.google.mlkit.nl.translate.Translation.getClient(
+                    new com.google.mlkit.nl.translate.TranslatorOptions.Builder().setSourceLanguage(from).setTargetLanguage(to).build());
+                t.downloadModelIfNeeded().onSuccessTask(ok -> {
+                    java.util.List<com.google.android.gms.tasks.Task<String>> all = new java.util.ArrayList<>();
+                    for (String l : lines) all.add(l.trim().isEmpty() ? com.google.android.gms.tasks.Tasks.forResult("") : t.translate(l));
+                    return com.google.android.gms.tasks.Tasks.<String>whenAllSuccess(all);
+                }).addOnCompleteListener(r -> {
+                    t.close();
+                    if (!r.isSuccessful()) {
+                        call.reject("translate: " + (r.getException() == null ? "failed" : r.getException().getMessage()));
+                        return;
+                    }
+                    com.getcapacitor.JSObject out = new com.getcapacitor.JSObject();
+                    out.put("lines", new com.getcapacitor.JSArray(r.getResult()));
+                    out.put("from", from);
+                    call.resolve(out);
+                });
+            });
+    }
+
+    private float speed = 1f;
+
+    /** Playback speed of native songs, and of the lock screen's seek bar (YouTube songs set their own in the page). */
+    @PluginMethod
+    public void setSpeed(final PluginCall call) {
+        final float v = (float) Math.max(0.25, Math.min(2, call.getDouble("speed", 1.0)));
+        main.post(() -> {
+            speed = v;
+            if (exo != null) exo.setPlaybackSpeed(v);
+            call.resolve();
+        });
+    }
+
+    /** Run the screen at its fastest refresh rate while Mimo is open (off = Android decides, usually 60 Hz). */
+    @PluginMethod
+    public void setSmooth(final PluginCall call) {
+        final boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        getActivity().runOnUiThread(() -> {
+            android.view.Window w = getActivity().getWindow();
+            android.view.WindowManager.LayoutParams p = w.getAttributes();
+            p.preferredDisplayModeId = 0;
+            if (on) {
+                android.view.Display d = w.getWindowManager().getDefaultDisplay();
+                android.view.Display.Mode best = d.getMode();
+                for (android.view.Display.Mode m : d.getSupportedModes()) {
+                    if (m.getPhysicalWidth() == best.getPhysicalWidth() && m.getPhysicalHeight() == best.getPhysicalHeight() && m.getRefreshRate() > best.getRefreshRate()) best = m;
+                }
+                p.preferredDisplayModeId = best.getModeId();
+            }
+            w.setAttributes(p);
             call.resolve();
         });
     }

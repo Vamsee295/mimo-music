@@ -87,11 +87,11 @@ export const isoSeconds = (iso = "") => {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
 };
 
-export type Candidate = { id: string; title: string; channel: string; seconds: number; description?: string };
+export type Candidate = { id: string; title: string; channel: string; seconds: number; description?: string; views?: number; art?: string };
 
 /** Prefer the version that sounds like the album: the artist's official "Topic" audio whose
  *  length matches; avoid film video songs, teasers and shorts (different intro/length). */
-export function pickBest(cands: Candidate[], albumSeconds: number): Candidate | null {
+export function pickBest(cands: Candidate[], albumSeconds: number, t?: Song): Candidate | null {
   const score = (c: Candidate) => {
     let s = 0;
     const diff = Math.abs(c.seconds - albumSeconds);
@@ -102,6 +102,12 @@ export function pickBest(cands: Candidate[], albumSeconds: number): Candidate | 
     if (/ - Topic$/i.test(c.channel)) s += 4; // the label's official audio upload
     if (/\b(audio|lyrics?)\b/i.test(c.title)) s += 2; // album audio under a static/lyric picture
     else if (/\bvideo\b/i.test(c.title)) s -= 2; // film video songs add scenes/dialogue → lyrics drift
+    if (t) {
+      s += 4 * titleMatch(t.title, c.title); // the exact name beats one that shares most of its words
+      const about = `${c.title} ${c.channel} ${c.description ?? ""}`.toLowerCase();
+      s += Math.min(3, (t.artist ?? "").toLowerCase().split(/\s*[,&]\s*/).filter((a) => a && about.includes(a)).length); // these singers
+    }
+    if (c.views) s += Math.min(4, Math.log10(c.views) / 2); // the label's upload has millions of views, a copy hundreds
     if (/teaser|promo|glimpse|trailer|#shorts|\breel\b|making|\bbgm\b|cover|reaction/i.test(c.title)) s -= 6;
     return s;
   };
@@ -146,9 +152,9 @@ export const lengthOff = (videoSeconds: number, albumSeconds: number) =>
 type Song = { title: string; duration: number; artist?: string; album?: string; genre?: string };
 
 const LANGS = ["tamil", "telugu", "hindi", "malayalam", "kannada", "bengali", "punjabi", "marathi"];
-const langsIn = (s: string) => LANGS.filter((l) => new RegExp(`\\b${l}\\b`, "i").test(s));
+const langsIn = (s: string) => LANGS.filter((l) => new RegExp(`\\b${l}\\b`, "i").test(s.replace(/bollywood/i, "hindi"))); // Apple files Hindi songs under "Bollywood"
 // a changed or live recording: never what an album track sounds like, unless the song itself says so
-const ALTERED = [/\b[3-9]d\b/i, /bass.?boost/i, /slowed|reverb/i, /\bre-?mix|\bmix\b/i, /mash.?up/i, /night.?core|sped.?up/i, /karaoke|instrumental/i, /lo-?fi|chill flip/i, /\blive\b|performance|audio launch|concert/i, /\bcover\b|reaction/i, /extended/i, /unplugged|acoustic/i, /ringtone|whatsapp|status/i, /teaser|promo\b|glimpse|trailer|#shorts/i, /jukebox/i];
+const ALTERED = [/\b[3-9]d\b/i, /bass.?boost/i, /slowed|reverb/i, /\bre-?mix|\bmix\b/i, /mash.?up/i, /night.?core|sped.?up/i, /karaoke|instrumental/i, /lo-?fi|chill flip/i, /\blive\b|performance|audio launch|concert/i, /\bcover\b|reaction/i, /extended/i, /unplugged|acoustic|a ?cappell?a/i, /\b(piano|violin|flute|guitar|veena|keyboard|drums?|dj|fan.?made|humming|cover version)\b/i, /ringtone|whatsapp|status/i, /teaser|promo\b|glimpse|trailer|#shorts/i, /jukebox/i];
 const tokens = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").filter((w) => w.length > 3);
 
 /** Could this video be THIS recording? No: another language's version, a remix / 8D / live cut, a different song of
@@ -177,15 +183,28 @@ export function fits(t: Song, c: Candidate): boolean {
 export function choose(t: Song, results: Candidate[]): Candidate | null {
   const right = results.filter((c) => fits(t, c));
   const close = right.filter((c) => lengthClose(c.seconds, t.duration));
-  if (close.length) return pickBest(close, t.duration);
+  if (close.length) return pickBest(close, t.duration, t);
   const near = right.filter((c) => Math.abs(c.seconds - t.duration) <= t.duration * 0.5 && titleMatch(t.title, c.title) >= 0.8);
-  return pickBest(near, t.duration);
+  return pickBest(near, t.duration, t);
+}
+
+/** What to type into YouTube for a song. A film song is found by its film ("Beautiful Love Naa Peru Surya"), not by its
+ *  composer: "Beautiful Love Vishal" only brought up other Vishals. First search, then a second one in other words. */
+export function queries(t: Song): [string, string] {
+  const base = cleanTitle(t.title);
+  const artist = (t.artist ?? "").split(",")[0].trim(); // all of "Vishal & Shekhar"
+  const from = t.title.match(/\bfrom\s+["'“”‘’]*([^"“”)\]]+)/i)?.[1];
+  const ost = /soundtrack|motion picture/i.test(t.album ?? "") ? t.album!.replace(/\s*[([].*$/, "").replace(/\s+-\s+(single|ep)$/i, "") : "";
+  const film = (from ?? ost).trim();
+  const lang = langsIn(`${t.title} ${t.album ?? ""}`)[0] ?? langsIn(t.genre ?? "")[0] ?? "";
+  if (film && film.toLowerCase() !== base.toLowerCase()) return [`${base} ${film} ${lang} song`.replace(/\s+/g, " "), `${base} ${film} ${artist} audio`];
+  return [`${base} ${artist}`, `${base} ${artist} ${lang} audio`.replace(/\s+/g, " ")];
 }
 
 /** Songs a match was already double-checked for while playing, so each is re-searched at most once ever. */
 const CHECKED = "yt-checked-v1";
 /** Songs whose saved match passed (or was picked by) `fits`. Matches from before that rule are looked at once more. */
-const FIT = "yt-fit-v1";
+const FIT = "yt-fit-v2";
 const marked = (list: string): string[] => {
   try {
     return JSON.parse(localStorage.getItem(list) ?? "[]") ?? [];
@@ -203,50 +222,89 @@ const mark = (list: string, trackId: string) => {
 export const wasChecked = (trackId: string) => marked(CHECKED).includes(trackId);
 export const markChecked = (trackId: string) => mark(CHECKED, trackId);
 
+async function call<T>(path: string, key: string): Promise<T> {
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`);
+  const j = (await r.json().catch(() => ({}))) as T & { error?: GoogleError };
+  if (r.status === 403 || r.status === 400) throw new QuotaError(explain(j.error, r.status));
+  if (!r.ok) throw new Error(j.error?.message ?? `YouTube API ${r.status}`);
+  return j;
+}
+
+/** What these videos are (1 unit for up to 50). */
+async function details(ids: string[], key: string): Promise<Candidate[]> {
+  if (!ids.length) return [];
+  const info = await call<{ items?: { id: string; snippet?: { title?: string; channelTitle?: string; description?: string; thumbnails?: Record<string, { url: string }> }; contentDetails?: { duration?: string }; statistics?: { viewCount?: string } }[] }>(
+    `videos?part=snippet,contentDetails,statistics&id=${ids.join(",")}`,
+    key,
+  );
+  return (info.items ?? []).map((v) => ({
+    id: v.id,
+    title: v.snippet?.title ?? "",
+    channel: v.snippet?.channelTitle ?? "",
+    description: v.snippet?.description,
+    art: v.snippet?.thumbnails?.maxres?.url,
+    seconds: isoSeconds(v.contentDetails?.duration),
+    views: Number(v.statistics?.viewCount ?? 0),
+  }));
+}
+
+/** A search (100 units), with each video's length and views. */
+async function searchVideos(q: string, key: string, o: { anyCategory?: boolean; skip?: Set<string>; max?: number } = {}): Promise<Candidate[]> {
+  const found = await call<{ items?: { id?: { videoId?: string } }[] }>(
+    `search?part=id&type=video&maxResults=${o.max ?? 8}&videoEmbeddable=true${o.anyCategory ? "" : "&videoCategoryId=10"}&q=${encodeURIComponent(q)}`,
+    key,
+  );
+  return details((found.items ?? []).map((i) => i.id?.videoId).filter((x): x is string => !!x && !o.skip?.has(x)), key);
+}
+
+/** A YouTube video as a song you can play, queue, love and add to playlists like any other. */
+export const ytTrack = (c: Candidate): Track => ({
+  id: `yt:${c.id}`,
+  title: videoTitle(c.title),
+  artist: c.channel.replace(/ - Topic$/, ""),
+  artistId: "",
+  album: "YouTube",
+  albumId: "",
+  art: c.art ?? `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`, // the big one fills the player; rows ask for the small one (SongArt)
+  src: "",
+  duration: c.seconds,
+  explicit: false,
+});
+
+/** Search → YouTube: what Apple's catalogue doesn't have, or can't find by actor or film. */
+export const searchYouTube = async (q: string, key: string) => (await searchVideos(q, key, { max: 20 })).filter((c) => c.seconds > 45 && c.seconds < 1500).map(ytTrack);
+
+/** "Wrong version?": every video that could be this song, the best guesses first. */
+export async function versions(t: Track, key: string): Promise<Candidate[]> {
+  const found = await searchVideos(queries(t)[0], key, { anyCategory: true, max: 15 });
+  const rank = (c: Candidate) => Number(fits(t, c)) * 2 + Number(lengthClose(c.seconds, t.duration)) + titleMatch(t.title, c.title);
+  return found.filter((c) => c.seconds > 30).sort((a, b) => rank(b) - rank(a));
+}
+export const savedVersion = (trackId: string) => read()[trackId] ?? null;
+/** Your own pick for a song: kept for good, never second-guessed. */
+export const pickVersion = (trackId: string, videoId: string) => {
+  write({ ...read(), [trackId]: videoId });
+  mark(FIT, trackId);
+  markChecked(trackId);
+};
+
 /** One search (100 units) + one length lookup (1 unit) per song, ever: cached on the device. If nothing from the
  *  first search is the same recording, a second search ("… audio") is made before settling for another cut.
  *  `exclude` + `force`: look again for a song whose current match turned out wrong. */
 export async function findVideo(t: Track, key: string, opts: { exclude?: string[]; force?: boolean } = {}): Promise<string | null> {
+  if (t.id.startsWith("yt:")) return t.id.slice(3); // picked from YouTube itself: that very video
   const had = read()[t.id]; // undefined = never looked up · null = nothing found
   if (!opts.force && had !== undefined && marked(FIT).includes(t.id)) return had;
   const skip = new Set(opts.exclude ?? []);
-  const base = cleanTitle(t.title);
-  const artist = t.artist.split(/,|&/)[0].trim();
-  const k = `&key=${encodeURIComponent(key)}`;
-  const call = async <T,>(url: string): Promise<T> => {
-    const r = await fetch(url);
-    const j = (await r.json().catch(() => ({}))) as T & { error?: GoogleError };
-    if (r.status === 403 || r.status === 400) throw new QuotaError(explain(j.error, r.status));
-    if (!r.ok) throw new Error(j.error?.message ?? `YouTube API ${r.status}`);
-    return j;
-  };
-  const details = async (ids: string[]): Promise<Candidate[]> => {
-    if (!ids.length) return [];
-    const info = await call<{ items?: { id: string; snippet?: { title?: string; channelTitle?: string; description?: string }; contentDetails?: { duration?: string } }[] }>(
-      `https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails&id=${ids.join(",")}${k}`,
-    );
-    return (info.items ?? []).map((v) => ({
-      id: v.id,
-      title: v.snippet?.title ?? "",
-      channel: v.snippet?.channelTitle ?? "",
-      description: v.snippet?.description,
-      seconds: isoSeconds(v.contentDetails?.duration),
-    }));
-  };
-  const search = async (q: string, anyCategory = false): Promise<Candidate[]> => {
-    const found = await call<{ items?: { id?: { videoId?: string } }[] }>(
-      `https://www.googleapis.com/youtube/v3/search?part=id&type=video&maxResults=8&videoEmbeddable=true${anyCategory ? "" : "&videoCategoryId=10"}&q=${encodeURIComponent(q)}${k}`,
-    );
-    const ids = (found.items ?? []).map((i) => i.id?.videoId).filter((x): x is string => !!x && !skip.has(x));
-    return details(ids);
-  };
+  const [first, second] = queries(t);
+  const search = (q: string, anyCategory = false) => searchVideos(q, key, { anyCategory, skip });
   // A match saved before `fits` existed may be another version of the song: one cheap look (1 unit) at what it really
   // is. If it's wrong, search again; if that fails or finds nothing, keep it as long as it's at least the same song.
   let keep: string | null = null;
   if (!opts.force && had) {
     let v: Candidate | undefined;
     try {
-      [v] = await details([had]);
+      [v] = await details([had], key);
     } catch {
       return had; // offline or out of quota: today it plays as it always did
     }
@@ -259,7 +317,7 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
   }
   let results: Candidate[];
   try {
-    results = await search(`${base} ${artist}`);
+    results = await search(first);
   } catch (e) {
     if (keep) return keep;
     throw e;
@@ -267,7 +325,7 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
   let pick = choose(t, results);
   // not the same recording yet (or only another cut): one more search with different words before settling
   if (!pick || !lengthClose(pick.seconds, t.duration)) {
-    const more = await search(`${base} ${artist} audio`, true).catch(() => []);
+    const more = await search(second, true).catch(() => []);
     pick = choose(t, [...results, ...more]) ?? pick;
   }
   // a re-search for a song that already has a match: only the same recording (length close) is worth switching to,
@@ -284,7 +342,7 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
 type Item = { id: string; snippet?: { title?: string; channelTitle?: string; thumbnails?: Record<string, { url: string }> }; contentDetails?: { duration?: string }; statistics?: { viewCount?: string } };
 
 /** Titles on YouTube carry their label's extras: "Song | Film | Star (Official Video)" → "Song". */
-export const videoTitle = (s: string) => s.split(/\s*[|｜]\s*/)[0].replace(/\s*[([](official|full|lyric|4k|hd|video|audio)[^)\]]*[)\]]/gi, "").trim() || s;
+export const videoTitle = (s: string) => s.split(/\s*[|｜]\s*/)[0].replace(/\s*[([](official|full|lyric|4k|hd|video|audio)[^)\]]*[)\]]/gi, "").replace(/\s+(full\s+)?(lyrical|lyric|video|audio)?\s*(song|video)s?(\s+with\s+.*lyrics?)?$/i, "").trim() || s;
 
 /** Music videos popular in a country right now. Costs 1 of the daily 10,000 units (a song search costs 100). */
 export async function popularVideos(key: string, region: string): Promise<Video[]> {

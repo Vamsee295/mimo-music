@@ -12,8 +12,18 @@ import { Swipe, queueSong, toast } from "./Swipe";
 import { LibraryPicker } from "./AddToLibrary";
 import { canDownload, download, removeDownload, useDownloading } from "@/lib/downloads";
 import { requestSong, useParty } from "@/lib/party";
+import { radioAfter } from "@/lib/radio";
+import { shareSong } from "@/lib/native";
+import { hasVersions, openVersions } from "./Versions";
 
 export const fmt = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+
+/** A song, then others like it (Autoplay lines them up; with Autoplay off they're added here). */
+const startRadio = async (t: Track) => {
+  usePlayer.getState().playList([t], 0);
+  toast("Starting radio…");
+  if (!useLibrary.getState().settings.autoplay) usePlayer.getState().appendMany(await radioAfter(t, new Set([t.id])));
+};
 
 /** Apple-style ⋯ menu: a glass card that grows out of the button. */
 export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist" }: { track: Track; onRemove?: () => void; removeLabel?: string }) {
@@ -93,6 +103,10 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
                 )}
                 {onRemove && <button className={`${item} text-red-500`} onClick={act(onRemove)}><Icon name="trash" className="size-[22px] shrink-0" /> {removeLabel}</button>}
                 <div className="mx-5 my-1.5 border-t border-ink/15" />
+                {!guest && <button className={item} onClick={act(() => void startRadio(track))}><Icon name="radio" className="size-[22px] shrink-0" /> Start Radio</button>}
+                <button className={item} onClick={act(() => void shareSong(track))}><Icon name="share" className="size-[22px] shrink-0" /> Share</button>
+                {hasVersions(track) && <button className={item} onClick={act(() => openVersions(track))}><Icon name="video" className="size-[22px] shrink-0" /> Wrong Version?</button>}
+                <button className={item} onClick={act(() => (useLibrary.getState().dislike(track), toast("Autoplay and radio will leave this song out")))}><Icon name="mute" className="size-[22px] shrink-0" /> Suggest Less</button>
                 {track.albumId && <Link prefetch={false} className={item} href={`/album?id=${track.albumId}`} onClick={close}><Icon name="library" className="size-[22px] shrink-0" /> Go to Album</Link>}
                 {track.artistId && <Link prefetch={false} className={item} href={`/artist?id=${track.artistId}`} onClick={close}><Icon name="mic" className="size-[22px] shrink-0" /> Go to Artist</Link>}
               </>
@@ -113,7 +127,7 @@ export function SongArt({ track, big }: { track: Track; big?: boolean }) {
   const playing = usePlayer((s) => s.playing);
   return (
     <span className={`relative block shrink-0 ${big ? "aspect-square w-full" : "size-12"}`}>
-      <img src={track.art.replace("600x600", big ? "400x400" : "100x100")} alt="" loading="lazy" draggable={false} className={`cover size-full bg-card object-cover ${big ? "rounded-xl" : "rounded-lg"}`} />
+      <img src={track.art.replace("600x600", big ? "400x400" : "100x100").replace("maxresdefault", "mqdefault")} alt="" loading="lazy" draggable={false} className={`cover size-full bg-card object-cover ${big ? "rounded-xl" : "rounded-lg"}`} />
       {current && (
         <span className={`absolute inset-0 grid place-items-center bg-black/55 text-white ${big ? "rounded-xl" : "rounded-lg"}`}>
           <PlayingBars on={playing} />

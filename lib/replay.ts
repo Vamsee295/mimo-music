@@ -71,6 +71,8 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
   const artists = new Map<string, number>();
   const songSec = new Map<string, number>();
   const artistSec = new Map<string, number>();
+  const albums = new Map<string, { n: number; track: Track }>();
+  const genres = new Map<string, number>();
   const days = new Map<number, number>();
   const hours = Array<number>(24).fill(0);
   let plays = 0;
@@ -84,6 +86,9 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
     if (hour != null) hours[hour]++;
     songs.set(id, (songs.get(id) ?? 0) + 1);
     songSec.set(id, (songSec.get(id) ?? 0) + sec);
+    // an album is more than one song; a single would only repeat Top Songs
+    if (t.albumId && !/ - Single$/.test(t.album)) albums.set(t.albumId, { n: (albums.get(t.albumId)?.n ?? 0) + 1, track: t });
+    if (t.genre) genres.set(t.genre, (genres.get(t.genre) ?? 0) + 1);
     const a = mainArtist(t.artist);
     artists.set(a, (artists.get(a) ?? 0) + 1);
     artistSec.set(a, (artistSec.get(a) ?? 0) + sec);
@@ -95,6 +100,8 @@ export function replay(log: PlayLog, meta: Record<string, Track>, sinceDay: numb
     minutes: Math.floor(seconds / 60), // whole minutes, rounded down everywhere (Account does too)
     days: top(days), // [day number, plays], biggest day first
     hours, // plays per hour of the day (only plays recorded since hours are kept)
+    albums: [...albums.values()].reverse().sort((a, b) => b.n - a.n), // `track`: one of its songs, for the name and cover
+    genres: top(genres).map(([name, n]) => ({ name, n })),
     songs: top(songs).map(([id, n]) => ({ track: meta[id], n, minutes: Math.floor((songSec.get(id) ?? 0) / 60) })),
     artists: top(artists).map(([name, n]) => ({ name, n, minutes: Math.floor((artistSec.get(name) ?? 0) / 60) })),
   };

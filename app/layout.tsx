@@ -4,6 +4,7 @@ import { Inter } from "next/font/google";
 import { PlayerBar } from "@/components/PlayerBar";
 import { VideoPlayer } from "@/components/VideoPlayer";
 import { Boot, Sidebar, TabBar } from "@/components/Nav";
+import { Versions } from "@/components/Versions";
 import { Toaster } from "@/components/Swipe";
 import { AskDialog } from "@/components/Ask";
 import { Splash } from "@/components/Splash";
@@ -61,6 +62,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <AskDialog />
         <Suspense>
           <TabBar />
+          <Versions />
         </Suspense>
       </body>
     </html>

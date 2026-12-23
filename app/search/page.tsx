@@ -7,11 +7,14 @@ import { GENRES, search, searchVideos, topAlbums } from "@/lib/api";
 import { searchPlaylists } from "@/lib/deezer";
 import { PlaylistRows, PlaylistShelf, VideoRows, VideoShelf } from "@/components/Discover";
 import { useData } from "@/lib/useData";
-import { recentKey, useLibrary, type Recent } from "@/lib/library";
+import { recentKey, useLibrary, ytKey, type Recent } from "@/lib/library";
+import { searchYouTube } from "@/lib/youtube";
+import { hasIndic, romanize } from "@/lib/romanize";
 import { arrange } from "@/lib/arrange";
 import { PlaylistCover } from "@/components/LibraryGrid";
 import { usePlayer } from "@/lib/store";
 import { pickTop, type Top } from "@/lib/topResult";
+import { pickGenres } from "@/lib/forYou";
 import { TrackList } from "@/components/TrackRow";
 import { Icon } from "@/components/Icon";
 import { Swipe, queueSong } from "@/components/Swipe";
@@ -45,9 +48,14 @@ export default function SearchPage() {
   const want = (f: Filter) => !!settled && settled === debounced && (all || filter === f);
   const videos = useData(want("videos") ? `search-videos:${settled}` : null, () => searchVideos(settled));
   const lists = useData(want("playlists") ? `search-lists:${settled}` : null, () => searchPlaylists(settled, 40));
-  const top = res.data && all ? pickTop(debounced, res.data) : null;
+  // YouTube costs 1 of the day's ~100 searches, so it only runs when you ask: the chip, Enter, or the button
+  const key = ytKey();
+  const [ytQ, setYtQ] = useState("");
+  const yt = useData(filter === "youtube" && ytQ && key ? `search-yt:${ytQ}` : null, () => searchYouTube(ytQ, key));
+  const askYouTube = () => (setFilter("youtube"), setYtQ(q.trim()));
+  const top = res.data && all ? pickTop(hasIndic(debounced) ? romanize(debounced) : debounced, res.data, pickGenres(useLibrary.getState())) : null;
 
-  const catalogue = !["library", "videos", "playlists"].includes(filter);
+  const catalogue = !["library", "videos", "playlists", "youtube"].includes(filter);
 
   return (
     <>
@@ -63,6 +71,7 @@ export default function SearchPage() {
           onKeyDown={(e) => {
             if (e.key === "Enter" && q.trim()) {
               remember({ kind: "query", q: q.trim() });
+              if (filter === "youtube") setYtQ(q.trim());
               e.currentTarget.blur(); // hide the phone keyboard to show results
             }
           }}
@@ -77,11 +86,12 @@ export default function SearchPage() {
       {/* filter chips, once you search */}
       {debounced && (
         <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
-          {FILTERS.map(([id, label]) => (
+          {FILTERS.filter(([id]) => id !== "youtube" || key).map(([id, label]) => (
             <button
               key={id}
-              onClick={(e) => (setFilter(id), e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }))}
+              onClick={(e) => (id === "youtube" ? askYouTube() : setFilter(id), e.currentTarget.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }))}
               aria-pressed={filter === id}
+              ref={(el) => void (id === "youtube" && filter === id && el?.scrollIntoView({ inline: "center", block: "nearest" }))}
               className={`font-semibold shrink-0 rounded-full border px-4 py-1.5 text-[14px] ${
                 filter === id ? "border-transparent bg-ink text-paper" : "border-[var(--line)] text-ink/70 hover:bg-ink/[0.06]"
               }`}
@@ -106,6 +116,16 @@ export default function SearchPage() {
         </Section>
       )}
 
+      {debounced && filter === "youtube" && ytQ !== debounced && <AskYouTube q={debounced} onAsk={askYouTube} />}
+      {filter === "youtube" && ytQ === debounced && ytQ && (
+        <>
+          {yt.error ? (
+            <p className="text-ink/60">YouTube didn&apos;t answer. Check your connection, or today&apos;s free searches may be used up (they come back at 1:30 PM).</p>
+          ) : (
+            <Found state={yt} what="YouTube songs" q={ytQ}>{(t) => <TrackList tracks={t} single onPick={(track) => remember({ kind: "song", track })} />}</Found>
+          )}
+        </>
+      )}
       {debounced && filter === "library" && <InLibrary q={debounced} />}
       {debounced && filter === "videos" && <Found state={videos} what="videos" q={debounced}>{(v) => <VideoRows videos={v} />}</Found>}
       {debounced && filter === "playlists" && <Found state={lists} what="playlists" q={debounced}>{(l) => <PlaylistRows lists={l} />}</Found>}
@@ -116,6 +136,7 @@ export default function SearchPage() {
       {res.data && (
         <>
           {top && <TopResult top={top} onOpen={remember} />}
+          {all && !top && key && <AskYouTube q={debounced} onAsk={askYouTube} />}
           {all && res.data.artists.length > 0 && (
             <Section title="Artists">
               <Shelf>
@@ -188,6 +209,7 @@ export default function SearchPage() {
             </Section>
           )}
           {all && <PlaylistShelf title="Playlists" lists={lists.data?.slice(0, 12)} />}
+          {all && top && key && <AskYouTube q={debounced} onAsk={askYouTube} />}
         </>
       )}
     </>
@@ -201,9 +223,26 @@ const FILTERS = [
   ["albums", "Albums"],
   ["artists", "Artists"],
   ["playlists", "Playlists"],
+  ["youtube", "YouTube"],
   ["library", "Library"],
 ] as const;
 type Filter = (typeof FILTERS)[number][0];
+
+/** For what the catalogue can't find: an actor's songs, a new upload, a live version. */
+function AskYouTube({ q, onAsk }: { q: string; onAsk: () => void }) {
+  return (
+    <button onClick={onAsk} className="mb-8 flex w-full items-center gap-4 rounded-[22px] bg-card p-4 text-left active:scale-[0.99] md:max-w-md">
+      <span className="grid size-11 shrink-0 place-items-center rounded-full bg-ink/10">
+        <Icon name="video" className="size-6" />
+      </span>
+      <span className="min-w-0">
+        <span className="block text-[16px] font-semibold">Not what you wanted?</span>
+        <span className="block truncate text-[14px] text-ink/60">Search YouTube for “{q}”</span>
+      </span>
+      <Icon name="right" className="ml-auto size-5 shrink-0 text-ink/40" />
+    </button>
+  );
+}
 
 /** Spotify's big "Top result" card: an artist opens, a song plays, an album opens (lib/topResult.ts picks it). */
 function TopResult({ top, onOpen }: { top: NonNullable<Top>; onOpen: (r: Recent) => void }) {

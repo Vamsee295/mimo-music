@@ -78,11 +78,11 @@ const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; wo
   { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "key", words: "youtube key api full songs google test" },
   { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "waves", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
   { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured your artists made for you find your mood study sleep recently played top songs charts genre mixes hide" },
-  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion", icon: "sun", words: "theme dark light system accent colour color motion animation blur" },
+  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion", icon: "sun", words: "theme dark light system accent colour color motion animation blur smooth refresh rate hz 120 144" },
   { id: "player", title: "Player and lyrics", hint: "Translation, text size, what the player shows", icon: "lyricsBubble", words: "lyrics synced translate translation language size bigger smaller focus fade buttons line playing from total time length status bar english letters romanize telugu tamil hindi" },
   { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
   { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "download", words: "cache clear storage space history recently played playing next reset erase library downloads" },
-  { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "chart", words: "replay top songs artists stats backup restore export import" },
+  { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "chart", words: "replay history played top songs artists stats backup restore export import" },
   { id: "about", title: "About", hint: "Mimo · free music app", icon: "info", words: "about version catalog" },
 ];
 
@@ -160,6 +160,8 @@ export default function SettingsPage() {
 
 const OPTIONS: [label: string, at: SectionId, icon: IconName, extra?: string][] = [
   ["Save mobile data", "playback", "signal", "data saver"],
+  ["Smoothest Screen", "appearance", "signal", "refresh rate hz 90 120 144 fps smooth"],
+  ["History", "data", "clock", "played songs"],
   ["Autoplay", "playback", "infinity", "similar songs"],
   ["Don't repeat songs", "playback", "repeat"],
   ["Show queue history", "playback", "clock", "played"],
@@ -329,6 +331,11 @@ function SectionBody({ id }: { id: SectionId }) {
               ))}
             </div>
           </Row>
+          {isNative() && (
+            <Row icon="signal" label="Smoothest Screen" hint="Runs the screen at its fastest (90, 120 or 144 Hz) while Mimo is open. Uses a little more battery">
+              <Toggle label="Smoothest screen" on={settings.smooth} onChange={(smooth) => setSettings({ smooth })} />
+            </Row>
+          )}
           <Row icon="motion" label="Reduce Motion" hint="Swaps the moving parts for simple fades">
             <Toggle label="Reduce motion" on={settings.reduceMotion} onChange={(reduceMotion) => setSettings({ reduceMotion })} />
           </Row>
@@ -357,7 +364,7 @@ function SectionBody({ id }: { id: SectionId }) {
           </Row>
         </Group>
         <Group title="Translation">
-          <Row icon="translate" label="Translate Lyrics" hint="Shows each line's meaning under it. The words are sent to Google Translate">
+          <Row icon="translate" label="Translate Lyrics" hint={native ? "Shows each line's meaning under it. Works on the phone itself; the first song in a language downloads about 30 MB" : "Shows each line's meaning under it. The words are sent to Google Translate"}>
             <Toggle label="Translate lyrics" on={settings.translate} onChange={(translate) => setSettings({ translate })} />
           </Row>
           <Row icon="globe" label="Translate Into">
@@ -430,6 +437,7 @@ function SectionBody({ id }: { id: SectionId }) {
     return (
       <Group title="Your data">
         <LinkRow icon="chart" href="/replay" label="Replay" hint="Your top songs and artists" />
+        <LinkRow icon="clock" href="/history" label="History" hint="Everything you've played, day by day" />
         <LinkRow icon="download" href="/account" label="Back up or restore" hint="Save your library to a file, or load one (on your Account page)" />
       </Group>
     );

@@ -8,7 +8,7 @@ import { usePlayer } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
 import { TabIcon, type TabIconName } from "./TabIcon";
 import { LogoMark } from "./Logo";
-import { initNative } from "@/lib/native";
+import { initNative, setSmooth } from "@/lib/native";
 
 type Item = readonly [href: string, label: string, icon: IconName];
 
@@ -113,6 +113,8 @@ export function Boot() {
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
     document.documentElement.classList.toggle("reduce-blur", reduceBlur);
   }, [accent, reduceMotion, reduceBlur, theme]);
+  const smooth = useLibrary((s) => s.settings.smooth);
+  useEffect(() => void setSmooth(smooth), [smooth]);
   // "System" theme: follow the phone's light / dark setting, now and whenever it changes
   useEffect(() => {
     if (!themeSystem) return;

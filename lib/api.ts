@@ -1,6 +1,7 @@
 // Apple catalog via public iTunes endpoints (all send CORS headers → works in browser and APK).
 import type { Track } from "./store";
 import { useLibrary } from "./library";
+import { hasIndic, romanize } from "./romanize";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 
 export type Album = {
@@ -158,7 +159,8 @@ const albums = (rs: Raw[]) => allowed(rs.filter((r) => r.wrapperType === "collec
 
 /** One request for songs + albums (Apple allows only ~20 searches a minute, so this used to be three calls:
  *  songs, albums and artists). Artists come from the songs' main artists, most-matched first. */
-export async function search(q: string) {
+export async function search(typed: string) {
+  const q = hasIndic(typed) ? romanize(typed) : typed; // the catalogue writes "బుట్ట బొమ్మ" as "Butta Bomma"
   const { results } = await get<{ results: Raw[] }>(
     `${IT}/search?term=${encodeURIComponent(q)}&country=${settings().country}&media=music&entity=song,album&limit=60`,
   );

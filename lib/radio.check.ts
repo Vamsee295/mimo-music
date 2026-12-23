@@ -25,3 +25,10 @@ assert.deepEqual(ids.filter((id) => id.startsWith("c")), ["c1"], "charts only fi
 // short lists: returns what exists, never crashes
 assert.deepEqual(mixRadio(seed, [], [], [], new Set(), 10, same), []);
 console.log("radio ok");
+
+// a language with few songs by the same director: the artists you play in it fill the gap
+import { yourArtists } from "./radio";
+const who = (id: string, artistId: string, genre: string) => ({ id, artistId, genre, title: id, artist: artistId }) as unknown as Parameters<typeof yourArtists>[1];
+const metaMap = { a: who("a", "ani", "Telugu"), b: who("b", "ani", "Tamil"), c: who("c", "thaman", "Telugu"), d: who("d", "vs", "Telugu") };
+assert.deepEqual(yourArtists({ playLog: [["c", 1], ["a", 1], ["a", 2], ["b", 2], ["d", 2], ["gone", 3]], playMeta: metaMap }, who("s", "vs", "Telugu")), ["ani", "thaman"]);
+console.log("your artists ok");

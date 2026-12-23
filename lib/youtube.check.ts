@@ -135,3 +135,12 @@ void (async () => {
   assert.deepEqual(calls, ["videos"], "a right match costs one cheap look, no search");
   console.log("right recording ok");
 })();
+
+// what gets typed into YouTube (real case: "Beautiful Love Vishal" only found other Vishals)
+import { queries } from "./youtube";
+const beautiful = { title: 'Beautiful Love (From "Naa Peru Surya Naa Illu India")', artist: "Vishal & Shekhar, Armaan Malik & Chaitra Ambadipudi", album: "2018 Block Buster Hits", genre: "Telugu", duration: 291 };
+assert.deepEqual(queries(beautiful), ["Beautiful Love Naa Peru Surya Naa Illu India telugu song", "Beautiful Love Naa Peru Surya Naa Illu India Vishal & Shekhar audio"]);
+assert.equal(queries({ title: "Blockbuster", artist: "Shreya Ghoshal", album: "Sarrainodu (Original Motion Picture Soundtrack)", genre: "Telugu", duration: 305 })[0], "Blockbuster Sarrainodu telugu song");
+assert.deepEqual(queries({ title: "Perfect", artist: "Ed Sheeran", album: "÷ (Deluxe)", genre: "Pop", duration: 263 }), ["Perfect Ed Sheeran", "Perfect Ed Sheeran audio"]);
+const sri = { title: "Srivalli", artist: "Javed Ali", album: "Pushpa - The Rise (Original Motion Picture Soundtrack)", genre: "Bollywood", duration: 224 };
+assert.equal(choose(sri, [cand("te", "Pushpa: Srivalli - Lyrical (Telugu) | Sid Sriram", 225, "Aditya Music"), cand("hi", "Srivalli (Video) | Pushpa | Javed Ali | DSP", 226, "T-Series")])?.id, "hi", "Bollywood = Hindi");

@@ -41,7 +41,8 @@ export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, ""
 
 // ── the room ───────────────────────────────────────────────────────────────────
 
-export type Member = { id: string; name: string; host: boolean };
+/** The host's own entry also carries the party's rules: how many may join, and whether everyone can control the music. */
+export type Member = { id: string; name: string; host: boolean; max?: number; open?: boolean };
 export type Request = { reqId: string; from: string; name: string; track: Track };
 type Status = "idle" | "connecting" | "live" | "ended" | "error";
 
@@ -54,10 +55,19 @@ type PartyState = {
   requests: Request[]; // host: waiting for approve / decline
   sent: Record<string, { track: Track; status: "pending" | "approved" | "declined" }>; // guest: my requests
   host: HostState | null; // guest: the latest state from the host
+  rtt: number | null; // guest: how far away the host is (ms there and back); null until measured
+  log: { at: number; text: string }[]; // this session on this phone, newest first
   hostAway: boolean; // guest: the host dropped (reload, lost signal); waiting for them to come back
 };
 
-export const useParty = create<PartyState>(() => ({ code: "", role: null, status: "idle", error: "", members: [], requests: [], sent: {}, host: null, hostAway: false }));
+export const useParty = create<PartyState>(() => ({ code: "", role: null, status: "idle", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, log: [], hostAway: false }));
+
+/** The rules of the party you're in. */
+export const partyRules = (members: Member[]) => {
+  const h = members.find((m) => m.host);
+  return { max: h?.max ?? MAX_MEMBERS, open: !!h?.open };
+};
+const note = (text: string) => useParty.setState((s) => ({ log: [{ at: Date.now(), text }, ...s.log].slice(0, 40) }));
 
 const URL_ = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
 // Supabase's newer "publishable" key, or the older "anon" key: either works for Realtime
@@ -67,6 +77,7 @@ export const partyReady = () => !!(URL_ && KEY);
 let client: SupabaseClient | null = null;
 let channel: RealtimeChannel | null = null;
 let me = "";
+let self: Member | null = null; // my own entry in the room
 let offset = 0; // host clock − my clock (ms), guests only
 const samples: { rtt: number; offset: number }[] = [];
 const pings = new Map<string, number>();
@@ -83,15 +94,18 @@ const GUEST_GUARD = {
     requestSong(t);
     setTimeout(() => toast(`Sent “${t.title}” to the host`), 0);
   },
-  refuse: () => setTimeout(() => toast("The host picks the songs. Send a request instead"), 0),
+  // "Everyone can control": skipping works for guests too, by asking the host's phone to do it
+  refuse: (what?: Control) => (what && partyRules(useParty.getState().members).open ? control(what) : void setTimeout(() => toast("The host picks the songs. Send a request instead"), 0)),
 };
+export type Control = "next" | "prev" | "toggle";
+export const control = (what: Control) => void send("control", { from: me, name: myName(), what });
 let awayTimer: ReturnType<typeof setTimeout> | null = null;
 const HOST_GRACE = 45_000; // how long guests wait for a dropped host before the party ends
 
 // The party you're in, remembered on the device: after a reload or the app restarting, Mimo rejoins it
 // (the host keeps the same code; the same member id means nobody shows up twice). Leave / End forgets it.
 const SAVE_KEY = "mimo-party";
-type Saved = { code: string; role: "host" | "guest"; me: string };
+type Saved = { code: string; role: "host" | "guest"; me: string; max?: number; open?: boolean };
 const save = (v: Saved | null) => {
   try {
     if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v));
@@ -141,7 +155,7 @@ function readMembers() {
   return members;
 }
 
-async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
+async function open(code: string, role: "host" | "guest", rejoinAs?: string, rules: Pick<Member, "max" | "open"> = {}) {
   if (!partyReady()) throw new Error("Listen Together isn't set up in this build yet.");
   client ??= createClient(URL_, KEY, { auth: { persistSession: false } });
   me = rejoinAs ?? crypto.randomUUID();
@@ -149,12 +163,17 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
   offset = 0;
   hostPlaying = null;
   videos.clear();
-  useParty.setState({ code, role, status: "connecting", error: "", members: [], requests: [], sent: {}, host: null, hostAway: false });
+  useParty.setState({ code, role, status: "connecting", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, log: [], hostAway: false });
   channel = client.channel(`mimo-party:${code}`, { config: { broadcast: { self: false }, presence: { key: me } } });
 
   channel.on("presence", { event: "sync" }, () => {
     const members = readMembers();
+    const before = useParty.getState().members;
     useParty.setState({ members });
+    if (before.length) {
+      for (const m of members) if (m.id !== me && !before.some((x) => x.id === m.id)) note(`${m.name} joined`);
+      for (const m of before) if (m.id !== me && !members.some((x) => x.id === m.id)) note(`${m.name} left`);
+    }
     // guests: the host dropped (reload, lost signal) → wait a while for them to come back before ending
     if (role !== "guest" || useParty.getState().status !== "live") return;
     const hostHere = members.some((m) => m.host);
@@ -173,7 +192,22 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
     channel.on("broadcast", { event: "ping" }, ({ payload }) => send("pong", { id: payload.id, to: payload.from, hostT: Date.now() }));
     channel.on("broadcast", { event: "request" }, ({ payload }) => {
       const r = payload as Request;
+      if (partyRules(useParty.getState().members).open) {
+        usePlayer.getState().addToQueue(r.track);
+        send("decision", { reqId: r.reqId, ok: true });
+        return note(`${r.name} added “${r.track.title}”`);
+      }
+      note(`${r.name} asked for “${r.track.title}”`);
       if (!useParty.getState().requests.some((x) => x.reqId === r.reqId)) useParty.setState((s) => ({ requests: [...s.requests, r] }));
+    });
+    channel.on("broadcast", { event: "control" }, ({ payload }) => {
+      if (!partyRules(useParty.getState().members).open) return;
+      const st = usePlayer.getState();
+      if (payload.what === "next") st.next();
+      else if (payload.what === "prev") st.prev();
+      else if (payload.what === "toggle") st.setPlaying(!st.playing);
+      else return;
+      note(`${String(payload.name).slice(0, 40)} ${payload.what === "next" ? "skipped" : payload.what === "prev" ? "went back a song" : st.playing ? "paused" : "pressed play"}`);
     });
     channel.on("broadcast", { event: "hello" }, () => broadcastNow()); // a guest just joined: send the state now
   } else {
@@ -185,8 +219,10 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
       samples.push(sample(t0, payload.hostT, Date.now()));
       if (samples.length > 12) samples.shift();
       offset = pickOffset(samples);
+      useParty.setState({ rtt: Math.min(...samples.map((x) => x.rtt)) });
     });
     channel.on("broadcast", { event: "state" }, ({ payload }) => follow(payload as HostState));
+    channel.on("broadcast", { event: "removed" }, ({ payload }) => payload.to === me && end("The host removed you from the party."));
     channel.on("broadcast", { event: "ended" }, () => end("The host ended the party."));
     channel.on("broadcast", { event: "decision" }, ({ payload }) => {
       const mine = useParty.getState().sent[payload.reqId];
@@ -211,8 +247,10 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
         }
         if (role === "guest" && !members.some((m) => m.host)) return reject(new Error(`No party with code ${code}. Check the code with the host.`));
         if (role === "host" && members.some((m) => m.host)) return reject(new Error("That code is taken. Try again."));
-        if (members.length >= MAX_MEMBERS) return reject(new Error(`This party is full (${MAX_MEMBERS} people).`));
-        await channel!.track({ id: me, name: myName(), host: role === "host" } satisfies Member);
+        const max = partyRules(members).max;
+        if (role === "guest" && members.length >= max) return reject(new Error(`This party is full (${max} people).`));
+        self = { id: me, name: myName(), host: role === "host", ...rules };
+        await channel!.track(self);
         resolve();
       }
       // CHANNEL_ERROR / TIMED_OUT here are retried by Supabase; the 15 s timeout above decides
@@ -220,7 +258,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string) {
   });
 
   useParty.setState({ status: "live" });
-  save({ code, role, me });
+  save({ code, role, me, ...rules });
   if (role === "host") {
     // every change on the host goes out at once; the heartbeat covers seeks and late joiners
     let last = "";
@@ -267,6 +305,7 @@ function follow(s: HostState) {
     if (hostPlaying !== null && s.playing !== hostPlaying) usePlayer.getState().setPlaying(s.playing);
   }
   hostPlaying = s.playing;
+  if (newSong) note(`Now playing “${s.track.title}”`);
 }
 
 /** Guest, every second: jump to the host's position if we drifted (buffering, an ad, a late start). */
@@ -302,10 +341,10 @@ function end(error = "") {
 
 // ── actions for the UI ─────────────────────────────────────────────────────────
 
-export async function startParty() {
+export async function startParty(max = MAX_MEMBERS) {
   if (channel) end();
   try {
-    await open(makeCode(), "host");
+    await open(makeCode(), "host", undefined, { max, open: false });
   } catch (e) {
     end();
     useParty.setState({ status: "error", error: (e as Error).message });
@@ -335,10 +374,25 @@ export async function resumeParty() {
   const s = saved();
   if (!s?.code || channel) return;
   try {
-    await open(s.code, s.role, s.me);
+    await open(s.code, s.role, s.me, s.role === "host" ? { max: s.max ?? MAX_MEMBERS, open: !!s.open } : {});
   } catch {
     end(); // the party is over (or unreachable for long): forget it quietly
   }
+}
+
+/** Host: change the rules while the party runs. */
+export function setRules(p: Pick<Member, "max" | "open">) {
+  if (!isHost() || !self || !channel) return;
+  self = { ...self, ...p };
+  void channel.track(self);
+  save({ code: useParty.getState().code, role: "host", me, max: self.max, open: self.open });
+}
+
+/** Host: ask someone to leave. */
+export function removeMember(m: Member) {
+  if (!isHost() || m.host) return;
+  send("removed", { to: m.id });
+  note(`You removed ${m.name}`);
 }
 
 /** Guest: send a song to the host's approval list. */

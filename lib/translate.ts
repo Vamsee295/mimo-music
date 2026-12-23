@@ -1,5 +1,8 @@
-// Lyrics translation: Google's small public web translator (no key). Only the lyric text is sent, and only when you
-// turn translation on. It isn't a promised API, so a failure just leaves the original lyrics on screen.
+// Lyrics translation. In the Android app: on the phone itself (Google's ML Kit), so no text is sent anywhere and there is
+// no limit. On the website, and for the languages ML Kit doesn't know: Google's small public web translator, which isn't
+// a promised API (it refuses busy networks at times), so a failure just leaves the original lyrics on screen.
+import { isNative, translateOnPhone } from "./native";
+
 export const LANGUAGES = [
   ["en", "English"], ["te", "Telugu"], ["hi", "Hindi"], ["ta", "Tamil"], ["kn", "Kannada"], ["ml", "Malayalam"], ["mr", "Marathi"], ["bn", "Bengali"],
   ["pa", "Punjabi"], ["gu", "Gujarati"], ["ur", "Urdu"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["pt", "Portuguese"], ["ar", "Arabic"], ["ja", "Japanese"], ["ko", "Korean"],
@@ -38,6 +41,10 @@ export function translate(key: string, lines: string[], to: string): Promise<Tra
 }
 
 async function run(lines: string[], to: string): Promise<Translation> {
+  if (isNative()) {
+    const r = await translateOnPhone(lines, to).catch(() => null);
+    if (r?.lines.length === lines.length) return r;
+  }
   const out = lines.map(() => "");
   let from = "";
   for (const part of pieces(lines)) {

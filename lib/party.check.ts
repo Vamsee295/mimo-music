@@ -1,6 +1,6 @@
 // Run: npx tsx lib/party.check.ts — Listen Together timing maths
 import assert from "node:assert";
-import { cleanCode, expectedPos, makeCode, needsSeek, pickOffset, sample, type HostState } from "./party";
+import { partyRules, cleanCode, expectedPos, makeCode, needsSeek, pickOffset, sample, type HostState } from "./party";
 
 const s = (pos: number, playing: boolean, at: number): HostState => ({ track: null, videoId: null, pos, playing, at, upNext: [] });
 
@@ -26,4 +26,7 @@ assert.equal(pickOffset([]), 0);
 const code = makeCode();
 assert.match(code, /^[A-HJKMNP-Z2-9]{6}$/);
 assert.equal(cleanCode(" ab-c 12x9 "), "ABC12X");
+// the host's entry carries the rules; without a host (or an older app) the defaults hold
+assert.deepEqual(partyRules([{ id: "1", name: "H", host: true, max: 4, open: true }, { id: "2", name: "G", host: false, max: 9 }]), { max: 4, open: true });
+assert.deepEqual(partyRules([{ id: "1", name: "H", host: true }]), { max: 10, open: false });
 console.log("party ok");

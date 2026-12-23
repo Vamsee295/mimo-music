@@ -100,6 +100,9 @@ type MimoMediaPlugin = {
   setNext(o: { items: Stream[] }): Promise<void>;
   setRepeatOne(o: { on: boolean }): Promise<void>;
   setSleep(o: { at: number }): Promise<void>;
+  setSpeed(o: { speed: number }): Promise<void>;
+  setSmooth(o: { on: boolean }): Promise<void>;
+  translate(o: { lines: string[]; to: string }): Promise<{ lines: string[]; from: string }>;
   setFade(o: { seconds: number }): Promise<void>;
   setLevel(o: { on: boolean }): Promise<{ supported: boolean }>;
   eqInfo(): Promise<EqState>;
@@ -159,6 +162,8 @@ export const engine = {
   /** the native-playable songs after this one, in order (gapless, keeps going if the page is asleep); [] = none */
   setNext: (items: Stream[] = []) => isNative() && quiet(MimoMedia.setNext({ items })),
   setRepeatOne: (on: boolean) => isNative() && quiet(MimoMedia.setRepeatOne({ on })),
+  /** 0.5 … 2, for native songs; also how fast the lock screen's seek bar moves */
+  setSpeed: (speed: number) => isNative() && quiet(MimoMedia.setSpeed({ speed })),
   /** native sleep timer: epoch ms to pause at, or null = off */
   setSleep: (at: number | null) => isNative() && quiet(MimoMedia.setSleep({ at: at ?? 0 })),
   /** crossfade between native songs: 0 = off, up to 12 seconds */
@@ -172,6 +177,12 @@ export const engine = {
   setVolume: (volume: number) => isNative() && quiet(MimoMedia.setVolume({ volume })),
   unload: () => isNative() && quiet(MimoMedia.unload()),
 };
+
+/** Run the screen at its fastest (90 / 120 / 144 Hz) while Mimo is open, or leave it to Android. */
+export const setSmooth = (on: boolean) => isNative() && quiet(MimoMedia.setSmooth({ on }));
+
+/** Lyrics translated on the phone itself (Android, ML Kit). Rejects for the few languages it doesn't know. */
+export const translateOnPhone = (lines: string[], to: string) => MimoMedia.translate({ lines, to });
 
 /** Where the sound comes out (Android): "This phone", or the headphones' / speaker's own name. */
 export const output = {
@@ -267,11 +278,19 @@ export async function shareImage(name: string, dataUrl: string, title: string) {
   a.click();
 }
 
+/** Share a song: its name and a link that opens it for anyone. */
+export async function shareSong(t: { id: string; title: string; artist: string }) {
+  const link = t.id.startsWith("yt:") ? `https://youtu.be/${t.id.slice(3)}` : /^\d+$/.test(t.id) ? `https://song.link/i/${t.id}` : "";
+  const text = [`${t.title} — ${t.artist}`, link].filter(Boolean).join("\n");
+  if (await shareText(text, "Share song").catch(() => false)) return;
+  await navigator.clipboard?.writeText(text).catch(() => {});
+}
+
 /** Share plain text: the Android share sheet in the app, the browser's share on the web. false = no share sheet. */
-export async function shareText(text: string) {
+export async function shareText(text: string, dialogTitle = "Invite to the party") {
   if (isNative()) {
     const { Share } = await import("@capacitor/share");
-    await Share.share({ text, dialogTitle: "Invite to the party" }).catch(ignoreCancel);
+    await Share.share({ text, dialogTitle }).catch(ignoreCancel);
     return true;
   }
   if (navigator.share) {

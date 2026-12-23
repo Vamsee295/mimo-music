@@ -190,8 +190,8 @@ export function LibraryGrid() {
     }),
   );
 
-  // artists of albums you saved (saving a song no longer adds its artist here)
-  const artists = new Map<string, string>();
+  // artists you follow, and those of albums you saved (saving a song no longer adds its artist here)
+  const artists = new Map<string, string>(lib.followed.map((a) => [a.id, a.name]));
   lib.albums.forEach((a) => a.artistId && artists.set(a.artistId, a.artist));
   lib.hiddenArtists.forEach((id) => artists.delete(id));
   artists.forEach((name, id) =>

@@ -24,7 +24,7 @@ export function learn(taste: Taste, t: Track, how: "skip" | "done"): Taste {
 export function rankPicks(picks: Track[], taste: Taste): Track[] {
   const songOk = (t: Track) => {
     const s = taste.songs[t.id];
-    return !(s && s.skip >= 2 && s.done === 0);
+    return !(s && ((s.skip >= 2 && s.done === 0) || s.skip >= 99)); // 99 = "Suggest less"
   };
   const score = (t: Track) => {
     const a = taste.artists[mainArtist(t.artist)];

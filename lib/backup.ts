@@ -1,7 +1,7 @@
 // Library backup: export to a JSON file and import it back (new phone, reinstall, cleared storage).
 // There's no account/server, so this file is the only way to move or rescue a library.
 import type { Track } from "./store";
-import type { Album } from "./api";
+import type { Album, Artist } from "./api";
 import type { MonthStats, Playlist, Settings } from "./library";
 import type { PlayLog } from "./replay";
 
@@ -21,6 +21,8 @@ export type Backup = {
   playLog?: PlayLog;
   playMeta?: Record<string, Track>;
   listenDays?: Record<string, MonthStats>;
+  followed?: Artist[];
+  lyricShift?: Record<string, number>;
 };
 
 type LibraryLike = Omit<Backup, "app" | "version" | "exported" | "settings"> & { settings: Settings };
@@ -43,6 +45,8 @@ export function makeBackup(lib: LibraryLike): Backup {
     playLog: lib.playLog,
     playMeta: lib.playMeta,
     listenDays: lib.listenDays,
+    followed: lib.followed,
+    lyricShift: lib.lyricShift,
     settings,
   };
 }
@@ -67,6 +71,7 @@ const SETTING_TYPES = {
   crossfade: "number",
   themeSystem: "boolean",
   reduceBlur: "boolean",
+  smooth: "boolean",
   syncedLyrics: "boolean",
   blurLyrics: "boolean",
   swipePlayNext: "boolean",
@@ -140,5 +145,7 @@ export function readBackup(text: string): Omit<Backup, "app" | "version" | "expo
     listening,
     settings,
     ...(Array.isArray(raw.playLog) ? { playLog, playMeta, listenDays: stats(raw.listenDays, /^\d+$/) } : {}),
+    ...(Array.isArray(raw.followed) ? { followed: raw.followed.filter((a): a is Artist => isObj(a) && str(a.id) && str(a.name) && str(a.genre)) } : {}),
+    ...(isObj(raw.lyricShift) ? { lyricShift: Object.fromEntries(Object.entries(raw.lyricShift).filter((e): e is [string, number] => Number.isFinite(e[1]))) } : {}),
   };
 }

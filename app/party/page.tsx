@@ -8,7 +8,8 @@ import { useLibrary } from "@/lib/library";
 import { usePlayer } from "@/lib/store";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Swipe";
-import { MAX_MEMBERS, cleanCode, decide, joinParty, leaveParty, partyReady, startParty, useParty } from "@/lib/party";
+import { askConfirm } from "@/components/Ask";
+import { MAX_MEMBERS, cleanCode, control, decide, joinParty, leaveParty, partyReady, partyRules, removeMember, setRules, startParty, useParty } from "@/lib/party";
 import { shareText } from "@/lib/native";
 import { PartyAddSongs, PartyNowPlaying, PartyUpNext } from "@/components/PartyMusic";
 
@@ -45,8 +46,10 @@ export default function PartyPage() {
   const mine = usePlayer((s) => s.queue[s.index]);
   const [code, setCode] = useState("");
   const [tried, setTried] = useState<"start" | "join" | null>(null); // which button the error belongs to
+  const [size, setSize] = useState(MAX_MEMBERS);
+  const name = useLibrary((s) => s.name);
   const join = () => (setTried("join"), joinParty(code));
-  const start = () => (setTried("start"), startParty());
+  const start = () => (setTried("start"), startParty(size));
   const failed = (p.status === "error" || p.status === "ended") && !!p.error;
   const live = p.status === "live";
 
@@ -71,10 +74,20 @@ export default function PartyPage() {
           <PartyRings />
           <h2 className="mt-6 text-[28px] font-bold tracking-tight">Start a party</h2>
           <p className="mx-auto mt-2 max-w-sm text-[15px] leading-snug text-ink/75">Friends join with a code. Your songs play on their phones in sync, and they can send you requests to approve.</p>
+          <label className="mt-6 flex h-[52px] items-center gap-3 rounded-full bg-ink/10 px-5 text-left text-[16px]">
+            <span className="shrink-0 text-ink/65">Your name</span>
+            <input value={name} onChange={(e) => useLibrary.getState().setName(e.target.value.slice(0, 40))} placeholder="Guest" className="min-w-0 flex-1 bg-transparent text-right font-semibold outline-none placeholder:text-ink/40" />
+          </label>
+          <div className="mt-3 flex h-[52px] items-center gap-3 rounded-full bg-ink/10 pl-5 pr-1.5 text-[16px]">
+            <span className="flex-1 text-left text-ink/65">Room for</span>
+            <button aria-label="Fewer people" disabled={size <= 2} onClick={() => setSize((n) => Math.max(2, n - 1))} className="grid size-10 place-items-center rounded-full bg-ink/10 text-[20px] disabled:opacity-35">−</button>
+            <span role="status" className="w-20 text-center font-semibold tabular-nums">{size} people</span>
+            <button aria-label="More people" disabled={size >= MAX_MEMBERS} onClick={() => setSize((n) => Math.min(MAX_MEMBERS, n + 1))} className="grid size-10 place-items-center rounded-full bg-ink/10 text-[20px] disabled:opacity-35">+</button>
+          </div>
           <button
             onClick={start}
             disabled={p.status === "connecting"}
-            className="mt-6 h-[52px] w-full rounded-full bg-ink text-[17px] font-semibold text-paper disabled:opacity-50"
+            className="mt-3 h-[52px] w-full rounded-full bg-ink text-[17px] font-semibold text-paper disabled:opacity-50"
           >
             Start a party
           </button>
@@ -114,6 +127,7 @@ export default function PartyPage() {
     );
 
   const host = p.role === "host";
+  const rules = partyRules(p.members);
   const now = host ? mine : (p.host?.track ?? mine);
   const share = async () => {
     const text = `Join my Mimo party: open Mimo → Listen Together → code ${p.code}`;
@@ -141,7 +155,7 @@ export default function PartyPage() {
                 <span key={m.id} className="grid size-9 place-items-center rounded-full bg-ink text-[15px] font-bold text-paper ring-2 ring-[var(--card)]">{m.name[0]?.toUpperCase()}</span>
               ))}
             </span>
-            <span className="text-[13px] text-ink/65">{p.members.length} of {MAX_MEMBERS} listening</span>
+            <span className="text-[13px] text-ink/65">{p.members.length} of {rules.max} listening</span>
           </div>
         </div>
         <div className="mt-5 flex gap-3">
@@ -163,7 +177,25 @@ export default function PartyPage() {
 
       <PartyNowPlaying host={host} />
 
+      {!host && rules.open && now && (
+        <div className="-mt-3 mb-8 flex items-center justify-center gap-8">
+          <button onClick={() => control("prev")} aria-label="Previous song for everyone" className="grid size-12 place-items-center"><Icon name="prev" className="size-8" /></button>
+          <button onClick={() => control("toggle")} aria-label="Play or pause for everyone" className="grid size-16 place-items-center rounded-full bg-ink text-paper"><Icon name={p.host?.playing ? "pause" : "play"} className="size-8" /></button>
+          <button onClick={() => control("next")} aria-label="Next song for everyone" className="grid size-12 place-items-center"><Icon name="next" className="size-8" /></button>
+        </div>
+      )}
+
       {host && (
+        <button role="switch" aria-checked={rules.open} onClick={() => setRules({ open: !rules.open })} className="mb-8 flex w-full items-center gap-4 rounded-[22px] bg-card px-5 py-4 text-left">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-semibold">Everyone can control the music</span>
+            <span className="block text-[13px] text-ink/60">{rules.open ? "Anyone can skip, pause and add songs without asking" : "Only you. Friends send requests for you to approve"}</span>
+          </span>
+          <span aria-hidden className={`flex h-8 w-[52px] shrink-0 rounded-full p-0.5 transition-colors ${rules.open ? "justify-end bg-ink" : "bg-ink/20"}`}><span className={`size-7 rounded-full ${rules.open ? "bg-paper" : "bg-white"}`} /></span>
+        </button>
+      )}
+
+      {host && (!rules.open || p.requests.length > 0) && (
         <section className="mb-6">
           <h2 className="mb-2.5 text-[20px] font-bold tracking-tight">Requests {p.requests.length ? `· ${p.requests.length}` : ""}</h2>
           {p.requests.length ? (
@@ -223,11 +255,35 @@ export default function PartyPage() {
               <span className="grid size-9 place-items-center rounded-full border border-transparent bg-accent font-bold text-paper">{m.name[0]?.toUpperCase()}</span>
               <span className="flex-1 text-[15px]">{m.name}</span>
               {m.host && <span className="font-semibold rounded-md bg-ink px-2 py-0.5 text-[12px] text-paper">Host</span>}
+              {host && !m.host && (
+                <button onClick={async () => (await askConfirm(`Remove ${m.name} from the party?`, "Remove")) && removeMember(m)} aria-label={`Remove ${m.name}`} className="grid size-9 place-items-center rounded-full bg-ink/10 text-ink/70">
+                  <Icon name="close" className="size-4" />
+                </button>
+              )}
             </li>
           ))}
         </ul>
-        {!host && <p className="mt-3 px-1 text-xs text-ink/45">The host controls play, pause and skip. Your phone follows along.</p>}
+        {!host && (
+          <p className="mt-3 px-1 text-[13px] text-ink/55">
+            {rules.open ? "Everyone here can control the music." : "The host controls play, pause and skip. Your phone follows along."}
+            {p.rtt !== null && ` In sync · ${Math.round(p.rtt)} ms round trip.`}
+          </p>
+        )}
       </section>
+
+      {p.log.length > 0 && (
+        <section className="mt-8">
+          <h2 className="mb-2.5 text-[20px] font-bold tracking-tight">Recent activity</h2>
+          <ul className="space-y-2.5 rounded-[22px] bg-card px-4 py-3.5 text-[14px]">
+            {p.log.slice(0, 12).map((e, i) => (
+              <li key={`${e.at}:${i}`} className="flex gap-3">
+                <span className="min-w-0 flex-1">{e.text}</span>
+                <time className="shrink-0 tabular-nums text-ink/50">{new Date(e.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

@@ -27,6 +27,9 @@ const timed = replay([["a", 10, 60, 21], ["b", 10, 60, 21], ["c", 11, 60, 8], ["
 assert.deepEqual([timed.hours[21], timed.hours[8], timed.hours.reduce((x, y) => x + y)], [2, 1, 3], "plays without an hour aren't guessed");
 assert.deepEqual([0, 9, 12, 21].map(clock), ["12 AM", "9 AM", "12 PM", "9 PM"]);
 
+const film = { ...meta, a: { ...meta.a, albumId: "9", album: "Remo", genre: "Tamil" }, b: { ...meta.b, albumId: "9", album: "Remo", genre: "Tamil" }, c: { ...meta.c, albumId: "8", album: "X - Single", genre: "Telugu" } };
+assert.deepEqual(replay(log, film, 0).albums.map((x) => [x.track.album, x.n]), [["Remo", 4]], "singles aren't albums");
+assert.deepEqual(replay(log, film, 0).genres, [{ name: "Tamil", n: 4 }, { name: "Telugu", n: 2 }]);
 // calendar periods (Account's month = Replay's "This month")
 const sun = new Date(2026, 10, 22, 14, 0); // Sunday 22 Nov 2026
 assert.equal(rangeStart("week", sun), dayOf(new Date(2026, 10, 16).getTime()), "week starts Monday 16 Nov");
