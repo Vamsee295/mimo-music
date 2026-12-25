@@ -7,6 +7,7 @@ import { useForeground } from "@/lib/appState";
 import { newDay } from "@/lib/refresh";
 import { useLibrary } from "@/lib/library";
 import { useAccount, watchAccount } from "@/lib/account";
+import { startCloud } from "@/lib/cloud";
 import { usePlayer } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
 import { TabIcon, type TabIconName } from "./TabIcon";
@@ -83,6 +84,7 @@ export function Boot() {
     useAccount.persist.rehydrate();
     useLibrary.persist.rehydrate();
     watchAccount();
+    startCloud();
     (window as { __mimoBooted?: boolean }).__mimoBooted = true;
     // launch screen: leave once the app is up, but not before its whole sequence has played (owner's choice). The tagline
     // comes in last, so its own animation says when: right even if the page was slow or Android held the start back.

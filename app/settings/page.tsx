@@ -449,7 +449,7 @@ function SectionBody({ id }: { id: SectionId }) {
             </button>
           </Row>
           <Row icon="trash" label="Reset Library" hint="Loved songs, albums, playlists and settings">
-            <button className={danger} onClick={async () => (await askConfirm("Erase your whole library on this device?", "Erase")) && (deleteAllDownloads(), resetAll())}>
+            <button className={danger} onClick={async () => (await askConfirm(useAccount.getState().user ? "Erase your whole library, on every phone you use it on?" : "Erase your whole library on this device?", "Erase")) && (deleteAllDownloads(), resetAll())}>
               Reset
             </button>
           </Row>

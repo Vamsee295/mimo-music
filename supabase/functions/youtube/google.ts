@@ -18,8 +18,11 @@ export const isoSeconds = (iso = "") => {
   return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
 };
 
+/** Set by the server: a key that is limited to websites only answers when Mimo's own is named. Browsers name theirs. */
+export const from = { site: "" };
+
 async function call<T>(path: string, key: string): Promise<T> {
-  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`);
+  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`, from.site ? { headers: { Referer: from.site } } : undefined);
   const j = (await r.json().catch(() => ({}))) as T & { error?: GoogleError };
   if (!r.ok) throw new GoogleFail(r.status, j.error);
   return j;

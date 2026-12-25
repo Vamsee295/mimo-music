@@ -30,7 +30,7 @@
 <br/>
 
 > [!TIP]
-> **No sign-up, no server.** Your library, likes, playlists and listening stats live on your device. Open it and press play.
+> **Your Mimo follows you.** Sign in with Google and your library, history and Replay come along to any phone. Or stay signed out and keep it all on the device.
 
 <br/>
 
@@ -275,7 +275,7 @@ Small self-checks cover the player queue and repeat, video matching, party sync 
 
 ## 🔒 Privacy
 
-- **No analytics, no ads.** Your library, history and stats stay on your device.
+- **No analytics, no ads.** Without signing in, your library, history and stats stay on your device. Signed in, a private copy follows your account.
 - **Signing in with Google is optional.** Mimo gets your name, email and photo, nothing else. Details: [mimo-music.vercel.app/privacy](https://mimo-music.vercel.app/privacy)
 - **Your keys stay yours.** API keys and tokens are kept locally and never written into backups.
 - **Listen Together** sends only what's playing and song requests, to people with your code.

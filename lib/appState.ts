@@ -30,10 +30,11 @@ function apply(v: boolean) {
   listeners.forEach((f) => f());
 }
 
-const subscribe = (f: () => void) => {
+/** Called whenever the app leaves the screen or comes back. */
+export const onAppState = (f: () => void) => {
   listeners.add(f);
   return () => listeners.delete(f);
 };
 
 /** true while the app is on screen. Frame loops and frequent timers depend on it so they stop off screen. */
-export const useForeground = () => !useSyncExternalStore(subscribe, isBackground, () => false);
+export const useForeground = () => !useSyncExternalStore(onAppState, isBackground, () => false);

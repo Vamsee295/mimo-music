@@ -11,11 +11,13 @@ import { toast } from "@/components/Swipe";
 import { makeBackup, readBackup } from "@/lib/backup";
 import { saveTextFile } from "@/lib/native";
 import { canSignIn, signOut, useAccount } from "@/lib/account";
+import { leave, sync, useCloud } from "@/lib/cloud";
 import { GoogleButton } from "@/components/GoogleSignIn";
 
 export default function AccountPage() {
   const lib = useLibrary();
   const user = useAccount((s) => s.user);
+  const cloud = useCloud();
   const all = listened(lib, "all"); // the same numbers as Replay → All time
   const top = all.artists.slice(0, 5);
   const max = top[0]?.n ?? 1;
@@ -69,11 +71,17 @@ export default function AccountPage() {
           canSignIn && (
             <div className="w-full max-w-xs">
               <GoogleButton className="w-full" />
-              <p className="mt-3 text-[14px] text-ink/55">Sign in once and every song plays in full.</p>
+              <p className="mt-3 text-[14px] text-ink/55">Your songs, history and Replay stay with your account, on any phone.</p>
             </div>
           )
         )}
-        <p className="text-[13px] text-ink/50">Your library and stats stay on this phone.</p>
+        {user && canSignIn ? (
+          <button onClick={() => sync()} className="tap -my-1 px-3 py-1 text-[13px] text-ink/50">
+            {cloud.status === "saving" ? "Saving to your account…" : cloud.status === "waiting" ? "Will save when you're online. Tap to try now" : "Saved to your account"}
+          </button>
+        ) : (
+          <p className="text-[13px] text-ink/50">Your library is only on this phone.</p>
+        )}
       </div>
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -137,12 +145,12 @@ export default function AccountPage() {
         </button>
         {user && canSignIn && (
           <button
-            onClick={async () => (await askConfirm("Sign out of Google? New songs won't play until you sign in again.", "Sign out")) && signOut()}
+            onClick={async () => (await askConfirm("Sign out? Your library is kept in your account and comes back when you sign in.", "Sign out")) && (await leave(), await signOut())}
             className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-ink/5"
           >
             <span>
               Sign out
-              <span className="block text-xs text-ink/45">Your library stays on this phone</span>
+              <span className="block text-xs text-ink/45">Mimo is empty for the next person until you sign in again</span>
             </span>
             <Icon name="right" className="size-5 text-ink/30" />
           </button>

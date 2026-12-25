@@ -23,6 +23,9 @@ export const useAccount = create<{ user: User | null; busy: boolean }>()(
 let client: SupabaseClient | null = null;
 const auth = () => (client ??= createClient(URL_, KEY, { auth: { storageKey: "mimo-auth", flowType: "pkce", detectSessionInUrl: !isNative() } }));
 
+/** The signed-in person's own rows in the database (lib/cloud.ts). */
+export const accountDb = auth;
+
 /** https only: the photo ends up in an <img>. */
 export const userFrom = (s: Pick<Session, "user"> | null): User | null => {
   if (!s) return null;

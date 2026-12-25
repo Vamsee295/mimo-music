@@ -29,7 +29,8 @@ let handler!: (r: Request) => Promise<Response>;
 Object.assign(globalThis, {
   __db: db,
   Deno: { env: { get: (k: string) => k }, serve: (h: typeof handler) => (handler = h) },
-  fetch: async (url: string) => {
+  fetch: async (url: string, o?: { headers?: Record<string, string> }) => {
+    assert.equal(o?.headers?.Referer, "https://mimo-music.vercel.app/", "names the site the key is limited to");
     if (googleSays) return new Response(JSON.stringify({ error: { errors: [{ reason: googleSays }] } }), { status: 403 });
     if (url.includes("/search?")) {
       searches++;

@@ -27,8 +27,8 @@ At <https://console.cloud.google.com/auth/clients> → **Create client**, twice:
 ## 3. Supabase
 1. Dashboard → your project → **Authentication → Sign In / Providers → Google**: switch on, paste the **Web** client's ID and secret → **Save**.
 2. **Edge Functions → Secrets**: add `YOUTUBE_API_KEY` = your YouTube key.
-   The key must have Application restrictions **None** (a key locked to websites or apps is refused on a server);
-   under API restrictions choose **YouTube Data API v3** only.
+   Application restrictions: **None**, or **Websites** with `https://mimo-music.vercel.app/*` on the list (the server names
+   that site, see `from.site` in `supabase/functions/youtube/index.ts`). API restrictions: **YouTube Data API v3** only.
 3. Only for the website version: **Authentication → URL Configuration** → add the site's address with `/**` to Redirect URLs.
 
 ## 4. Mimo

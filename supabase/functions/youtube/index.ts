@@ -2,11 +2,12 @@
 // YOUTUBE_API_KEY). Google allows 100 searches a day for everyone together, so answers are shared: once somebody has
 // played a song, nobody else spends a search on it, and each person can only spend so many.
 import { createClient } from "npm:@supabase/supabase-js@2";
-import { type Candidate, details, GoogleFail, popular, search } from "./google.ts";
+import { type Candidate, details, from, GoogleFail, popular, search } from "./google.ts";
 
 const SEARCHES = 20; // new searches per person per day (a song takes 1, sometimes 2)
 const LOOKUPS = 200; // cheap calls per person per day
 const DAY = 864e5;
+from.site = "https://mimo-music.vercel.app/"; // on the key's list of allowed websites (Google Cloud → Credentials)
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 const KEY = Deno.env.get("YOUTUBE_API_KEY") ?? "";
