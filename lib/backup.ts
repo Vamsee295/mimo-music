@@ -3,6 +3,7 @@
 import type { Track } from "./store";
 import type { Album, Artist } from "./api";
 import type { MonthStats, Playlist, Settings } from "./library";
+import { isPicture } from "./picture";
 import type { PlayLog } from "./replay";
 
 export type Backup = {
@@ -10,6 +11,7 @@ export type Backup = {
   version: 1;
   exported: string;
   name: string;
+  photo?: string;
   liked: Track[];
   songs: Track[];
   albums: Album[];
@@ -36,6 +38,7 @@ export function makeBackup(lib: LibraryLike): Backup {
     version: 1,
     exported: new Date().toISOString(),
     name: lib.name,
+    photo: lib.photo,
     liked: lib.liked,
     songs: lib.songs,
     albums: lib.albums,
@@ -132,10 +135,11 @@ export function readBackup(text: string): Omit<Backup, "app" | "version" | "expo
     created: p.created,
     tracks: tracks(p.tracks),
     ...(str(p.desc) ? { desc: p.desc } : {}),
-    ...(str(p.cover) && p.cover.startsWith("data:image/") ? { cover: p.cover } : {}),
+    ...(isPicture(p.cover) ? { cover: p.cover } : {}),
   }));
   return {
     name: str(raw.name) ? raw.name.slice(0, 60) : "",
+    photo: isPicture(raw.photo) ? raw.photo : "",
     liked: tracks(raw.liked),
     songs: tracks(raw.songs),
     albums: Array.isArray(raw.albums) ? raw.albums.filter(isAlbum) : [],

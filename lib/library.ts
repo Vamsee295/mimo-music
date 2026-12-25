@@ -28,7 +28,7 @@ export type MonthStats = { seconds: number; artists: Record<string, number> };
 /** Local calendar month, e.g. "2026-11". A new key each month = automatic monthly reset. */
 export const monthKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
 
-export type Playlist = { id: string; name: string; tracks: Track[]; created: number; desc?: string; cover?: string /* small JPEG data URL */ };
+export type Playlist = { id: string; name: string; tracks: Track[]; created: number; desc?: string; cover?: string /* small picture, data: URL */ };
 export type Settings = {
   theme: "editorial" | "dark";
   country: string;
@@ -75,6 +75,7 @@ export type Settings = {
 
 type State = {
   name: string;
+  photo: string; // your own profile picture (lib/picture.ts); "" = the one from Google, or your initial
   liked: Track[];
   songs: Track[]; // "Add to Library" (Apple-style); loving a song also adds it
   albums: Album[];
@@ -125,6 +126,7 @@ type Actions = {
   hideArtist: (id: string) => void;
   setSettings: (s: Partial<Settings>) => void;
   setName: (n: string) => void;
+  setPhoto: (url: string) => void;
   clearHistory: () => void;
   addRecent: (r: Recent) => void;
   removeRecent: (key: string) => void;
@@ -135,6 +137,7 @@ type Actions = {
 
 const initial: State = {
   name: "",
+  photo: "",
   liked: [],
   songs: [],
   albums: [],
@@ -247,6 +250,7 @@ export const useLibrary = create<State & Actions>()(
 
       setSettings: (p) => set({ settings: { ...get().settings, ...p } }),
       setName: (name) => set({ name }),
+      setPhoto: (photo) => set({ photo }),
       addRecent: (r) => set((s) => ({ recentSearches: pushRecent(s.recentSearches, r) })),
       removeRecent: (key) => set((s) => ({ recentSearches: s.recentSearches.filter((x) => recentKey(x) !== key) })),
       clearRecents: () => set({ recentSearches: [] }),

@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePath } from "@/lib/usePath";
 import { useLibrary } from "@/lib/library";
-import { Icon } from "./Icon";
+import { Avatar } from "./Nav";
 
 export function ProfileLink({ className = "" }: { className?: string }) {
   const name = useLibrary((s) => s.name);
@@ -14,9 +14,9 @@ export function ProfileLink({ className = "" }: { className?: string }) {
     <Link prefetch={false}
       href="/account"
       aria-label="Your account"
-      className={`tap grid size-10 shrink-0 place-items-center rounded-full bg-card font-bold text-[17px] text-ink md:hidden ${className}`}
+      className={`tap shrink-0 rounded-full md:hidden ${className}`}
     >
-      {name ? name[0].toUpperCase() : <Icon name="user" className="size-5" />}
+      <Avatar name={name} className="size-10" />
     </Link>
   );
 }

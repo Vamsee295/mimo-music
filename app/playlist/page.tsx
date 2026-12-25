@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { useLibrary, type Playlist } from "@/lib/library";
 import { search } from "@/lib/api";
 import { useData } from "@/lib/useData";
-import { blobToDataUrl } from "@/lib/local";
+import { squarePicture } from "@/lib/picture";
+import { PhotoPick } from "@/components/PhotoPick";
 import { TrackList } from "@/components/TrackRow";
 import { useSongTools } from "@/components/SongTools";
 import { Icon } from "@/components/Icon";
@@ -33,9 +34,11 @@ export default function PlaylistPage() {
       <CoverHero
         art={p.cover ?? p.tracks[0]?.art}
         cover={
-          <button onClick={() => setEditing(true)} aria-label="Edit details" className="block w-full">
-            <PlaylistCover p={p} />
-          </button>
+          <PhotoPick label="Choose a cover from your gallery" size={480} onPick={(cover) => (useLibrary.getState().editPlaylist(p.id, { cover }), toast("Cover changed"))} className="[&>label]:bottom-3 [&>label]:right-3">
+            <button onClick={() => setEditing(true)} aria-label="Edit details" className="block w-full">
+              <PlaylistCover p={p} />
+            </button>
+          </PhotoPick>
         }
         title={p.name}
         sub={p.desc && <p className="mt-1 text-[15px] text-ink/70">{p.desc}</p>}
@@ -134,6 +137,7 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
 function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [cover, setCover] = useState(p.cover);
+  const [problem, setProblem] = useState(""); // a toast would be hidden under this dialog
   useEffect(() => ref.current?.showModal(), []);
 
   return (
@@ -164,7 +168,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
             <PlaylistCover p={{ cover, tracks: p.tracks }} />
             <span className="absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-sm font-medium text-white opacity-0 transition group-hover:opacity-100 max-md:opacity-100">
               <span className="flex flex-col items-center gap-1">
-                <Icon name="pencil" className="size-6" />
+                <Icon name="camera" className="size-6" />
                 Choose photo
               </span>
             </span>
@@ -174,7 +178,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
               className="sr-only"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) setCover((await blobToDataUrl(file)) || cover); // shrunk to a 300px JPEG
+                if (file) await squarePicture(file, 480).then((url) => (setCover(url), setProblem("")), (err: Error) => setProblem(err.message));
               }}
             />
           </label>
@@ -197,6 +201,7 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
             />
           </div>
         </div>
+        <p role="status" className="text-[13px] font-medium text-red-400 not-empty:mt-3">{problem}</p>
         <div className="mt-4 flex items-center justify-between gap-3">
           {cover ? (
             <button type="button" onClick={() => setCover(undefined)} className="text-sm text-ink/55 underline-offset-2 hover:underline">

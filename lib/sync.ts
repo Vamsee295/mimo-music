@@ -14,6 +14,7 @@ const PRIVATE = ["ytKey", "listenBrainzToken", "spotifyId", "spotifySecret", "si
 export type Playing = { queue: Track[]; index: number; manual: number; shuffle: boolean; repeat: string; pos?: { id: string; t: number } | null };
 export type Portable = {
   name: string;
+  photo: string;
   liked: Track[];
   songs: Track[];
   albums: Album[];
@@ -35,10 +36,10 @@ export type Portable = {
 };
 
 export function portable(lib: Omit<Portable, "settings" | "player"> & { settings: Settings }, player: Playing): Portable {
-  const { name, liked, songs, albums, history, recentSearches, playlists, plays, listening, listenDays, pinned, hiddenArtists, playLog, playMeta, lyricShift, followed, taste } = lib;
+  const { name, photo, liked, songs, albums, history, recentSearches, playlists, plays, listening, listenDays, pinned, hiddenArtists, playLog, playMeta, lyricShift, followed, taste } = lib;
   const settings: Partial<Settings> = { ...lib.settings };
   for (const k of PRIVATE) delete settings[k];
-  return { name, liked, songs, albums, history, recentSearches, playlists, plays, listening, listenDays, pinned, hiddenArtists, playLog, playMeta, lyricShift, followed, taste, settings, player };
+  return { name, photo, liked, songs, albums, history, recentSearches, playlists, plays, listening, listenDays, pinned, hiddenArtists, playLog, playMeta, lyricShift, followed, taste, settings, player };
 }
 
 type Obj = Record<string, unknown>;
@@ -119,7 +120,7 @@ function plays(base: PlayLog, mine: PlayLog, theirs: PlayLog, first: boolean): P
 }
 
 const EMPTY: Portable = {
-  name: "", liked: [], songs: [], albums: [], history: [], recentSearches: [], playlists: [], plays: {}, listening: {}, listenDays: {}, pinned: [], hiddenArtists: [], playLog: [], playMeta: {}, lyricShift: {}, followed: [], taste: { songs: {}, artists: {} }, settings: {}, player: { queue: [], index: -1, manual: 0, shuffle: false, repeat: "off" },
+  name: "", photo: "", liked: [], songs: [], albums: [], history: [], recentSearches: [], playlists: [], plays: {}, listening: {}, listenDays: {}, pinned: [], hiddenArtists: [], playLog: [], playMeta: {}, lyricShift: {}, followed: [], taste: { songs: {}, artists: {} }, settings: {}, player: { queue: [], index: -1, manual: 0, shuffle: false, repeat: "off" },
 };
 /** Whatever came from outside, with every part present and of the right kind. A part that is missing or damaged counts as
  *  `otherwise`: given what both sides last agreed on, that reads as "unchanged", never as "everything was removed". */
@@ -154,6 +155,7 @@ export function merge(base: Portable | null, mine: Portable, theirs: Portable): 
   const one = (l: Playlist[], p: Playlist) => l.find((x) => x.id === p.id);
   return {
     name: first ? theirs.name || mine.name : pick(b.name, mine.name, theirs.name),
+    photo: first ? theirs.photo || mine.photo : pick(b.photo, mine.photo, theirs.photo),
     liked: list("liked", id),
     songs: list("songs", id, "last"),
     albums: list("albums", id),

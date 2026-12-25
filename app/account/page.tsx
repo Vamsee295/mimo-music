@@ -12,6 +12,7 @@ import { makeBackup, readBackup } from "@/lib/backup";
 import { saveTextFile } from "@/lib/native";
 import { canSignIn, signOut, useAccount } from "@/lib/account";
 import { leave, sync, useCloud } from "@/lib/cloud";
+import { PhotoPick } from "@/components/PhotoPick";
 import { GoogleButton } from "@/components/GoogleSignIn";
 
 export default function AccountPage() {
@@ -52,7 +53,14 @@ export default function AccountPage() {
       <PageHeader title="Account" />
 
       <div className="mb-8 flex flex-col items-center gap-4 text-center">
-        <Avatar name={lib.name} big />
+        <PhotoPick label="Choose your profile picture" size={320} onPick={(url) => (lib.setPhoto(url), toast("Profile picture changed"))}>
+          <Avatar name={lib.name} big className="size-32" />
+        </PhotoPick>
+        {lib.photo && (
+          <button onClick={() => lib.setPhoto("")} className="tap -my-2 px-3 py-1 text-[14px] text-ink/60">
+            Remove picture
+          </button>
+        )}
         <input
           value={lib.name}
           onChange={(e) => lib.setName(e.target.value.slice(0, 40))}

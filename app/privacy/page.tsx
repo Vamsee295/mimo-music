@@ -17,7 +17,7 @@ export default function PrivacyPage() {
       <Part title="If you sign in with Google">
         <p>Mimo receives your name, email address and profile photo from Google. It can&apos;t see your password, your YouTube account or anything else in your Google account.</p>
         <p>They are used only to keep you signed in, show your account in the app, and give each person a fair daily number of song searches. They are never sold, used for ads or shared with anyone else.</p>
-        <p>While you&apos;re signed in, a private copy of your library is kept online so that it follows you to any phone: your likes, playlists, history, listening time, recent searches, queue and settings. Other people can&apos;t see it. Keys and tokens you enter in Settings are never part of it.</p>
+        <p>While you&apos;re signed in, a private copy of your library is kept online so that it follows you to any phone: your profile picture, likes, playlists and their covers, history, listening time, recent searches, queue and settings. Other people can&apos;t see it. Keys and tokens you enter in Settings are never part of it.</p>
         <p>All of this is stored with Supabase, the service that runs Mimo&apos;s sign-in, together with a count of your searches for each day. Counts older than a week are deleted the next time you search.</p>
       </Part>
       <Part title="Finding songs">

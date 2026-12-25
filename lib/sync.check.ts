@@ -60,6 +60,12 @@ assert.deepEqual(merge(day, day, day).taste, day.taste);
 const again = (sec: number) => ({ ...structuredClone(day), playLog: [...day.playLog, ["c", 6, sec, 0]] }) as Portable;
 assert.equal(merge(day, again(30), again(40)).playLog.filter((e) => e[0] === "c" && e[1] === 6).length, 2);
 
+// a new profile picture reaches the other phone; removing it does too
+const pic = change((p) => { p.photo = "data:image/webp;base64,AAAA"; });
+assert.equal(merge(base, base, pic).photo, pic.photo);
+assert.equal(merge(pic, base, pic).photo, "");
+assert.equal(merge(null, lib(), pic).photo, pic.photo);
+
 // keys and tokens never leave the phone; a damaged copy can't break the app
 const sent = JSON.stringify(portable({ ...base, settings: { ...base.settings, ytKey: "AIzaSECRET", listenBrainzToken: "LBSECRET", spotifyId: "SPID", spotifySecret: "SPSECRET" } as never }, base.player));
 assert.ok(!/SECRET|SPID/.test(sent));

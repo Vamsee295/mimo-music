@@ -295,14 +295,17 @@ export function Sidebar() {
   );
 }
 
-export function Avatar({ name, big }: { name: string; big?: boolean }) {
-  const photo = useAccount((s) => s.user?.photo);
+/** Your own picture, else the one from Google, else your initial. */
+export function Avatar({ name, big, className = big ? "size-24" : "size-8" }: { name: string; big?: boolean; className?: string }) {
+  const own = useLibrary((s) => s.photo);
+  const google = useAccount((s) => s.user?.photo);
+  const photo = own || google;
   const [broken, setBroken] = useState("");
   if (photo && photo !== broken)
-    return <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(photo)} className={`shrink-0 rounded-full object-cover ${big ? "size-24" : "size-8"}`} />;
+    return <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(photo)} className={`shrink-0 rounded-full object-cover ${className}`} />;
   return (
     <span
-      className={`grid shrink-0 place-items-center rounded-full border border-transparent bg-accent font-bold text-paper ${big ? "size-24 border text-5xl" : "size-8 text-sm"}`}
+      className={`grid shrink-0 place-items-center rounded-full border border-transparent bg-accent font-bold text-paper ${className} ${big ? "text-5xl" : "text-sm"}`}
     >
       {name ? name[0].toUpperCase() : <Icon name="user" className={big ? "size-12" : "size-4"} />}
     </span>
