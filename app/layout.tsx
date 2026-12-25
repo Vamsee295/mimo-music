@@ -8,6 +8,8 @@ import { Versions } from "@/components/Versions";
 import { Toaster } from "@/components/Swipe";
 import { AskDialog } from "@/components/Ask";
 import { SignInPopup } from "@/components/GoogleSignIn";
+import { CropPhoto } from "@/components/CropPhoto";
+import { UpdatePopup } from "@/components/UpdatePopup";
 import { Splash } from "@/components/Splash";
 import { PageTransition } from "@/components/PageTransition";
 import { BackButton } from "@/components/BackButton";
@@ -61,8 +63,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <PlayerBar />
         <VideoPlayer />
         <SignInPopup />
+        <UpdatePopup />
         <Toaster />
         <AskDialog />
+        <CropPhoto />
         <Suspense>
           <TabBar />
           <Versions />

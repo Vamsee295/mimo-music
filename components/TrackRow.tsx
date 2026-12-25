@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { useLibrary } from "@/lib/library";
 import { usePlayer, type Track } from "@/lib/store";
@@ -28,7 +28,7 @@ const startRadio = async (t: Track) => {
 /** Apple-style ⋯ menu: a glass card that grows out of the button. */
 export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist" }: { track: Track; onRemove?: () => void; removeLabel?: string }) {
   const [open, setOpen] = useState<false | "main" | "library">(false);
-  const [at, setAt] = useState<CSSProperties>({}); // the menu grows out of its ⋯ button
+  const [at, setAt] = useState({ left: 0, gap: 0, up: false }); // the menu grows out of its ⋯ button
   const liked = useLibrary((s) => s.liked.some((t) => t.id === track.id));
   const saved = useLibrary((s) => s.songs.some((t) => t.id === track.id));
   const isDownloaded = useLibrary((s) => s.downloads.some((t) => t.id === track.id));
@@ -45,7 +45,7 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
           // right-aligned to the button; upwards in the lower half of the screen
           const r = e.currentTarget.getBoundingClientRect();
           const up = r.top > innerHeight / 2;
-          setAt({ left: Math.max(12, Math.min(r.right - 260, innerWidth - 272)), ...(up ? { bottom: innerHeight - r.top + 4 } : { top: r.bottom + 4 }), transformOrigin: up ? "bottom right" : "top right" });
+          setAt({ left: Math.max(12, Math.min(r.right - 260, innerWidth - 272)), gap: up ? innerHeight - r.top + 4 : r.bottom + 4, up });
           setOpen("main");
         }}
         aria-label="More options" className="tap grid size-8 place-items-center text-ink/60 hover:text-ink">
@@ -57,9 +57,12 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
         createPortal(
         <>
           <button aria-label="Close menu" className="fade-in fixed inset-0 z-[80] cursor-default bg-black/30 md:bg-transparent" onClick={close} />
+          {/* the empty space beside the menu gives way first, so every option shows wherever the song is on screen */}
+          <div style={{ left: at.left }} className={`pointer-events-none fixed inset-y-0 z-[81] flex w-[260px] pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] ${at.up ? "flex-col-reverse" : "flex-col"}`}>
+          <div style={{ height: `calc(${at.gap}px - ${at.up ? "0.75rem" : "env(safe-area-inset-top) - 0.75rem"})` }} className="shrink-[9999]" />
           <div
-            style={at}
-            className="pop-in glass-thick no-scrollbar fixed z-[81] max-h-[48vh] w-[260px] overflow-y-auto rounded-[26px] py-2 text-[16px]"
+            style={{ transformOrigin: at.up ? "bottom right" : "top right" }}
+            className={`pop-in glass-thick no-scrollbar pointer-events-auto min-h-0 overflow-y-auto rounded-[26px] py-2 text-[16px] ${open === "library" ? "max-h-[60vh]" : ""}`}
           >
             {open === "main" ? (
               <>
@@ -113,6 +116,7 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
             ) : (
               <LibraryPicker track={track} row={item} onDone={close} />
             )}
+          </div>
           </div>
         </>,
         document.body,

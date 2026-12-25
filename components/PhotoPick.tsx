@@ -1,7 +1,8 @@
 "use client";
-// A picture you can change: tap the camera on its corner (or anywhere on it: `whole`), choose a photo from the gallery.
+// A picture you can change: tap the camera on its corner (or anywhere on it: `whole`), choose a photo from the
+// gallery, then the part of it to show (CropPhoto).
 import { useState, type ReactNode } from "react";
-import { squarePicture } from "@/lib/picture";
+import { cropPhoto } from "./CropPhoto";
 import { Icon } from "./Icon";
 import { toast } from "./Swipe";
 
@@ -11,7 +12,8 @@ export function PhotoPick({ label, size, onPick, whole = false, className = "", 
     if (!file) return;
     setBusy(true);
     try {
-      onPick(await squarePicture(file, size));
+      const url = await cropPhoto(file, size, whole); // `whole` pictures are round
+      if (url) onPick(url);
     } catch (e) {
       toast((e as Error).message);
     }

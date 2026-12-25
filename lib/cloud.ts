@@ -45,7 +45,7 @@ function show(p: Portable) {
 /** An empty Mimo that still looks like this phone's (theme, region): for a new account, or nobody. */
 function empty() {
   usePlayer.setState({ queue: [], index: -1, manual: 0, playing: false, turn: usePlayer.getState().turn + 1 });
-  useLibrary.setState((s) => ({ ...useLibrary.getInitialState(), settings: { ...s.settings, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "" } }));
+  useLibrary.setState((s) => ({ ...useLibrary.getInitialState(), settings: { ...s.settings, ytKey: "", listenBrainzToken: "" } }));
 }
 
 /** Set this account's things aside on the phone (saved online or not, nothing is lost) … */

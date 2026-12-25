@@ -9,7 +9,7 @@ import type { Track } from "./store";
 import type { Taste } from "./taste";
 
 /** On this device only: keys and tokens, and the shape of a laptop's sidebar. */
-const PRIVATE = ["ytKey", "listenBrainzToken", "spotifyId", "spotifySecret", "sidebarWidth", "sidebarCollapsed"] as const;
+const PRIVATE = ["ytKey", "listenBrainzToken", "sidebarWidth", "sidebarCollapsed"] as const;
 
 export type Playing = { queue: Track[]; index: number; manual: number; shuffle: boolean; repeat: string; pos?: { id: string; t: number } | null };
 export type Portable = {

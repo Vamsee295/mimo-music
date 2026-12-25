@@ -61,3 +61,6 @@ google-services.json
 
 # working files for testing (temporary, never part of Mimo)
 /.work/
+
+# an update waiting to be published (npm run release)
+/release/

@@ -26,6 +26,7 @@ public class MainActivity extends BridgeActivity {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(MimoMediaPlugin.class); // "Now playing" notification + lock-screen controls
         registerPlugin(GoogleSignInPlugin.class); // "Continue with Google"
+        registerPlugin(UpdatePlugin.class); // new versions, from inside the app
         super.onCreate(savedInstanceState);
         rebuilding = false;
         holdLaunchScreen(splash);

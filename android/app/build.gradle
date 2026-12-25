@@ -1,5 +1,11 @@
 apply plugin: 'com.android.application'
 
+// one version for everything: package.json. 1.2.3 → 10203, which has to grow for a phone to accept an update
+def mimo = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (major, minor, patch) = mimo.tokenize('.')*.toInteger()
+// trying out updates: MIMO_UPDATES=http://localhost:8099 npm run apk (never share that build)
+def testUpdates = System.getenv('MIMO_UPDATES')
+
 android {
     namespace = "com.mimo.music"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -9,8 +15,9 @@ android {
         applicationId "com.mimo.music"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode major * 10000 + minor * 100 + patch
+        versionName mimo
+        manifestPlaceholders = [updates: testUpdates ?: 'https://github.com/Vamsee295/mimo-music/releases', cleartext: testUpdates ? 'true' : 'false']
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -256,9 +256,15 @@ const entries = (f: { feed: { entry?: FeedEntry | FeedEntry[] } }) => ([] as Fee
 export async function topSongs(genre?: number, limit = 50) {
   const ids = entries(await get(feed("topsongs", limit, genre))).map((e) => e.id.attributes!["im:id"]);
   if (!ids.length) return [];
-  const { results } = await get<{ results: Raw[] }>(`${IT}/lookup?id=${ids.join(",")}&country=${settings().country}`);
-  const byId = new Map(songs(results).map((t) => [t.id, t]));
-  return ids.map((i) => byId.get(i)).filter((t): t is Track => !!t); // keep chart order
+  return songsById(ids); // in chart order
+}
+
+/** Songs by their catalogue ids, in the order given. Ones not sold in your country are left out. */
+export async function songsById(ids: string[]): Promise<Track[]> {
+  const chunks = Array.from({ length: Math.ceil(ids.length / 150) }, (_, i) => ids.slice(i * 150, i * 150 + 150));
+  const pages = await Promise.all(chunks.map((ch) => get<{ results: Raw[] }>(`${IT}/lookup?id=${ch.join(",")}&country=${settings().country}`)));
+  const byId = new Map(songs(pages.flatMap((p) => p.results)).map((t) => [t.id, t]));
+  return ids.map((i) => byId.get(i)).filter((t): t is Track => !!t);
 }
 
 export async function topAlbums(genre?: number, limit = 25): Promise<Album[]> {

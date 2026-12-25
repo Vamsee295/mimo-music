@@ -67,8 +67,8 @@ assert.equal(merge(pic, base, pic).photo, "");
 assert.equal(merge(null, lib(), pic).photo, pic.photo);
 
 // keys and tokens never leave the phone; a damaged copy can't break the app
-const sent = JSON.stringify(portable({ ...base, settings: { ...base.settings, ytKey: "AIzaSECRET", listenBrainzToken: "LBSECRET", spotifyId: "SPID", spotifySecret: "SPSECRET" } as never }, base.player));
-assert.ok(!/SECRET|SPID/.test(sent));
+const sent = JSON.stringify(portable({ ...base, settings: { ...base.settings, ytKey: "AIzaSECRET", listenBrainzToken: "LBSECRET" } as never }, base.player));
+assert.ok(!/SECRET/.test(sent));
 assert.deepEqual(whole({ liked: "x", player: { queue: [], index: 4 }, plays: null }).liked, []);
 assert.equal(whole({ player: { queue: [], index: 4 } }).player.index, -1);
 assert.equal(ids(merge(base, base, whole({ plays: {} }, base)).liked), "a,b,c", "a part missing online removes nothing here");

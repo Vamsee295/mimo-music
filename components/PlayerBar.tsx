@@ -232,11 +232,6 @@ export function PlayerBar() {
               onReady: () => resolve(p),
               onStateChange: (e) => {
                 const st = usePlayer.getState();
-                if (e.data === api.PlayerState.PLAYING) {
-                  // a newly loaded video starts at normal speed
-                  const want = useParty.getState().status === "live" ? 1 : st.speed;
-                  if (p.getPlaybackRate?.() !== want) p.setPlaybackRate?.(want);
-                }
                 if (e.data === api.PlayerState.ENDED) {
                   // "End of this song" sleep timer beats Repeat One
                   if (st.repeat === "one" && !st.sleepAfterTrack) {
@@ -398,14 +393,6 @@ export function PlayerBar() {
     usePlayer.getState().setPlaying(false);
     askSignIn();
   }, [needsSignIn, curKey]);
-
-  // Playback speed. In a party everyone hears the same moment, so it's always normal speed there.
-  const speed = party.live ? 1 : s.speed;
-  useEffect(() => {
-    yt.current?.setPlaybackRate?.(speed);
-    if (audio.current) audio.current.playbackRate = speed;
-    engine.setSpeed(speed);
-  }, [speed, src]);
 
   // The connection came back: carry on where it stopped (a lookup that was waiting, or a song that stalled).
   useEffect(() => {
@@ -583,7 +570,7 @@ export function PlayerBar() {
         const heard = heardRef.current;
         if (heard.key !== curKey) heardRef.current = { key: curKey, sec: 0, logged: false, extra: 0, track: cur };
         // Repeat One: every time round is a play of its own (it used to count as one play, however long it looped)
-        const once = ((mode === "yt" && yt.current?.getDuration?.()) || cur.duration) / usePlayer.getState().speed;
+        const once = (mode === "yt" && yt.current?.getDuration?.()) || cur.duration;
         if (heardRef.current.logged && once > 0 && heardRef.current.sec >= once && usePlayer.getState().repeat === "one") {
           flush();
           heardRef.current = { key: curKey, sec: 0, logged: false, extra: 0, track: cur };
@@ -856,7 +843,7 @@ export function PlayerBar() {
     const length = dur || cur.duration;
     if (length > 0 && isFinite(length)) {
       try {
-        navigator.mediaSession.setPositionState({ duration: length, position: Math.min(useClock.getState().key === curKey ? useClock.getState().time || 0 : 0, length), playbackRate: 1 });
+        navigator.mediaSession.setPositionState({ duration: length, position: Math.min(useClock.getState().key === curKey ? useClock.getState().time || 0 : 0, length) });
       } catch {
         /* position briefly past the end while a song changes */
       }
@@ -1744,7 +1731,6 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
 
   const share = () => void shareSong(cur);
   const shift = useLibrary((st) => st.lyricShift[cur.id] ?? 0);
-  const [speedOpen, setSpeedOpen] = useState(false);
   const inParty = useParty((p) => p.status === "live");
   const small = "rounded-full px-3 py-1.5 text-[14px] text-white active:bg-white/25";
   const radio = () => {
@@ -1826,21 +1812,6 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
           <button aria-label="Lyrics half a second earlier" onClick={() => useLibrary.getState().setLyricShift(cur.id, Math.max(-15, shift - 0.5))} className="grid size-10 place-items-center rounded-full bg-white/15 text-[20px] active:bg-white/25">−</button>
           <button aria-label="Lyrics half a second later" onClick={() => useLibrary.getState().setLyricShift(cur.id, Math.min(15, shift + 0.5))} className="grid size-10 place-items-center rounded-full bg-white/15 text-[20px] active:bg-white/25">+</button>
         </div>
-        {!inParty && (
-          <button onClick={() => setSpeedOpen((o) => !o)} aria-expanded={speedOpen} className={row}>
-            <Icon name="motion" className="size-6 text-white/80" /> Playback speed
-            <span className="ml-auto text-[14px] text-white/50">{s.speed === 1 ? "Normal" : `${s.speed}×`}</span>
-          </button>
-        )}
-        {speedOpen && !inParty && (
-          <div className="flex flex-wrap gap-2 px-5 pb-3">
-            {[0.5, 0.75, 1, 1.25, 1.5, 2].map((v) => (
-              <button key={v} aria-pressed={s.speed === v} onClick={() => s.setSpeed(v)} className={`${small} ${s.speed === v ? "bg-white !text-black" : "bg-white/15"}`}>
-                {v === 1 ? "Normal" : `${v}×`}
-              </button>
-            ))}
-          </div>
-        )}
         <button onClick={() => setSleepOpen((o) => !o)} className={row}>
           <Icon name="moon" className="size-6 text-white/80" /> Sleep timer
           <span className="ml-auto text-[14px] text-white/50">{s.sleepAt ? `${Math.max(0, Math.ceil((s.sleepAt - now) / 60_000))}m` : s.sleepAfterTrack ? "End of song" : "Off"}</span>

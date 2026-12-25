@@ -38,8 +38,6 @@ export type Settings = {
   dataSaver: boolean; // keep the YouTube player small → YouTube streams low-res video (less data)
   ytKey: string; // user's own YouTube Data API key (falls back to NEXT_PUBLIC_YT_KEY)
   listenBrainzToken: string; // Settings → Connections; empty = no scrobbling
-  spotifyId: string; // Spotify app credentials, for importing playlists (Settings → Connections)
-  spotifySecret: string;
   crossfade: number; // seconds of fade between native songs (Android); 0 = off
   themeSystem: boolean; // follow the phone's light / dark setting (it then sets `theme`)
   smooth: boolean; // Android: the screen's fastest refresh rate while Mimo is open
@@ -155,7 +153,7 @@ const initial: State = {
   followed: [],
   playMeta: {},
   taste: { songs: {}, artists: {} },
-  settings: { theme: "dark", country: "in", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark", country: "in", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 const logHistory = (s: State, t: Track) => ({
@@ -290,7 +288,10 @@ export const useLibrary = create<State & Actions>()(
       },
       merge: (saved, cur) => {
         const s = saved as Partial<State>;
-        return { ...cur, ...s, settings: { ...cur.settings, ...s.settings } };
+        const settings = { ...cur.settings, ...s.settings } as Settings & { spotifyId?: string; spotifySecret?: string };
+        delete settings.spotifyId; // importing no longer needs them: forget keys an older Mimo saved
+        delete settings.spotifySecret;
+        return { ...cur, ...s, settings };
       },
     },
   ),

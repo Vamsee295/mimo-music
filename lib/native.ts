@@ -40,7 +40,7 @@ export async function initNative() {
   App.addListener("appStateChange", ({ isActive }) => setBackground(!isActive));
 
   App.addListener("backButton", () => {
-    const dialog = document.querySelector<HTMLDialogElement>("dialog[open]");
+    const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1); // the one on top
     if (dialog) return dialog.close();
     const ev = new CustomEvent(BACK_EVENT, { cancelable: true });
     window.dispatchEvent(ev);
@@ -100,7 +100,6 @@ type MimoMediaPlugin = {
   setNext(o: { items: Stream[] }): Promise<void>;
   setRepeatOne(o: { on: boolean }): Promise<void>;
   setSleep(o: { at: number }): Promise<void>;
-  setSpeed(o: { speed: number }): Promise<void>;
   setSmooth(o: { on: boolean }): Promise<void>;
   translate(o: { lines: string[]; to: string }): Promise<{ lines: string[]; from: string }>;
   setFade(o: { seconds: number }): Promise<void>;
@@ -168,7 +167,6 @@ export const engine = {
   setNext: (items: Stream[] = []) => isNative() && quiet(MimoMedia.setNext({ items })),
   setRepeatOne: (on: boolean) => isNative() && quiet(MimoMedia.setRepeatOne({ on })),
   /** 0.5 … 2, for native songs; also how fast the lock screen's seek bar moves */
-  setSpeed: (speed: number) => isNative() && quiet(MimoMedia.setSpeed({ speed })),
   /** native sleep timer: epoch ms to pause at, or null = off */
   setSleep: (at: number | null) => isNative() && quiet(MimoMedia.setSleep({ at: at ?? 0 })),
   /** crossfade between native songs: 0 = off, up to 12 seconds */

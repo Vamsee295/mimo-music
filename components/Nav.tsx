@@ -13,6 +13,7 @@ import { Icon, type IconName } from "./Icon";
 import { TabIcon, type TabIconName } from "./TabIcon";
 import { LogoMark } from "./Logo";
 import { initNative, setSmooth } from "@/lib/native";
+import { watchUpdates } from "@/lib/update";
 
 type Item = readonly [href: string, label: string, icon: IconName];
 
@@ -68,6 +69,7 @@ export function Boot() {
     useLibrary.persist.rehydrate();
     watchAccount();
     startCloud();
+    watchUpdates();
     (window as { __mimoBooted?: boolean }).__mimoBooted = true;
     // launch screen: leave once the app is up, but not before its whole sequence has played (owner's choice). The tagline
     // comes in last, so its own animation says when: right even if the page was slow or Android held the start back.

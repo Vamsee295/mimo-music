@@ -12,7 +12,7 @@ import { PageHeader, PlayShuffle } from "@/components/ui";
 import { MoodPage } from "@/components/MoodPage";
 import { MOODS, type MoodId } from "@/lib/moods";
 import { canDownload, removeDownload } from "@/lib/downloads";
-import { SpotifyImport } from "@/components/SpotifyImport";
+import { PlaylistImport } from "@/components/PlaylistImport";
 import { useState } from "react";
 
 const TABS = [
@@ -119,7 +119,7 @@ export default function LibraryPage() {
           <Empty>Artists you listen to show up here.</Empty>
         ))}
 
-      {importing && <SpotifyImport onClose={() => setImporting(false)} />}
+      {importing && <PlaylistImport onClose={() => setImporting(false)} />}
     </>
   );
 }

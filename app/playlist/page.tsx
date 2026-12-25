@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLibrary, type Playlist } from "@/lib/library";
 import { search } from "@/lib/api";
 import { useData } from "@/lib/useData";
-import { squarePicture } from "@/lib/picture";
+import { cropPhoto } from "@/components/CropPhoto";
 import { PhotoPick } from "@/components/PhotoPick";
 import { TrackList } from "@/components/TrackRow";
 import { useSongTools } from "@/components/SongTools";
@@ -178,7 +178,8 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
               className="sr-only"
               onChange={async (e) => {
                 const file = e.target.files?.[0];
-                if (file) await squarePicture(file, 480).then((url) => (setCover(url), setProblem("")), (err: Error) => setProblem(err.message));
+                e.target.value = "";
+                if (file) await cropPhoto(file, 480).then((url) => (url && setCover(url), setProblem("")), (err: Error) => setProblem(err.message));
               }}
             />
           </label>

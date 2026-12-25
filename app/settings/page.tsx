@@ -3,6 +3,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { clearAudioCache, deleteAllDownloads, engine, isNative, storageUse, type EqState } from "@/lib/native";
 import { Icon, type IconName } from "@/components/Icon";
+import { VersionStatus } from "@/components/UpdatePopup";
+import { VERSION } from "@/lib/update";
 import { toast } from "@/components/Swipe";
 import { LANGUAGES } from "@/lib/translate";
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
@@ -79,10 +81,10 @@ const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; wo
   { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured your artists made for you find your mood study sleep recently played top songs charts genre mixes hide" },
   { id: "appearance", title: "Appearance", hint: "Theme and motion", icon: "sun", words: "theme dark light system motion animation blur smooth refresh rate hz 120 144" },
   { id: "player", title: "Player and lyrics", hint: "Translation, text size, what the player shows", icon: "lyricsBubble", words: "lyrics synced translate translation language size bigger smaller focus fade buttons line playing from total time length status bar english letters romanize telugu tamil hindi" },
-  { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
+  { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats connect token" },
   { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "download", words: "cache clear storage space history recently played playing next reset erase library downloads" },
   { id: "data", title: "Your data", hint: "Replay, backup and restore", icon: "chart", words: "replay history played top songs artists stats backup restore export import" },
-  { id: "about", title: "About", hint: "Mimo · free music app", icon: "info", words: "about version catalog" },
+  { id: "about", title: "About", hint: "Mimo · free music app", icon: "info", words: "about version catalog update new" },
 ];
 
 export default function SettingsPage() {
@@ -191,8 +193,8 @@ const OPTIONS: [label: string, at: SectionId, icon: IconName, extra?: string][] 
   ["Show “Playing from”", "player", "library", "album name"],
   ["Show total time", "player", "clock", "length duration remaining"],
   ["ListenBrainz", "connections", "share", "scrobble last.fm"],
-  ["Spotify import", "connections", "upload", "playlist"],
   ["Clear Recently Played", "storage", "clock", "history"],
+  ["Check for updates", "about", "download", "version new"],
   ["Reset Library", "storage", "trash", "erase delete"],
   ["Back up or restore", "data", "download", "export import"],
 ];
@@ -408,9 +410,6 @@ function SectionBody({ id }: { id: SectionId }) {
         <Group title="ListenBrainz scrobbling">
           <ListenBrainzSetup />
         </Group>
-        <Group title="Spotify playlist import">
-          <SpotifySetup />
-        </Group>
         <SaveBar />
       </>
     );
@@ -450,8 +449,8 @@ function SectionBody({ id }: { id: SectionId }) {
 
   return (
     <Group title="About">
-      <Row icon="note" label="Mimo" hint="Free music app">
-        <span className="text-sm text-ink/62">v0.3.0</span>
+      <Row icon="note" label="Mimo" hint={`Version ${VERSION}`}>
+        <VersionStatus />
       </Row>
       <Row icon="search" label="Music catalog" hint="Apple iTunes public API · full songs via YouTube or Your Music" />
     </Group>
@@ -726,31 +725,6 @@ function ListenBrainzSetup() {
       <p role="status" aria-live="polite" className={`text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-danger" : "text-ink/62"}`}>
         {status.text ?? (token ? "Scrobbling is on." : "Off until you add a token. It stays on this device and is never in a backup.")}
       </p>
-    </div>
-  );
-}
-
-/** Spotify: Client ID + secret of the user's own free developer app (needed by Spotify's official API). */
-function SpotifySetup() {
-  const id = useLibrary((s) => s.settings.spotifyId);
-  const secret = useLibrary((s) => s.settings.spotifySecret);
-  const setSettings = useLibrary((s) => s.setSettings);
-  return (
-    <div className="space-y-3 px-4 py-4">
-      <ol className="list-decimal space-y-1.5 pl-5 text-sm text-ink/70">
-        <li>
-          Open{" "}
-          <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer" className="underline decoration-ink/20 underline-offset-4">
-            developer.spotify.com/dashboard ↗
-          </a>{" "}
-          and Create app (any name; Redirect URI: http://127.0.0.1:8888/callback; tick Web API).
-        </li>
-        <li>In the app&apos;s Settings, copy the Client ID and View client secret.</li>
-        <li>Paste both below, then use Library → Import on any public playlist.</li>
-      </ol>
-      <SecretField id="spid" label="Client ID" value={id} onChange={(v) => setSettings({ spotifyId: v })} placeholder="32 letters and numbers" />
-      <SecretField id="spsecret" label="Client secret" value={secret} onChange={(v) => setSettings({ spotifySecret: v })} placeholder="32 letters and numbers" />
-      <p className="text-xs text-ink/62">Stays on this device and is never in a backup. Spotify may require the developer account to have Premium.</p>
     </div>
   );
 }

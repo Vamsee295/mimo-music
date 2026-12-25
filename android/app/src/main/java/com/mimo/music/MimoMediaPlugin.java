@@ -337,8 +337,8 @@ public class MimoMediaPlugin extends Plugin {
             .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
                 | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
                 | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
-            // the playback speed: the system advances the seek bar by itself between updates
-            .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, positionMs, playing ? speed : 0f)
+            // 1 = moving: the system advances the seek bar by itself between updates
+            .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, positionMs, playing ? 1f : 0f)
             // ♥ on the lock screen / system media controls (Android 13+ draws these from the session)
             .addCustomAction(new PlaybackStateCompat.CustomAction.Builder(CUSTOM_LIKE, liked ? "Unlove" : "Love",
                 liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline).build())
@@ -465,7 +465,6 @@ public class MimoMediaPlugin extends Plugin {
             .build();
         exo.setRepeatMode(repeatOne ? Player.REPEAT_MODE_ONE : Player.REPEAT_MODE_OFF);
         exo.setVolume(baseVolume);
-        exo.setPlaybackSpeed(speed);
         attachEq(exo.getAudioSessionId());
         main.post(fade);
         exo.addListener(new Player.Listener() {
@@ -665,19 +664,6 @@ public class MimoMediaPlugin extends Plugin {
                     call.resolve(out);
                 });
             });
-    }
-
-    private float speed = 1f;
-
-    /** Playback speed of native songs, and of the lock screen's seek bar (YouTube songs set their own in the page). */
-    @PluginMethod
-    public void setSpeed(final PluginCall call) {
-        final float v = (float) Math.max(0.25, Math.min(2, call.getDouble("speed", 1.0)));
-        main.post(() -> {
-            speed = v;
-            if (exo != null) exo.setPlaybackSpeed(v);
-            call.resolve();
-        });
     }
 
     /** Run the screen at its fastest refresh rate while Mimo is open (off = Android decides, usually 60 Hz). */

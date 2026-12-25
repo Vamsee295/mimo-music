@@ -61,7 +61,7 @@ Search with a **Top result** card and **Songs · Artists · Albums** filters. Ar
 <td width="33%" valign="top">
 
 ### 📚 Library
-Playlists with your own covers, Liked Songs, albums and artists in a Spotify-style grid. Long-press for every action. **Import any public Spotify playlist** in one paste.
+Playlists with your own covers, Liked Songs, albums and artists in a Spotify-style grid. Long-press for every action. **Import any public Spotify or Apple Music playlist** by pasting its link (Android app).
 
 </td>
 <td width="33%" valign="top">
@@ -160,7 +160,6 @@ Only Realtime broadcast and presence are used — no tables, no database setup.
 | Connection | What it does | Where |
 |---|---|---|
 | **ListenBrainz** | Scrobbles what you play | Settings → Connections → your user token |
-| **Spotify import** | Turns a public Spotify playlist into a Mimo playlist | Settings → Connections → your own free Spotify app's Client ID + secret |
 
 Tokens stay on your device and are left out of backups.
 
@@ -202,6 +201,7 @@ sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk
 | Command | Result |
 |---|---|
 | `npm run apk` | Full build → installable APK |
+| `npm run release -- "What's new"` | Builds an update and prints the command that publishes it |
 | `npm run apk:test` | The same, but inspectable over USB |
 | `npm run build:app` | Static export + sync, no Gradle |
 | `npx cap open android` | Open in Android Studio |
@@ -213,6 +213,16 @@ sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk
 </table>
 
 <br/>
+
+### Sending an update
+
+Mimo looks at this repo's GitHub releases when it's opened, and offers a newer version with what's new and one button.
+
+1. Raise `version` in `package.json` (`1.1.0` → `1.1.1`)
+2. `npm run release -- "First change" "Second change"`
+3. Run the `gh release create …` command it prints
+
+Updates only install if they're signed with the same key as the app already on the phone (`~/.android/debug.keystore`), so keep a private copy of it.
 
 ## 🧠 How it works
 

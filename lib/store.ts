@@ -30,7 +30,6 @@ type State = {
   shuffle: boolean;
   repeat: Repeat;
   volume: number;
-  speed: number; // 1 = normal; back to normal when the app is opened again
   sleepAt: number | null; // epoch ms when playback pauses (sleep timer)
   sleepAfterTrack: boolean; // pause when the current song ends
   /** How many songs right after the current one YOU queued (Play Next / Add to Queue). They play before the
@@ -58,7 +57,6 @@ type Actions = {
   cycleRepeat: () => void;
   setRepeat: (r: Repeat) => void;
   setVolume: (v: number) => void;
-  setSpeed: (v: number) => void;
   setSleep: (s: number | "track" | null) => void; // minutes, end of song, or off
 };
 
@@ -89,7 +87,6 @@ export const usePlayer = create<State & Actions>()(
       shuffle: false,
       repeat: "off",
       volume: 0.8,
-      speed: 1,
       sleepAt: null,
       sleepAfterTrack: false,
       manual: 0,
@@ -195,7 +192,6 @@ export const usePlayer = create<State & Actions>()(
       setRepeat: (repeat) => set({ repeat }),
 
       setVolume: (volume) => set({ volume }),
-      setSpeed: (speed) => set({ speed }),
 
       setSleep: (v) =>
         set({ sleepAt: typeof v === "number" ? Date.now() + v * 60_000 : null, sleepAfterTrack: v === "track" }),
@@ -207,7 +203,7 @@ export const usePlayer = create<State & Actions>()(
       onRehydrateStorage: () => () => {
         playerLoaded = true; // saved data is in memory now → writes are safe
       },
-      partialize: (st) => ({ ...st, playing: false, speed: 1, sleepAt: null, sleepAfterTrack: false }),
+      partialize: (st) => ({ ...st, playing: false, sleepAt: null, sleepAfterTrack: false }),
     },
   ),
 );
