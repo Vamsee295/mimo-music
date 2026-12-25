@@ -21,7 +21,7 @@ At <https://console.cloud.google.com/auth/clients> → **Create client**, twice:
 **Android** (name: `Mimo Android`)
 - Package name: `com.mimo.music`
 - SHA-1: `0B:78:FC:67:8B:0A:D5:4F:AC:AC:74:14:16:FF:56:BD:69:D7:81:A6`
-  (the debug key of the PC that builds Mimo; a build made on another PC, or a Play Store release, needs its own Android client)
+  (the key of the PC that builds Mimo, `~/.android/debug.keystore`: keep a copy of that file; a build made on another PC, or a Play Store release, needs its own Android client)
 - Nothing to copy from this one.
 
 ## 3. Supabase

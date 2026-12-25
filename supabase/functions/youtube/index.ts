@@ -69,7 +69,8 @@ Deno.serve(async (req) => {
   try {
     // the platform's own check also lets the app's public key through, so ask who this really is
     const { data } = await db.auth.getUser((req.headers.get("Authorization") ?? "").replace(/^Bearer /i, ""));
-    if (!data.user || data.user.is_anonymous) throw new Refused("signin");
+    // Google accounts only: they are hard to make by the hundred, an email address isn't
+    if (!data.user?.app_metadata?.providers?.includes("google")) throw new Refused("signin");
     if (!KEY) throw new Refused("setup");
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object") throw new Refused("bad");

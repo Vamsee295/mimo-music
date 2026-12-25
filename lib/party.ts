@@ -5,9 +5,11 @@
 //  · "state"   — host → guests: the song, its video, position, playing/paused, the host's clock, Up Next
 //  · "ping"/"pong" — guests measure the clock difference to the host
 //  · "request" / "decision" — guests send songs; the host approves (→ Up Next) or declines
+// What the host sends is signed, and the code says who the host is (lib/hostKey.ts), so a guest can't pose as the host.
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { create } from "zustand";
 import { useLibrary } from "./library";
+import { codeOf, listener, newHost, sameHost, sign, type HostKey } from "./hostKey";
 import { setGuestGuard, usePlayer, type Track } from "./store";
 import { toast } from "@/components/Swipe";
 
@@ -35,14 +37,36 @@ export function pickOffset(samples: { rtt: number; offset: number }[]): number {
 /** One ping's sample: sent at t0 (mine), host stamped hostT, came back at t1 (mine). */
 export const sample = (t0: number, hostT: number, t1: number) => ({ rtt: t1 - t0, offset: hostT + (t1 - t0) / 2 - t1 });
 
-const ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // no 0/O, 1/I/L: easy to read out loud
-export const makeCode = (rand = Math.random) => Array.from({ length: 6 }, () => ALPHABET[Math.floor(rand() * ALPHABET.length)]).join("");
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
+
+/** A song somebody else's phone sent: only what a song has, of the right kind and size. null = not a song. */
+export function cleanTrack(v: unknown): Track | null {
+  if (typeof v !== "object" || !v) return null;
+  const o = v as Record<string, unknown>;
+  const s = (k: string, max = 300) => (typeof o[k] === "string" ? (o[k] as string).slice(0, max) : "");
+  if (!s("id") || !s("title")) return null;
+  return {
+    id: s("id", 80), title: s("title"), artist: s("artist"), artistId: s("artistId", 40), album: s("album"), albumId: s("albumId", 40),
+    art: s("art", 600).startsWith("https://") ? s("art", 600) : "", src: "", duration: Number.isFinite(o.duration) ? Math.max(0, Number(o.duration)) : 0, explicit: o.explicit === true,
+    ...(s("genre") ? { genre: s("genre", 60) } : {}),
+  };
+}
+const cleanName = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, 40) : "") || "Guest";
+/** The host's state, checked the same way: a video id is only ever a video id. */
+export function cleanState(v: unknown): HostState | null {
+  if (typeof v !== "object" || !v) return null;
+  const o = v as Record<string, unknown>;
+  if (!Number.isFinite(o.pos) || !Number.isFinite(o.at)) return null;
+  return {
+    track: cleanTrack(o.track), videoId: typeof o.videoId === "string" && /^[\w-]{11}$/.test(o.videoId) ? o.videoId : null, pos: Number(o.pos), at: Number(o.at), playing: o.playing === true,
+    upNext: (Array.isArray(o.upNext) ? o.upNext : []).slice(0, 10).map(cleanTrack).filter((t): t is Track => !!t),
+  };
+}
 
 // ── the room ───────────────────────────────────────────────────────────────────
 
 /** The host's own entry also carries the party's rules: how many may join, and whether everyone can control the music. */
-export type Member = { id: string; name: string; host: boolean; max?: number; open?: boolean };
+export type Member = { id: string; name: string; host: boolean; max?: number; open?: boolean; key?: string /* host: public half of the party's key */ };
 export type Request = { reqId: string; from: string; name: string; track: Track };
 type Status = "idle" | "connecting" | "live" | "ended" | "error";
 
@@ -105,7 +129,7 @@ const HOST_GRACE = 45_000; // how long guests wait for a dropped host before the
 // The party you're in, remembered on the device: after a reload or the app restarting, Mimo rejoins it
 // (the host keeps the same code; the same member id means nobody shows up twice). Leave / End forgets it.
 const SAVE_KEY = "mimo-party";
-type Saved = { code: string; role: "host" | "guest"; me: string; max?: number; open?: boolean };
+type Saved = { code: string; role: "host" | "guest"; me: string; max?: number; open?: boolean; key?: JsonWebKey /* host */ };
 const save = (v: Saved | null) => {
   try {
     if (v) localStorage.setItem(SAVE_KEY, JSON.stringify(v));
@@ -133,6 +157,23 @@ export const isHost = () => useParty.getState().role === "host" && useParty.getS
 export const partyVideo = (trackId: string) => (isGuest() ? videos.get(trackId) : undefined);
 
 const send = (event: string, payload: Record<string, unknown>) => channel?.send({ type: "broadcast", event, payload });
+let hostKey: HostKey | null = null; // host: signs what I say
+let keyToKeep: JsonWebKey | undefined; // host: the same key after a reload
+let hostPub = ""; // the real host's public key (it matches the code)
+let speaking: Promise<unknown> = Promise.resolve();
+let count = 0;
+/** Host → everyone, signed, in order. */
+function tell(event: string, payload: Record<string, unknown>) {
+  const [key, room] = [hostKey, channel];
+  if (!key || !room) return Promise.resolve();
+  count = Math.max(count + 1, Date.now()); // goes on rising after a reload
+  const n = count;
+  const said = speaking.then(async () => {
+    await room.send({ type: "broadcast", event, payload: await sign(key, event, n, payload) });
+  });
+  speaking = said.catch(() => {});
+  return speaking;
+}
 const myName = () => useLibrary.getState().name.trim() || "Guest";
 
 function stateNow(): HostState {
@@ -145,14 +186,22 @@ function stateNow(): HostState {
 export function broadcastNow() {
   if (!isHost()) return;
   const s = stateNow();
-  if (s.track && s.videoId) send("state", s as unknown as Record<string, unknown>);
+  if (s.track && s.videoId) void tell("state", s);
 }
 
 function readMembers() {
   const raw = channel?.presenceState<Member>() ?? {};
-  const members = Object.values(raw).map((list) => list[0]).filter(Boolean);
+  // "host" is only believed of whoever has the party's key
+  const members = Object.values(raw).map((list) => list[0]).filter(Boolean).map((m) => ({ ...m, name: cleanName(m.name), host: !!m.host && !!hostPub && m.key === hostPub }));
   members.sort((a, b) => Number(b.host) - Number(a.host) || a.name.localeCompare(b.name));
   return members;
+}
+
+/** Guest: is somebody in the room the host this code belongs to? */
+async function findHost(code: string) {
+  const keys = new Set(Object.values(channel?.presenceState<Member>() ?? {}).flatMap((l) => l.filter((m) => m.host && typeof m.key === "string" && m.key.length < 200).map((m) => m.key!)));
+  for (const k of [...keys].slice(0, 20)) if ((await codeOf(k).catch(() => "")) === code) return k;
+  return "";
 }
 
 async function open(code: string, role: "host" | "guest", rejoinAs?: string, rules: Pick<Member, "max" | "open"> = {}) {
@@ -163,6 +212,8 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
   offset = 0;
   hostPlaying = null;
   videos.clear();
+  hostPub = role === "host" ? hostKey!.pub : "";
+  let heard: Awaited<ReturnType<typeof listener>> | null = null; // guest: tells the host's own words from others'
   useParty.setState({ code, role, status: "connecting", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, log: [], hostAway: false });
   channel = client.channel(`mimo-party:${code}`, { config: { broadcast: { self: false }, presence: { key: me } } });
 
@@ -189,42 +240,53 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
   });
 
   if (role === "host") {
-    channel.on("broadcast", { event: "ping" }, ({ payload }) => send("pong", { id: payload.id, to: payload.from, hostT: Date.now() }));
+    channel.on("broadcast", { event: "ping" }, ({ payload }) => void tell("pong", { id: String(payload.id).slice(0, 60), to: String(payload.from).slice(0, 60), hostT: Date.now() }));
     channel.on("broadcast", { event: "request" }, ({ payload }) => {
-      const r = payload as Request;
-      if (partyRules(useParty.getState().members).open) {
+      const track = cleanTrack(payload.track);
+      if (!track || typeof payload.reqId !== "string" || useParty.getState().requests.length >= 50) return;
+      const r: Request = { reqId: payload.reqId.slice(0, 60), from: String(payload.from).slice(0, 60), name: cleanName(payload.name), track };
+      if (self?.open) {
         usePlayer.getState().addToQueue(r.track);
-        send("decision", { reqId: r.reqId, ok: true });
+        void tell("decision", { reqId: r.reqId, ok: true });
         return note(`${r.name} added “${r.track.title}”`);
       }
       note(`${r.name} asked for “${r.track.title}”`);
       if (!useParty.getState().requests.some((x) => x.reqId === r.reqId)) useParty.setState((s) => ({ requests: [...s.requests, r] }));
     });
     channel.on("broadcast", { event: "control" }, ({ payload }) => {
-      if (!partyRules(useParty.getState().members).open) return;
+      if (!self?.open) return; // my own rules, not what the room says they are
       const st = usePlayer.getState();
       if (payload.what === "next") st.next();
       else if (payload.what === "prev") st.prev();
       else if (payload.what === "toggle") st.setPlaying(!st.playing);
       else return;
-      note(`${String(payload.name).slice(0, 40)} ${payload.what === "next" ? "skipped" : payload.what === "prev" ? "went back a song" : st.playing ? "paused" : "pressed play"}`);
+      note(`${cleanName(payload.name)} ${payload.what === "next" ? "skipped" : payload.what === "prev" ? "went back a song" : st.playing ? "paused" : "pressed play"}`);
     });
     channel.on("broadcast", { event: "hello" }, () => broadcastNow()); // a guest just joined: send the state now
   } else {
-    channel.on("broadcast", { event: "pong" }, ({ payload }) => {
+    const host = <T,>(event: string, then: (p: T, at: number) => void) =>
+      channel!.on("broadcast", { event }, async ({ payload }) => {
+        const at = Date.now(); // before the checking, which takes a moment
+        const p = await heard?.(event, payload);
+        if (p && useParty.getState().code === code && channel) then(p as T, at);
+      });
+    host<{ id: string; to: string; hostT: number }>("pong", (payload, at) => {
       if (payload.to !== me) return;
       const t0 = pings.get(payload.id);
       if (t0 == null) return;
       pings.delete(payload.id);
-      samples.push(sample(t0, payload.hostT, Date.now()));
+      samples.push(sample(t0, payload.hostT, at));
       if (samples.length > 12) samples.shift();
       offset = pickOffset(samples);
       useParty.setState({ rtt: Math.min(...samples.map((x) => x.rtt)) });
     });
-    channel.on("broadcast", { event: "state" }, ({ payload }) => follow(payload as HostState));
-    channel.on("broadcast", { event: "removed" }, ({ payload }) => payload.to === me && end("The host removed you from the party."));
-    channel.on("broadcast", { event: "ended" }, () => end("The host ended the party."));
-    channel.on("broadcast", { event: "decision" }, ({ payload }) => {
+    host("state", (payload) => {
+      const s = cleanState(payload);
+      if (s) follow(s);
+    });
+    host<{ to: string }>("removed", (payload) => payload.to === me && end("The host removed you from the party."));
+    host("ended", () => end("The host ended the party."));
+    host<{ reqId: string; ok: boolean }>("decision", (payload) => {
       const mine = useParty.getState().sent[payload.reqId];
       if (mine) useParty.setState((s) => ({ sent: { ...s.sent, [payload.reqId]: { ...mine, status: payload.ok ? "approved" : "declined" } } }));
     });
@@ -239,17 +301,19 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
         clearTimeout(t);
         // let presence settle, so a full room / missing host is known before we announce ourselves
         await new Promise((r) => setTimeout(r, 900));
+        if (role === "guest") hostPub = await findHost(code);
         let members = readMembers().filter((m) => m.id !== me); // my own old connection (rejoin) doesn't count
         // rejoining as a guest: the host may be reconnecting too, so give them a few seconds
         for (let i = 0; rejoinAs && role === "guest" && i < 10 && !members.some((m) => m.host); i++) {
           await new Promise((r) => setTimeout(r, 1500));
+          hostPub = await findHost(code);
           members = readMembers().filter((m) => m.id !== me);
         }
         if (role === "guest" && !members.some((m) => m.host)) return reject(new Error(`No party with code ${code}. Check the code with the host.`));
-        if (role === "host" && members.some((m) => m.host)) return reject(new Error("That code is taken. Try again."));
+        if (role === "guest") heard = await listener(code, hostPub);
         const max = partyRules(members).max;
         if (role === "guest" && members.length >= max) return reject(new Error(`This party is full (${max} people).`));
-        self = { id: me, name: myName(), host: role === "host", ...rules };
+        self = { id: me, name: myName(), host: role === "host", ...rules, ...(role === "host" ? { key: hostPub } : {}) };
         await channel!.track(self);
         resolve();
       }
@@ -258,7 +322,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
   });
 
   useParty.setState({ status: "live" });
-  save({ code, role, me, ...rules });
+  save({ code, role, me, ...rules, ...(role === "host" ? { key: keyToKeep } : {}) });
   if (role === "host") {
     // every change on the host goes out at once; the heartbeat covers seeks and late joiners
     let last = "";
@@ -344,7 +408,10 @@ function end(error = "") {
 export async function startParty(max = MAX_MEMBERS) {
   if (channel) end();
   try {
-    await open(makeCode(), "host", undefined, { max, open: false });
+    if (!globalThis.crypto?.subtle) throw new Error("Parties need a secure (https) page.");
+    const { key, saved: keep } = await newHost();
+    [hostKey, keyToKeep] = [key, keep];
+    await open(key.code, "host", undefined, { max, open: false });
   } catch (e) {
     end();
     useParty.setState({ status: "error", error: (e as Error).message });
@@ -362,8 +429,8 @@ export async function joinParty(code: string) {
 }
 
 export function leaveParty() {
-  if (isHost()) send("ended", {}); // guests leave at once instead of waiting for a dropped host
-  end();
+  if (isHost()) void tell("ended", {}).then(() => end()); // guests leave at once instead of waiting for a dropped host
+  else end();
 }
 
 /** On app start: back into the party you were in before a reload / restart (once per page load). */
@@ -374,6 +441,10 @@ export async function resumeParty() {
   const s = saved();
   if (!s?.code || channel) return;
   try {
+    if (s.role === "host") {
+      if (!s.key) return save(null); // a party from before hosts had keys
+      [hostKey, keyToKeep] = [await sameHost(s.key), s.key];
+    }
     await open(s.code, s.role, s.me, s.role === "host" ? { max: s.max ?? MAX_MEMBERS, open: !!s.open } : {});
   } catch {
     end(); // the party is over (or unreachable for long): forget it quietly
@@ -385,13 +456,13 @@ export function setRules(p: Pick<Member, "max" | "open">) {
   if (!isHost() || !self || !channel) return;
   self = { ...self, ...p };
   void channel.track(self);
-  save({ code: useParty.getState().code, role: "host", me, max: self.max, open: self.open });
+  save({ code: useParty.getState().code, role: "host", me, max: self.max, open: self.open, key: keyToKeep });
 }
 
 /** Host: ask someone to leave. */
 export function removeMember(m: Member) {
   if (!isHost() || m.host) return;
-  send("removed", { to: m.id });
+  void tell("removed", { to: m.id });
   note(`You removed ${m.name}`);
 }
 
@@ -410,5 +481,5 @@ export function decide(reqId: string, ok: boolean) {
   if (!r) return;
   if (ok) usePlayer.getState().addToQueue(r.track);
   useParty.setState((s) => ({ requests: s.requests.filter((x) => x.reqId !== reqId) }));
-  send("decision", { reqId, ok });
+  void tell("decision", { reqId, ok });
 }

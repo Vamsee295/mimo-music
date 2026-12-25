@@ -171,7 +171,7 @@ Tokens stay on your device and are left out of backups.
 ## 📱 Android app
 
 ```bash
-npm run apk          # → android/app/build/outputs/apk/debug/app-debug.apk
+npm run apk          # → android/app/build/outputs/apk/release/app-release.apk
 ```
 
 Copy the APK to your phone and open it (allow *install unknown apps* if asked).
@@ -202,6 +202,7 @@ sdk.dir=C:/Users/<you>/AppData/Local/Android/Sdk
 | Command | Result |
 |---|---|
 | `npm run apk` | Full build → installable APK |
+| `npm run apk:test` | The same, but inspectable over USB |
 | `npm run build:app` | Static export + sync, no Gradle |
 | `npx cap open android` | Open in Android Studio |
 

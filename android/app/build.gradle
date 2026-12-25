@@ -21,6 +21,8 @@ android {
     buildTypes {
         release {
             minifyEnabled false
+            // the same key as test builds: phones update without losing anything, and Google sign-in knows this key
+            signingConfig signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }

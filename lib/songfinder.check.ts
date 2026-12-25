@@ -12,7 +12,7 @@ let searches = 0;
 let lookups = 0;
 let googleSays = "";
 const db = {
-  auth: { getUser: async (t: string) => ({ data: { user: t.startsWith("user-") ? { id: t, is_anonymous: false } : null } }) },
+  auth: { getUser: async (t: string) => ({ data: { user: t.startsWith("user-") ? { id: t, app_metadata: { providers: [t === "user-mail" ? "email" : "google"] } } : null } }) },
   rpc: async (_: string, a: { uid: string; what: string; most: number }) => {
     const k = a.uid + a.what;
     if ((used.get(k) ?? 0) >= a.most) return { data: false };
@@ -52,6 +52,7 @@ Object.assign(globalThis, {
   const song = { op: "search", q: "Hukum Anirudh", any: false, max: 8 };
 
   assert.deepEqual(await ask("the-public-key", song), { error: "signin" }, "the app's public key alone gets nothing");
+  assert.deepEqual(await ask("user-mail", song), { error: "signin" }, "nor does an account made without Google");
   assert.equal((await ask("user-a", song)).results[0].seconds, 207);
   assert.equal((await ask("user-b", { ...song, q: " hukum  ANIRUDH " })).results[0].id, "abcdefghijk");
   assert.equal(searches, 1, "the second person's search is free");

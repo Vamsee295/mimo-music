@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "build:app": "node scripts/build-app.mjs",
-    "apk": "node scripts/build-app.mjs --apk"
+    "apk": "node scripts/build-app.mjs --apk",
+    "apk:test": "node scripts/build-app.mjs --apk --test"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
