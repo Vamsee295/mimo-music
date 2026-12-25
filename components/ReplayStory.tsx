@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 import { createPortal } from "react-dom";
 import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 import { BACK_EVENT } from "@/lib/native";
-import { clock, dayDate, hm, type Range, type replay } from "@/lib/replay";
+import { clock, dayDate, hm, type Range, type replay, SKY } from "@/lib/replay";
 import { usePlayer, type Track } from "@/lib/store";
 import { ArtistAvatar } from "./ArtistAvatar";
 import { Icon } from "./Icon";
@@ -161,7 +161,7 @@ export function ReplayStory({ data, range, when = WHEN[range], onClose, onShare 
     {
       key: "intro",
       song: opener,
-      color: [214, 40, 74],
+      color: SKY,
       body: (
         <>
           <div aria-hidden className="absolute inset-x-[-18%] top-[4%] grid -rotate-6 grid-cols-3 gap-3 [mask-image:linear-gradient(#000_55%,transparent)]">
@@ -282,7 +282,7 @@ export function ReplayStory({ data, range, when = WHEN[range], onClose, onShare 
     {
       key: "end",
       song: top.track.src ? top.track : opener,
-      color: [214, 40, 74],
+      color: SKY,
       body: (
         <>
           <Title>That&apos;s your Replay</Title>

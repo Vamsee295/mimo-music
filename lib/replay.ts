@@ -8,6 +8,9 @@ export type PlayLog = [string, number, number?, number?][];
 /** days since 1970 in local time, so "this week" follows your clock, not UTC */
 export const dayOf = (ms = Date.now()) => Math.floor((ms - new Date(ms).getTimezoneOffset() * 60_000) / 86_400_000);
 
+/** Replay's colour: its page, its story's first and last slide, and the Library card that opens it. */
+export const SKY: [number, number, number] = [62, 148, 235];
+
 // Calendar periods, like Account's "Listening time" (November = 1 Nov → today). They used to be the last 7/30/365
 // days, so Replay's "Monthly" and Account's month were two different numbers.
 export const RANGES = [

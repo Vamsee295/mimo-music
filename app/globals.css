@@ -26,7 +26,7 @@ html[data-theme="dark"] {
   --ink: #fff;
   --note: #30d158;
   --line: rgb(255 255 255 / 0.1);
-  --accent: var(--accent-dark, #fff);
+  --accent: #fff; /* buttons, sliders, what's playing: the page's own black or white, the artwork brings the colour */
   color-scheme: dark;
 }
 :root {

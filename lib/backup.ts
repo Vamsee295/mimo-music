@@ -64,7 +64,6 @@ const tracks = (v: unknown) => (Array.isArray(v) ? v.filter(isTrack) : []);
 const SETTING_TYPES = {
   theme: "string",
   country: "string",
-  accent: "string",
   explicit: "boolean",
   reduceMotion: "boolean",
   autoplay: "boolean",

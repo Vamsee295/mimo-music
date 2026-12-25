@@ -17,8 +17,6 @@ export async function replayCard(period: string, data: Data): Promise<string> {
   c.width = W;
   c.height = H;
   const ctx = c.getContext("2d")!;
-  const css = getComputedStyle(document.documentElement);
-  const accent = css.getPropertyValue("--accent").trim() || "#ffffff";
   const body = getComputedStyle(document.body).fontFamily || "sans-serif";
   await document.fonts?.ready;
 
@@ -49,7 +47,7 @@ export async function replayCard(period: string, data: Data): Promise<string> {
     ctx.fillText(title, 72, y);
     rows.forEach(([main, sub], i) => {
       const ry = y + 78 + i * 78;
-      ctx.fillStyle = accent;
+      ctx.fillStyle = "#8cc5ff"; // Replay's blue, light enough for black
       ctx.font = `600 38px ${body}`;
       ctx.fillText(String(i + 1), 72, ry);
       ctx.fillStyle = "#ffffff";

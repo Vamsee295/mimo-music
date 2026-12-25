@@ -2,20 +2,19 @@
 // Library: your listening in a few cards, the same numbers as Replay (all time). Each one opens Replay.
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
+import { pageTint, richer, useArtColor } from "@/lib/artColor";
 import { useData } from "@/lib/useData";
 import { artistPhotos } from "@/lib/artistPhoto";
 import { useLibrary } from "@/lib/library";
-import { dayDate, hm, listened } from "@/lib/replay";
+import { SKY, dayDate, hm, listened } from "@/lib/replay";
 import { cleanTitle } from "@/lib/extras";
 import { Shelf } from "./ui";
 
-const CRIMSON: RGB = [196, 24, 52];
 const plays = (n: number) => `${n} ${n === 1 ? "play" : "plays"}`;
 
 function Card({ label, value, sub, art, corner }: { label: string; value: string; sub: string; art?: string; corner?: ReactNode }) {
   const cover = useArtColor(art);
-  const rgb = (cover && richer(cover)) ?? CRIMSON;
+  const rgb = (cover && richer(cover)) ?? SKY;
   const [deep, glow] = [pageTint(rgb, true, 24), pageTint(rgb, true, 84)].map((c) => `rgb(${c.join(" ")})`);
   return (
     <Link

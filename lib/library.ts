@@ -32,7 +32,6 @@ export type Playlist = { id: string; name: string; tracks: Track[]; created: num
 export type Settings = {
   theme: "editorial" | "dark";
   country: string;
-  accent: string;
   explicit: boolean;
   reduceMotion: boolean;
   autoplay: boolean; // keep playing similar songs when the queue ends
@@ -153,7 +152,7 @@ const initial: State = {
   followed: [],
   playMeta: {},
   taste: { songs: {}, artists: {} },
-  settings: { theme: "dark", country: "in", accent: "#ffffff", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark", country: "in", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", spotifyId: "", spotifySecret: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 const logHistory = (s: State, t: Track) => ({
@@ -274,21 +273,15 @@ export const useLibrary = create<State & Actions>()(
       },
       // older saves lack new settings keys → fill them from defaults
       version: 8,
-      // v2 = editorial redesign: old Apple pink default → rust.
       migrate: (saved, v) => {
         const s = saved as Partial<State>;
-        if (v < 2 && s.settings?.accent === "#fa2d48") s.settings.accent = "#c8603a";
-        // (v3 used to reset black → rust; black is supported again via readableAccent, so it's left as chosen)
         if (v < 4) s.songs = [...(s.liked ?? [])]; // v4: Library songs start with everything already loved
         if (v < 5) s.songs = [...(s.songs ?? [])].reverse(); // v5: songs listed in the order you added them (was newest first)
         // v7: loved songs were also copied into Library → Songs; keep them in Liked Songs only
         if (v < 7) s.songs = (s.songs ?? []).filter((t) => !(s.liked ?? []).some((l) => l.id === t.id));
         if (v < 6 && s.settings?.crossfade) s.settings.crossfade = Math.min(8, Math.max(5, s.settings.crossfade)); // v6: 5–8 s only
         // v8: the cream print look is gone; everyone starts on the dark one (Settings → Appearance still has Light)
-        if (v < 8 && s.settings) {
-          s.settings.theme = "dark";
-          if (["#c8603a", "#191614"].includes(s.settings.accent)) s.settings.accent = "#ffffff";
-        }
+        if (v < 8 && s.settings) s.settings.theme = "dark";
         return s as State & Actions;
       },
       merge: (saved, cur) => {

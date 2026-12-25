@@ -49,23 +49,6 @@ function useActive() {
 }
 
 /** Rehydrates persisted stores and applies appearance settings. */
-/** Relative luminance 0..1 of a #rrggbb colour. */
-const luminance = (hex: string) => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-/** Keep accent text/icons visible: a near-black accent turns white on the dark theme, a near-white one black on light. */
-export const readableAccent = (hex: string, theme: string) => {
-  if (!/^#[0-9a-f]{6}$/i.test(hex)) return hex;
-  const l = luminance(hex);
-  if (theme === "dark" && l < 0.12) return "#fff";
-  if (theme !== "dark" && l > 0.6) return "#111";
-  return hex;
-};
-
 const RAIL = 72; // collapsed width
 const MIN = 200;
 const MAX = 380;
@@ -78,7 +61,7 @@ export function Boot() {
     const id = setTimeout(() => ["/album", "/artist", "/playlist", "/mix", "/genre", "/liked", "/settings"].forEach((p) => router.prefetch(p)), 5000);
     return () => clearTimeout(id);
   }, [router]);
-  const { accent, reduceMotion, reduceBlur, sidebarCollapsed, sidebarWidth, theme, themeSystem } = useLibrary((s) => s.settings);
+  const { reduceMotion, reduceBlur, sidebarCollapsed, sidebarWidth, theme, themeSystem } = useLibrary((s) => s.settings);
   useEffect(() => {
     usePlayer.persist.rehydrate();
     useAccount.persist.rehydrate();
@@ -114,12 +97,9 @@ export function Boot() {
     };
   }, []);
   useEffect(() => {
-    document.documentElement.style.setProperty("--accent", readableAccent(accent, theme));
-    // dark "islands" (song page, photo tiles, artist header) stay dark in both themes → they need the dark-safe accent
-    document.documentElement.style.setProperty("--accent-dark", readableAccent(accent, "dark"));
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
     document.documentElement.classList.toggle("reduce-blur", reduceBlur);
-  }, [accent, reduceMotion, reduceBlur, theme]);
+  }, [reduceMotion, reduceBlur]);
   // back in Mimo on a new day (it can stay open for days): Home and the charts load again
   const onScreen = useForeground();
   useEffect(() => {

@@ -73,7 +73,7 @@ Your top songs and artists for **this week, month, year or all time**, listening
 <td width="33%" valign="top">
 
 ### 🎨 Feel
-Cream **Editorial** and **Dark** themes with any accent colour. Page slides, a swipe-down player, haptics, and a back bar that turns solid as you scroll.
+**Light** and **Dark** themes, or follow your phone. Page slides, a swipe-down player, haptics, and a back bar that turns solid as you scroll.
 
 </td>
 </tr>

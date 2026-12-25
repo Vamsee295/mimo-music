@@ -32,9 +32,6 @@ const COUNTRIES = [
   ["ae", "UAE"],
 ] as const;
 
-// black is fine: on the dark theme <Boot> lifts it to a light warm grey (readableAccent), so it never disappears
-const ACCENTS = ["#ffffff", "#c8603a", "#2f6f6a", "#d9a21b", "#3c5fb0", "#b8325e", "#4f7a3a", "#fa2d48"];
-
 function Group({ title, id, children }: { title?: string; id?: string; children: ReactNode }) {
   return (
     <section id={id} className="mb-8 scroll-mt-6">
@@ -80,7 +77,7 @@ const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; wo
   { id: "youtube", title: "Full songs (YouTube)", hint: canSignIn ? "Google sign-in, or your own YouTube key" : "Your free key that plays whole songs", icon: "key", words: "sign in signin login account youtube key api full songs google test" },
   { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "waves", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
   { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured your artists made for you find your mood study sleep recently played top songs charts genre mixes hide" },
-  { id: "appearance", title: "Appearance", hint: "Theme, colour, motion", icon: "sun", words: "theme dark light system accent colour color motion animation blur smooth refresh rate hz 120 144" },
+  { id: "appearance", title: "Appearance", hint: "Theme and motion", icon: "sun", words: "theme dark light system motion animation blur smooth refresh rate hz 120 144" },
   { id: "player", title: "Player and lyrics", hint: "Translation, text size, what the player shows", icon: "lyricsBubble", words: "lyrics synced translate translation language size bigger smaller focus fade buttons line playing from total time length status bar english letters romanize telugu tamil hindi" },
   { id: "connections", title: "Connections", hint: "ListenBrainz scrobbling, Spotify playlist import", icon: "share", words: "listenbrainz scrobble scrobbling last.fm lastfm stats spotify import playlist connect token client id secret" },
   { id: "storage", title: "Storage", hint: "Cache, history, reset", icon: "download", words: "cache clear storage space history recently played playing next reset erase library downloads" },
@@ -183,7 +180,6 @@ const OPTIONS: [label: string, at: SectionId, icon: IconName, extra?: string][] 
   ["Allow explicit content", "content", "eye"],
   ["Show on Home", "content", "home", "hide top picks videos playlists moods charts recently played"],
   ["Theme", "appearance", "moon", "dark light system"],
-  ["Accent colour", "appearance", "drop", "color"],
   ["Reduce motion", "appearance", "motion", "animation"],
   ["Reduce blur", "appearance", "sparkle", "glass transparent"],
   ["Synced lyrics", "player", "lyricsBubble"],
@@ -340,20 +336,6 @@ function SectionBody({ id }: { id: SectionId }) {
               options={[["system", "System"], ["dark", "Dark"], ["editorial", "Light"]] as const}
               onChange={(v) => setSettings(v === "system" ? { themeSystem: true } : { themeSystem: false, theme: v })}
             />
-          </Row>
-          <Row icon="drop" label="Accent Colour" below>
-            <div className="flex justify-between">
-              {ACCENTS.map((c) => (
-                <button
-                  key={c}
-                  aria-label={c === "#ffffff" ? "Accent white (black on light)" : `Accent ${c}`}
-                  aria-pressed={settings.accent === c}
-                  onClick={() => setSettings({ accent: c })}
-                  className={`tap size-8 rounded-full border border-ink/20 transition ${settings.accent === c ? "ring-2 ring-ink ring-offset-2 ring-offset-card" : ""}`}
-                  style={{ background: c }}
-                />
-              ))}
-            </div>
           </Row>
           {isNative() && (
             <Row icon="signal" label="Smoothest Screen" hint="Runs the screen at its fastest (90, 120 or 144 Hz) while Mimo is open. Uses a little more battery">

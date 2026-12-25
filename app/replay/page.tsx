@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useLibrary } from "@/lib/library";
-import { RANGES, hm, listened, monthRows, type Range } from "@/lib/replay";
+import { RANGES, SKY, hm, listened, monthRows, type Range } from "@/lib/replay";
 import { ArtistAvatar } from "@/components/ArtistAvatar";
 import { Icon } from "@/components/Icon";
 import { MonthCompare } from "@/components/MonthCompare";
@@ -45,7 +45,7 @@ export default function ReplayPage() {
 
   return (
     <div className="max-w-2xl">
-      <PageTint color={[214, 40, 74]} />
+      <PageTint color={SKY} bright />
       <PageHeader title="Replay" />
       <div className="mb-6">
         <Segments label="Period" value={range} options={RANGES.map(([id]) => [id, SHORT[id]] as const)} onChange={setRange} />
@@ -54,16 +54,16 @@ export default function ReplayPage() {
       {range === "month" && months.length > 0 && <MonthCompare months={months} at={at} onPick={(i) => setPicked(months[i].ym)} />}
 
       {!data.plays ? (
-        <p className="py-16 text-center text-ink/60">Nothing played in this period yet. Play some music and it shows up here.</p>
+        <p className="py-16 text-center text-ink/80">Nothing played in this period yet. Play some music and it shows up here.</p>
       ) : (
         <>
-          <button onClick={() => setOpen(true)} className="cover relative mb-10 block aspect-[4/5] max-h-[460px] w-full overflow-hidden rounded-[28px] bg-[linear-gradient(200deg,#d6284a,#3a0a18)] text-left text-white">
+          <button onClick={() => setOpen(true)} className="cover relative mb-10 block aspect-[4/5] max-h-[460px] w-full overflow-hidden rounded-[28px] bg-[linear-gradient(200deg,#8cc8ff,#1d4f86)] text-left text-white">
             <span aria-hidden className="absolute inset-x-[-12%] top-[-8%] grid -rotate-6 grid-cols-3 gap-2.5 [mask-image:linear-gradient(#000_35%,transparent_85%)]">
               {Array.from({ length: 9 }, (_, i) => (
                 <img key={i} src={songs[i % songs.length].track.art.replace("600x600", "300x300") || undefined} alt="" className="aspect-square w-full rounded-xl object-cover" />
               ))}
             </span>
-            <span className="absolute inset-0 bg-gradient-to-t from-[#4a0c1e] via-[#4a0c1e]/45 to-transparent" />
+            <span className="absolute inset-0 bg-gradient-to-t from-[#1c4d83] via-[#1c4d83]/45 to-transparent" />
             <span className="absolute inset-x-6 bottom-6 flex items-end gap-4">
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] text-white/80">{label}</span>
@@ -90,13 +90,13 @@ export default function ReplayPage() {
             {songs.map(({ track, n, minutes }, i) => (
               <li key={track.id}>
                 <button onClick={() => usePlayer.getState().playList(songs.map((s) => s.track), i)} className="flex w-full items-center gap-3 py-2 text-left">
-                  <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/60">{i + 1}</span>
+                  <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/80">{i + 1}</span>
                   <img src={track.art.replace("600x600", "100x100") || undefined} alt="" loading="lazy" className="cover size-12 shrink-0 rounded-lg bg-card object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[16px]">{track.title}</span>
-                    <span className="block truncate text-[14px] text-ink/60">{track.artist}</span>
+                    <span className="block truncate text-[14px] text-ink/80">{track.artist}</span>
                   </span>
-                  <span className="shrink-0 text-right text-[13px] tabular-nums text-ink/60">
+                  <span className="shrink-0 text-right text-[13px] tabular-nums text-ink/80">
                     {plays(n)}
                     {minutes > 0 && <span className="block">{hm(minutes)}</span>}
                   </span>
@@ -111,10 +111,10 @@ export default function ReplayPage() {
               const id = Object.values(meta).find((t) => t.artistId && t.artist.split(/,|&/)[0].trim() === name)?.artistId;
               const row = (
                 <>
-                  <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/60">{i + 1}</span>
+                  <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/80">{i + 1}</span>
                   <ArtistAvatar name={name} className="size-12 bg-card" textClass="font-semibold" />
                   <span className="min-w-0 flex-1 truncate text-[16px]">{name}</span>
-                  <span className="shrink-0 text-[13px] tabular-nums text-ink/60">
+                  <span className="shrink-0 text-[13px] tabular-nums text-ink/80">
                     {plays(n)}
                     {minutes > 0 && ` · ${hm(minutes)}`}
                   </span>
@@ -130,13 +130,13 @@ export default function ReplayPage() {
                 {data.albums.slice(0, 10).map(({ track: t, n }, i) => (
                   <li key={t.albumId}>
                     <Link prefetch={false} href={`/album?id=${t.albumId}`} className="flex items-center gap-3 py-2">
-                      <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/60">{i + 1}</span>
+                      <span className="w-6 shrink-0 text-center text-[15px] font-semibold tabular-nums text-ink/80">{i + 1}</span>
                       <img src={t.art.replace("600x600", "100x100") || undefined} alt="" loading="lazy" className="cover size-12 shrink-0 rounded-lg bg-card object-cover" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[16px]">{t.album.replace(/\s*[([]Original.*$/i, "")}</span>
-                        <span className="block truncate text-[14px] text-ink/60">{t.artist}</span>
+                        <span className="block truncate text-[14px] text-ink/80">{t.artist}</span>
                       </span>
-                      <span className="shrink-0 text-[13px] tabular-nums text-ink/60">{plays(n)}</span>
+                      <span className="shrink-0 text-[13px] tabular-nums text-ink/80">{plays(n)}</span>
                     </Link>
                   </li>
                 ))}
@@ -149,7 +149,7 @@ export default function ReplayPage() {
               <ol className="space-y-3">
                 {data.genres.slice(0, 6).map((g) => (
                   <li key={g.name}>
-                    <span className="flex justify-between text-[15px]"><span>{g.name}</span><span className="tabular-nums text-ink/60">{Math.round((g.n / data.plays) * 100)}%</span></span>
+                    <span className="flex justify-between text-[15px]"><span>{g.name}</span><span className="tabular-nums text-ink/80">{Math.round((g.n / data.plays) * 100)}%</span></span>
                     <span className="mt-1.5 block h-2 overflow-hidden rounded-full bg-ink/10"><span className="block h-full rounded-full bg-ink" style={{ width: `${(g.n / data.genres[0].n) * 100}%` }} /></span>
                   </li>
                 ))}

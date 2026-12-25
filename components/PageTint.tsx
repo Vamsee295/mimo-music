@@ -5,15 +5,16 @@ import { useLayoutEffect } from "react";
 import { chroma, pageTint, richer, useArtColor, type RGB } from "@/lib/artColor";
 import { useLibrary } from "@/lib/library";
 
-/** `color`: a fixed colour instead of a cover's. `fallback`: used when `art` turns out to be nearly grey. */
-export function PageTint({ art, fallback, color, glow = true }: { art?: string; fallback?: string; color?: RGB; glow?: boolean }) {
+/** `color`: a fixed colour instead of a cover's. `fallback`: used when `art` turns out to be nearly grey.
+ *  `bright`: a lighter page in the dark theme, as light as white text allows (Replay). */
+export function PageTint({ art, fallback, color, glow = true, bright = false }: { art?: string; fallback?: string; color?: RGB; glow?: boolean; bright?: boolean }) {
   const dark = useLibrary((s) => s.settings.theme) === "dark";
   const main = useArtColor(art);
   const other = useArtColor(main && chroma(main) < 10 ? fallback : undefined);
   const picked = color ?? other ?? main;
   const rgb = picked && richer(picked);
-  const tint = rgb && pageTint(rgb, dark, glow ? 26 : 60).join(" ");
-  const top = rgb && pageTint(rgb, dark, 88).join(" ");
+  const tint = rgb && pageTint(rgb, dark, bright ? 62 : glow ? 26 : 60).join(" ");
+  const top = rgb && pageTint(rgb, dark, bright ? 104 : 88).join(" ");
   useLayoutEffect(() => {
     if (!tint) return;
     const html = document.documentElement.style;
