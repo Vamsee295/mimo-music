@@ -55,6 +55,7 @@ export type Settings = {
   lyricLine: boolean; // Now Playing: the line being sung, above the time bar
   playingFrom: boolean; // Now Playing: "Playing from …" at the top
   totalTime: boolean; // Now Playing: the song's length instead of the time left
+  skipQuietEnds: boolean; // move on when an official upload goes quiet at its end (lib/quietEnd.ts)
   sleepFade: boolean; // sleep timer: fade out before it stops
   loudness: boolean; // even out volume between native songs (Android 9+)
   // which sections Home shows
@@ -153,7 +154,7 @@ const initial: State = {
   followed: [],
   playMeta: {},
   taste: { songs: {}, artists: {} },
-  settings: { theme: "dark", country: "in", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark", country: "in", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "", listenBrainzToken: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m", lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, skipQuietEnds: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 const logHistory = (s: State, t: Track) => ({

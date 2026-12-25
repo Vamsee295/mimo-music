@@ -3,7 +3,7 @@ import type { Track } from "./store";
 
 export type LyricSpan = { t: number; end: number; text: string };
 /** `right`: a duet's other singer, shown on the right */
-export type LyricLine = { t: number; text: string; spans?: LyricSpan[]; right?: boolean };
+export type LyricLine = { t: number; end?: number; text: string; spans?: LyricSpan[]; right?: boolean };
 export type Lyrics = { synced: LyricLine[] | null; plain: string | null; instrumental: boolean; source?: string };
 export type Bio = { title: string; extract: string; image?: string; url: string };
 
@@ -34,6 +34,7 @@ export function parseTtml(ttml: string): LyricLine[] {
     const beginStr = pMatch[1];
     const pBody = pMatch[3];
     const t = parseTime(beginStr);
+    const end = parseTime(pMatch[2]);
 
     const spans: LyricSpan[] = [];
     let sMatch: RegExpExecArray | null;
@@ -61,10 +62,12 @@ export function parseTtml(ttml: string): LyricLine[] {
     if (text) {
       const singer = /ttm:agent="([^"]+)"/.exec(pMatch[0].slice(0, pMatch[0].indexOf(">")))?.[1];
       lead ??= singer;
-      lines.push({ t, text, spans: spans.length ? spans : undefined, ...(singer && singer !== lead ? { right: true } : {}) });
+      lines.push({ t, end, text, spans: spans.length ? spans : undefined, ...(singer && singer !== lead ? { right: true } : {}) });
     }
   }
 
+  // someone else opened the song: whoever sings most of it belongs on the left
+  if (lines.filter((l) => l.right).length > lines.length / 2) for (const l of lines) l.right = !l.right;
   return lines.sort((a, b) => a.t - b.t);
 }
 

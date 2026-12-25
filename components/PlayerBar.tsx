@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { usePath } from "@/lib/usePath";
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useLibrary, ytKey } from "@/lib/library";
 import { canSignIn, useAccount } from "@/lib/account";
 import { askSignIn, GoogleButton } from "./GoogleSignIn";
 import { hasVersions, openVersions, VERSION_EVENT } from "./Versions";
 import { askText } from "./Ask";
+import { flow, rowAt, sung, type Row } from "@/lib/lyricFlow";
+import { quietEnd, type Ending } from "@/lib/quietEnd";
 import { QuotaError, EXPIRED, findVideo, forgetVideo, lengthOff, loadYT, markChecked, wasChecked } from "@/lib/youtube";
 import { isLocal, localBlob, localUrl } from "@/lib/local";
 import { usePlayer, type Track } from "@/lib/store";
@@ -743,6 +745,34 @@ export function PlayerBar() {
   useEffect(() => {
     engine.setFade(crossfade);
   }, [crossfade]);
+  // The silence at the end of official uploads is left out (lib/quietEnd.ts). Not with crossfade (it has its own ending),
+  // Repeat One or "End of this song", not for the last song, and not in a party, where everyone has to hear the same.
+  const skipQuietEnds = useLibrary((st) => st.settings.skipQuietEnds);
+  useEffect(() => {
+    if (mode !== "yt" || !skipQuietEnds || crossfade || !s.playing || party.live || !gapless || !cur) return;
+    const album = cur.duration;
+    const full = () => yt.current?.setVolume(Math.round(usePlayer.getState().volume * 100));
+    let end: Ending = { armed: false, t: 0 };
+    let faded = false;
+    const id = setInterval(() => {
+      const p = yt.current;
+      const st = usePlayer.getState();
+      if (loaded.current.key !== curKey || p?.getPlayerState?.() !== 1 || !(st.queue[st.index + 1] || st.repeat === "all")) return;
+      const now = quietEnd(end, p.getCurrentTime() || 0, p.getDuration() || 0, album);
+      end = now;
+      if (now.level < 1) p.setVolume(Math.round(st.volume * 100 * now.level));
+      else if (faded) full();
+      faded = now.level < 1;
+      if (!now.over) return;
+      clearInterval(id);
+      advance();
+    }, 100);
+    return () => {
+      clearInterval(id);
+      if (faded) setTimeout(full, 150); // once the old song has really stopped
+    };
+  }, [mode, skipQuietEnds, crossfade, s.playing, party.live, gapless, cur, curKey]);
+
   // Crossfade for YouTube songs: the last N seconds fade out and the first N fade in, on the one player.
   // ponytail: a fade, not an overlap — overlapping needs a second hidden player (two videos streaming at once,
   // double data / battery, and the screen-off glitch risk), so it was left out on purpose.
@@ -1235,7 +1265,7 @@ function LyricLine({ cur, sk, onOpen }: { cur: Track; sk: Seek; onOpen: () => vo
   const { data } = useData(`lyrics:${cur.id}`, () => lyricsFor(cur));
   const follow = useLibrary((st) => st.settings.syncedLyrics);
   const t = useSongTime(sk.k) - useLibrary((st) => st.lyricShift[cur.id] ?? 0);
-  const now = follow && data?.synced?.findLast((l) => l.t <= t + 0.15);
+  const now = follow && data?.synced?.findLast((l) => l.t <= t + 0.25);
   const text = !data ? "" : data.instrumental ? "Instrumental" : !follow || !data.synced ? "Lyrics" : now ? now.text || "♪" : "♪";
   // the height is kept while there is nothing to show, so the controls never jump
   if (!text) return <div className="h-9 md:hidden" />;
@@ -1850,9 +1880,9 @@ function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClo
   );
 }
 
-/** Apple Music–style lyrics: the current line is bright and fills in word-by-word as it's sung,
- *  the rest are dimmed and softly blurred, and the whole sheet glides so the current line sits
- *  near the top. Breaks show breathing dots. Previews can't sync (random 30s slice) → static. */
+/** Apple Music–style lyrics: the current line is bright and each word fills as it's sung (lib/lyricFlow.ts has the timing),
+ *  the rest are dimmed and softly blurred, and the whole sheet glides so the current line sits near the top. It moves
+ *  with Reduce Motion on too (owner's choice: standing still, the words don't follow the song); Android's own setting stops it. */
 function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced: boolean; quiet?: boolean }) {
   const { data, error, loading } = useData(`lyrics:${cur.id}`, () => lyricsFor(cur));
   const box = useRef<HTMLDivElement>(null);
@@ -1860,13 +1890,15 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
   const playing = usePlayer((s) => s.playing);
   const lines = data?.synced;
   const shift = useLibrary((st) => st.lyricShift[cur.id] ?? 0); // your own timing for this song
-  const t = useSmoothTime(useSongTime(sk.k) - shift, playing);
+  const time = useSongTime(sk.k) - shift;
   const opts = useLibrary((st) => st.settings);
   const live = synced && opts.syncedLyrics && !!lines;
   const blurOthers = opts.blurLyrics && !opts.reduceBlur;
   // Telugu / Tamil / Hindi… lyrics are always shown in English letters
   const show = (text: string) => (hasIndic(text) ? romanize(text) : text);
-  const active = live ? lines.findLastIndex((l) => l.t <= t + 0.15) : -1;
+  const rows = useMemo(() => (live ? flow(lines) : []), [live, lines]);
+  const active = useFlow(rows, time, playing, sheet);
+  const nowSrc = Math.max(0, rows[active]?.src ?? 0);
   const words = lines ? lines.map((l) => l.text) : (data?.plain?.split("\n") ?? null);
   const to = opts.translateTo;
   const tr = useData(opts.translate && words ? `translate:${cur.id}:${to}` : null, () => translate(cur.id, words!, to));
@@ -1875,10 +1907,15 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
   const language = LANGUAGES.find(([id]) => id === to)?.[1] ?? "English";
   const duet = !!lines?.some((l) => l.right);
   const size = { s: "text-[23px] md:text-[30px]", m: "text-[28px] md:text-[36px]", l: "text-[34px] md:text-[42px]" }[opts.lyricSize];
-  // progress through the current line, 0..1 → drives the left-to-right fill
-  const next = live && active >= 0 ? (lines[active + 1]?.t ?? lines[active].t + 5) : 0;
-  const span = live && active >= 0 ? Math.max(0.5, next - lines[active].t) : 1;
-  const fill = live && active >= 0 ? Math.min(1, Math.max(0, (t - lines[active].t) / Math.min(span, 8))) : 0;
+  // "Sync": another cut of the song starts its singing earlier or later than the album. Tap the line you hear.
+  const [syncing, setSyncing] = useState(false);
+  const otherCut = live && sk.dur > 0 && Math.abs(sk.dur - cur.duration) > 1.5 && !shift;
+  const syncTo = (l: { t: number }) => {
+    const heard = timeNow(sk.k) - 0.4; // you tap a moment after you hear it
+    useLibrary.getState().setLyricShift(cur.id, Math.round((heard - l.t) * 10) / 10);
+    setSyncing(false);
+    toast("Lyrics synced for this song");
+  };
 
   // Apple-style line change: the sheet jumps to its new spot, then every visible line is animated
   // back from where it was (FLIP) with a small stagger down the list — the current line rises first
@@ -1899,16 +1936,20 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
     lastY.current = y;
 
     const calm =
-      document.documentElement.classList.contains("reduce-motion") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
     const delta = from === null ? 0 : from - y; // how far each line has to travel to land in its new spot
     if (!calm && delta && Math.abs(delta) < b.clientHeight * 1.5) {
       const lo = Math.max(0, active - 3);
       const hi = active + 9; // only lines that can be on screen
-      s.querySelectorAll<HTMLElement>("[data-i]").forEach((el) => {
+      const moving = [...s.querySelectorAll<HTMLElement>("[data-i]")].slice(lo, hi + 1).map((el) => {
+        const old = el.getAnimations().find((a) => a.id === "lyric-glide");
+        // still gliding from the line before: go on from where it is, or quick lines would jerk
+        return { el, old, on: old ? parseFloat(getComputedStyle(el).translate.split(" ")[1]) || 0 : 0 };
+      });
+      moving.forEach(({ el, old, on }) => {
         const i = Number(el.dataset.i);
-        if (i < lo || i > hi) return;
-        el.getAnimations().forEach((a) => a.id === "lyric-glide" && a.cancel());
-        const anim = el.animate([{ translate: `0 ${delta}px` }, { translate: "0 0" }], {
+        old?.cancel();
+        const anim = el.animate([{ translate: `0 ${delta + on}px` }, { translate: "0 0" }], {
           duration: 720,
           delay: Math.max(0, i - active + 1) * 45, // ripple: lines further down start a beat later
           easing: "cubic-bezier(0.25, 1, 0.5, 1)",
@@ -1939,20 +1980,38 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
     <>
     <div inert={quiet} className={`flex shrink-0 items-center gap-2.5 transition-opacity duration-500 ${quiet ? "opacity-0 md:opacity-100" : ""}`}>
       <p role="status" className="min-w-0 flex-1 truncate text-[13px] text-ink/62">
-        {opts.translate && tr.loading ? "Translating…" : opts.translate && tr.error ? "Couldn't translate this one" : opts.translate && tr.data && !said ? `Already in ${language}` : said ? `Translated to ${language} by Google` : `Lyrics by ${data?.source ?? "LRCLIB"}`}
+        {syncing ? "Tap the line you hear" : otherCut ? "Words off? Tap the clock" : opts.translate && tr.loading ? "Translating…" : opts.translate && tr.error ? "Couldn't translate this one" : opts.translate && tr.data && !said ? `Already in ${language}` : said ? `Translated to ${language} by Google` : `Lyrics by ${data?.source ?? "LRCLIB"}`}
       </p>
       <button onClick={() => useLibrary.getState().setSettings({ translate: !opts.translate })} aria-pressed={opts.translate} aria-label={`Translate to ${language}`} className={`${round} ${opts.translate ? "bg-ink/85 text-paper" : "bg-ink/15"}`}>
         <Icon name="translate" className="size-5" />
       </button>
+      {live && (
+        <button onClick={() => setSyncing((v) => !v)} aria-pressed={syncing} aria-label="Sync the lyrics to the song" className={`${round} ${syncing ? "bg-ink/85 text-paper" : "bg-ink/15"}`}>
+          <Icon name="clock" className="size-5" />
+        </button>
+      )}
       <button onClick={() => setSharing(true)} aria-label="Share lyrics" className={`${round} bg-ink/15`}>
         <Icon name="share" className="size-5" />
       </button>
     </div>
-    {sharing && words && <LyricShare cur={cur} lines={words.map(show)} at={Math.max(0, active)} onClose={() => setSharing(false)} />}
+    {sharing && words && <LyricShare cur={cur} lines={words.map(show)} at={nowSrc} onClose={() => setSharing(false)} />}
     </>
   );
   if (data.instrumental) return <p className="text-[14px] text-ink/62">♪ instrumental — just vibe.</p>;
 
+  if (syncing && lines)
+    return (
+      <>
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto pb-10 [mask-image:linear-gradient(#000_88%,transparent)]">
+          {lines.map((l, i) => l.text && (
+            <button key={i} ref={i === nowSrc ? (el) => el?.scrollIntoView({ block: "center" }) : undefined} onClick={() => syncTo(l)} className={`block w-full rounded-xl px-3 py-2.5 text-left text-[21px] font-bold leading-snug tracking-tight active:bg-ink/20 ${i === nowSrc ? "bg-ink/10" : "text-ink/80"}`}>
+              {show(l.text)}
+            </button>
+          ))}
+        </div>
+        {tools}
+      </>
+    );
   if (!live)
     return (
       <>
@@ -1984,8 +2043,8 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
         ref={box}
         className="relative min-h-0 flex-1 overflow-hidden [mask-image:linear-gradient(transparent,black_10%,black_75%,transparent)]"
       >
-        <div ref={sheet}>
-          {lines.map((l, i) => {
+        <div ref={sheet} className="lyric-flow">
+          {rows.map((l, i) => {
             const d = i - active;
             const isNow = d === 0;
             const near = Math.abs(d) <= 6; // blur is costly: only near lines get it
@@ -2002,54 +2061,17 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
                 style={style}
                 className={`block w-full py-2.5 font-extrabold leading-[1.18] tracking-tight transition-[opacity,filter,transform] duration-[600ms] ease-[cubic-bezier(0.25,1,0.5,1)] hover:!opacity-90 hover:![filter:none] ${size} ${l.right ? "origin-right pl-[14%] text-right" : `origin-left text-left ${duet ? "pr-[14%]" : ""}`}`}
               >
-                {l.text ? (
-                  isNow && l.spans && l.spans.length > 0 ? (
-                    // Word-level karaoke: each span lights up as it's sung
-                    <span>
-                      {l.spans.map((sp, si) => {
-                        // sp.t is in seconds (same as l.t); t is seconds from useSmoothTime
-                        const sung = t >= sp.t;
-                        return (
-                          <span
-                            key={si}
-                            style={{
-                              color: sung
-                                ? "var(--ink)"
-                                : "color-mix(in oklab, var(--ink) 38%, transparent)",
-                              transition: "color 120ms linear",
-                            }}
-                          >
-                            {show(sp.text)}
-                          </span>
-                        );
-                      })}
-                    </span>
-                  ) : (
-                    <span
-                      style={
-                        isNow
-                          ? {
-                              // the sung part is bright, the rest dim; moves left→right through the line
-                              backgroundImage: `linear-gradient(90deg, var(--ink) ${fill * 100}%, color-mix(in oklab, var(--ink) 38%, transparent) ${fill * 100 + 6}%)`,
-                              WebkitBackgroundClip: "text",
-                              backgroundClip: "text",
-                              color: "transparent",
-                            }
-                          : undefined
-                      }
-                    >
-                      {show(l.text)}
-                    </span>
-                  )
+                {l.src >= 0 ? (
+                  <span className={isNow ? "lyric-now" : undefined}>
+                    {l.pieces.map((p, k) => <span key={k} data-p>{show(p.text)}</span>)}
+                  </span>
                 ) : (
-                  // musical break: three breathing dots (Apple's "…" between verses)
-                  <span className={`inline-flex gap-2 py-2 ${isNow ? "lyric-dots" : ""}`} aria-label="Instrumental break">
-                    {[0, 1, 2].map((k) => (
-                      <span key={k} className="size-3 rounded-full bg-ink" style={{ animationDelay: `${k * 0.18}s` }} />
-                    ))}
+                  // nobody sings: three dots that fill until the words come back
+                  <span className={`inline-flex gap-2 py-2 ${isNow ? "lyric-now lyric-dots" : ""}`} aria-label="Instrumental break">
+                    {l.pieces.map((_, k) => <span key={k} data-p className="size-3 rounded-full bg-ink" />)}
                   </span>
                 )}
-                {under(i)}
+                {l.src >= 0 && under(l.src)}
               </button>
             );
           })}
@@ -2061,32 +2083,40 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
   );
 }
 
-/** Song time at 60fps: the players only report position ~4×/s, so interpolate between reports
- *  while playing — capped at 0.3s past the last report (one poll), so buffering can't make lyrics run ahead. */
-function useSmoothTime(time: number, playing: boolean) {
+/** The song's position right now, for a tap. */
+const timeNow = (k: string | null) => (useClock.getState().key === k ? useClock.getState().time : 0);
+
+/** Which row is on, and its words filling 60 times a second. The players report the time ~4 times a second, so it's carried
+ *  on in between, at most 0.3 s (buffering can't make the words run ahead). The fill is written straight to the page: React
+ *  draws the panel again only when the line changes. */
+function useFlow(rows: Row[], time: number, playing: boolean, sheet: RefObject<HTMLDivElement | null>) {
+  const [active, setActive] = useState(-1);
   const base = useRef({ time, at: 0 });
-  const [now, setNow] = useState(time);
+  const last = useRef(-1);
   const onScreen = useForeground(); // no 60fps lyric clock while the screen is off
-  useEffect(() => {
+  useLayoutEffect(() => {
     base.current = { time, at: performance.now() };
   }, [time]);
-  useEffect(() => {
-    if (!playing || !onScreen) return;
+  useLayoutEffect(() => {
+    if (!onScreen) return;
     let raf = 0;
-    let last = -1;
-    const tick = () => {
+    const draw = () => {
       const b = base.current;
-      const guess = b.time + Math.min(0.3, (performance.now() - b.at) / 1000); // never more than 0.3s ahead of the player
-      // only move forward: a report landing a hair behind our guess would flick the active line back and
-      // forth at a boundary, restarting the glide (the "lost smoothness"). Real seeks (>1s jumps) still apply.
-      last = last < 0 || guess > last || last - guess > 1 ? guess : last;
-      setNow(last);
-      raf = requestAnimationFrame(tick);
+      const guess = b.time + (playing ? Math.min(0.3, (performance.now() - b.at) / 1000) : 0);
+      // only forward: a report landing a hair behind would flick the line back and forth. Real jumps (>1 s) still count
+      const t = (last.current = last.current < 0 || guess > last.current || last.current - guess > 1 ? guess : last.current);
+      const i = rowAt(rows, t);
+      setActive(i);
+      sheet.current?.querySelectorAll<HTMLElement>(`[data-i="${i}"] [data-p]`).forEach((el, k) => {
+        const p = rows[i]?.pieces[k];
+        if (p) el.style.setProperty("--p", sung(p, t).toFixed(3));
+      });
+      if (playing) raf = requestAnimationFrame(draw);
     };
-    raf = requestAnimationFrame(tick);
+    draw();
     return () => cancelAnimationFrame(raf);
-  }, [playing, onScreen]);
-  return playing ? now : time;
+  }, [rows, playing, onScreen, sheet, playing ? 0 : time]); // eslint-disable-line react-hooks/exhaustive-deps -- paused: once per report (a seek)
+  return Math.min(active, rows.length - 1);
 }
 
 function ArtistPanel({ cur, onClose }: { cur: Track; onClose: () => void }) {

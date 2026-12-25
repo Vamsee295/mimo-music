@@ -175,6 +175,7 @@ const OPTIONS: [label: string, at: SectionId, icon: IconName, extra?: string][] 
   ["Show queue history", "playback", "clock", "played"],
   ["Swipe a song right", "playback", "swipe", "play next add to queue"],
   ["Crossfade", "playback", "waves", "transition"],
+  ["Skip quiet endings", "playback", "infinity", "silence gap between songs gapless"],
   ["Fade out the sleep timer", "playback", "moon"],
   ["Loudness levelling", "playback", "volume", "volume normalise"],
   ["Equalizer", "playback", "chart", "bass sound"],
@@ -274,6 +275,9 @@ function SectionBody({ id }: { id: SectionId }) {
           </Row>
         </Group>
         <Group title="Transitions">
+          <Row icon="infinity" label="Skip quiet endings" hint={settings.crossfade ? "Off while Crossfade is on" : "Many songs end with seconds of silence. Mimo fades out 2.5 seconds early and moves on"}>
+            <Toggle label="Skip quiet endings" on={settings.skipQuietEnds && !settings.crossfade} onChange={(skipQuietEnds) => setSettings({ skipQuietEnds, ...(skipQuietEnds ? { crossfade: 0 } : {}) })} />
+          </Row>
           <Row icon="waves" label="Crossfade" below hint={settings.crossfade ? `Each song fades out over its last ${settings.crossfade}s and the next fades in` : "Songs change straight away"}>
             <Segments
               label="Crossfade"

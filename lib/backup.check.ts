@@ -15,7 +15,7 @@ const lib = {
   playLog: [["2", 20800, 200, 16]] as PlayLog,
   playMeta: { "2": t("2") },
   listenDays: { "20800": { seconds: 200, artists: { A: 200 } } },
-  settings: { theme: "dark" as const, country: "in", accent: "#2f6f6a", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "AIzaSECRET", listenBrainzToken: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m" as const, lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
+  settings: { theme: "dark" as const, country: "in", accent: "#2f6f6a", explicit: true, reduceMotion: false, autoplay: true, dataSaver: true, ytKey: "AIzaSECRET", listenBrainzToken: "", crossfade: 0, themeSystem: false, smooth: true, reduceBlur: false, syncedLyrics: true, blurLyrics: true, swipePlayNext: false, noRepeatAutoplay: false, hideStatusBar: false, queueHistory: true, loudness: false, translate: false, translateTo: "en", lyricSize: "m" as const, lyricFocus: true, lyricLine: true, playingFrom: true, totalTime: false, sleepFade: true, skipQuietEnds: true, homeTopPicks: true, homeVideos: true, homePlaylists: true, homeFeatured: true, homeMadeForYou: true, homeMoods: true, homeRecent: true, homeCharts: true, homeGenres: true, sidebarWidth: 240, sidebarCollapsed: false },
 };
 
 // round trip keeps everything except the API key

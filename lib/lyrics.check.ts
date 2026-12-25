@@ -51,4 +51,8 @@ assert.equal(parsed[0].spans?.[0].end, 25.132);
   const duet = parseTtml('<p begin="1" end="2" ttm:agent="v2">Me</p><p begin="2" end="3" ttm:agent="v1">You</p><p begin="3" end="4">Us</p>');
   assert.deepEqual(duet.map((l) => !!l.right), [false, true, false], "the first singer stays left, the other goes right");
 }
+{
+  const intro = parseTtml('<p begin="1" end="2" ttm:agent="v2">Hey</p><p begin="2" end="3" ttm:agent="v1">a</p><p begin="3" end="4" ttm:agent="v1">b</p>');
+  assert.deepEqual(intro.map((l) => !!l.right), [true, false, false], "the main singer is on the left, whoever starts");
+}
 console.log("lyrics ok");
