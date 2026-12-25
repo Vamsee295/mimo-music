@@ -15,27 +15,17 @@ import { PartyAddSongs, PartyNowPlaying, PartyUpNext } from "@/components/PartyM
 
 const VIOLET: RGB = [124, 58, 214];
 
-/** Sound rings around the party icon, with covers you played lately circling them. */
-function PartyRings() {
-  const history = useLibrary((s) => s.history);
-  const arts = [...new Set(history.map((t) => t.art).filter(Boolean))].slice(0, 5);
+/** A radar looking for friends: while you're about to start a party, and in one until the first friend connects. */
+function Radar() {
   return (
-    <div aria-hidden className="relative mx-auto grid aspect-square w-[min(74vw,300px)] place-items-center">
-      {[0, 1.5, 3].map((s) => (
-        <span key={s} className="party-ring absolute inset-0 rounded-full border-2 border-ink/50 bg-ink/[0.06]" style={{ animationDelay: `${s}s` }} />
-      ))}
-      <div className="party-orbit absolute inset-0">
-        {arts.map((art, i) => {
-          const a = (i / arts.length) * 2 * Math.PI - Math.PI / 2;
-          return (
-            <span key={art} className="absolute size-14 -translate-x-1/2 -translate-y-1/2" style={{ left: `${50 + 41 * Math.cos(a)}%`, top: `${50 + 41 * Math.sin(a)}%` }}>
-              <img src={art.replace("600x600", "200x200")} alt="" className="cover size-full rounded-full object-cover shadow-[0_8px_24px_rgb(0_0_0/0.4)]" />
-            </span>
-          );
-        })}
-      </div>
-      <span className="grid size-24 place-items-center rounded-full bg-ink text-paper shadow-[0_0_70px_color-mix(in_srgb,var(--ink)_35%,transparent)]">
-        <Icon name="radio" className="size-12" />
+    <div aria-hidden className="radar relative mx-auto grid aspect-square w-[min(74vw,300px)] place-items-center overflow-hidden rounded-full border border-ink/30 bg-ink/[0.05]">
+      <span className="absolute inset-[17%] rounded-full border border-ink/20" />
+      <span className="absolute inset-[34%] rounded-full border border-ink/20" />
+      <span className="absolute inset-x-0 top-1/2 h-px bg-ink/12" />
+      <span className="absolute inset-y-0 left-1/2 w-px bg-ink/12" />
+      <span className="radar-sweep absolute inset-0 rounded-full" />
+      <span className="grid size-[74px] place-items-center rounded-full bg-ink text-paper shadow-[0_0_60px_color-mix(in_srgb,var(--ink)_35%,transparent)]">
+        <Icon name="radio" className="size-9" />
       </span>
     </div>
   );
@@ -71,7 +61,7 @@ export default function PartyPage() {
         {failed && tried !== "join" && <p className="mb-5 rounded-2xl bg-red-600 px-4 py-3 text-[15px] font-medium text-white">{p.error}</p>}
 
         <section className="mb-9 text-center">
-          <PartyRings />
+          <Radar />
           <h2 className="mt-6 text-[28px] font-bold tracking-tight">Start a party</h2>
           <p className="mx-auto mt-2 max-w-sm text-[15px] leading-snug text-ink/75">Friends join with a code. Your songs play on their phones in sync, and they can send you requests to approve.</p>
           <label className="mt-6 flex h-[52px] items-center gap-3 rounded-full bg-ink/10 px-5 text-left text-[16px]">
@@ -167,6 +157,14 @@ export default function PartyPage() {
           </button>
         </div>
       </section>
+
+      {host && p.members.length < 2 && (
+        <section className="mb-9 text-center">
+          <Radar />
+          <p role="status" className="mt-5 text-[20px] font-bold tracking-tight">Looking for friends…</p>
+          <p className="mt-1 text-[15px] text-ink/65">Share the code. This stops when someone joins.</p>
+        </section>
+      )}
 
       {p.hostAway && (
         <p role="status" className="mb-6 flex items-center gap-2 rounded-2xl bg-card px-4 py-3 text-[14px]">

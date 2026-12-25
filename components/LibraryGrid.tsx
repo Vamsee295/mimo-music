@@ -80,7 +80,7 @@ export function LibraryGrid() {
         { label: "Shuffle", icon: "shuffle", run: () => play(lib.liked, true) },
       ],
       art: (big) => (
-        <div className="grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#ff6b5e] to-[#c3123f] text-white">
+        <div className="grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#d9784f] to-[#a8461f] text-[#f5efe6]">
           <Icon name="heart" className={big ? "size-1/3" : "size-6"} />
         </div>
       ),

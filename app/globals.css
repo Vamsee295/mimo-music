@@ -408,29 +408,15 @@ a {
   transform-origin: center;
 }
 
-/* Party: rings spreading out like sound, and covers slowly circling them */
-.party-ring {
-  animation: party-ring 4.5s cubic-bezier(0.2, 0.6, 0.4, 1) infinite backwards;
+/* Party: the radar's beam, a wedge of light going round (turning one ready-made picture: nothing is redrawn) */
+.radar-sweep {
+  background: conic-gradient(transparent 62%, color-mix(in srgb, var(--ink) 10%, transparent) 75%, color-mix(in srgb, var(--ink) 58%, transparent));
+  animation: radar 2.8s linear infinite;
+  will-change: transform;
 }
-@keyframes party-ring {
-  from {
-    opacity: 0.55;
-    transform: scale(0.36);
-  }
+@keyframes radar {
   to {
-    opacity: 0;
-    transform: scale(1);
-  }
-}
-.party-orbit {
-  animation: party-orbit 48s linear infinite;
-}
-.party-orbit > * > * {
-  animation: party-orbit 48s linear infinite reverse; /* the covers stay upright */
-}
-@keyframes party-orbit {
-  to {
-    rotate: 360deg;
+    transform: rotate(1turn);
   }
 }
 
@@ -506,8 +492,9 @@ a {
 
 /* the launch screen is exempt here too: it always plays (owner's choice). So is Replay's time bar: it's the story's
    clock (the next slide comes when it's full), and without it the story looked stuck on its first slide */
-/* The tab bar is exempt too (owner's choice): its highlight slides from tab to tab. Android's own setting still stops it */
-.reduce-motion *:not(.splash, .splash *, .story-bar, .tab-bar *, .pull-spin),
+/* The tab bar is exempt too (owner's choice): its highlight slides from tab to tab. So does the party's
+   radar: standing still it would look broken. Android's own setting still stops both */
+.reduce-motion *:not(.splash, .splash *, .story-bar, .tab-bar *, .pull-spin, .radar-sweep),
 .reduce-motion *:not(.splash *)::before {
   animation-duration: 1ms !important;
   animation-iteration-count: 1 !important; /* a loop at 1ms would flicker */

@@ -1,11 +1,11 @@
 "use client";
-// A picture you can change: tap the camera on its corner, choose a photo from the gallery, and that's it.
+// A picture you can change: tap the camera on its corner (or anywhere on it: `whole`), choose a photo from the gallery.
 import { useState, type ReactNode } from "react";
 import { squarePicture } from "@/lib/picture";
 import { Icon } from "./Icon";
 import { toast } from "./Swipe";
 
-export function PhotoPick({ label, size, onPick, className = "", children }: { label: string; size: number; onPick: (url: string) => void; className?: string; children: ReactNode }) {
+export function PhotoPick({ label, size, onPick, whole = false, className = "", children }: { label: string; size: number; onPick: (url: string) => void; whole?: boolean; className?: string; children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const choose = async (file?: File) => {
     if (!file) return;
@@ -17,11 +17,14 @@ export function PhotoPick({ label, size, onPick, className = "", children }: { l
     }
     setBusy(false);
   };
+  const badge = "absolute bottom-0 right-0 grid size-11 place-items-center rounded-full bg-white text-black shadow-[0_4px_16px_rgb(0_0_0/0.35)]";
+  const focus = "cursor-pointer transition focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink";
+  const camera = <Icon name="camera" className="size-[22px]" />;
   return (
-    <div className={`relative ${className}`}>
+    <div className={`relative ${whole ? "transition-transform duration-150 has-[label:active]:scale-95" : ""} ${className}`}>
       {children}
-      <label className={`absolute bottom-0 right-0 grid size-11 cursor-pointer place-items-center rounded-full bg-white text-black shadow-[0_4px_16px_rgb(0_0_0/0.35)] transition active:scale-90 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ink ${busy ? "animate-pulse" : ""}`}>
-        <Icon name="camera" className="size-[22px]" />
+      <label className={`${whole ? "absolute inset-0 rounded-full" : `${badge} active:scale-90`} ${focus} ${busy ? "animate-pulse" : ""}`}>
+        {whole ? <span className={badge}>{camera}</span> : camera}
         <span className="sr-only">{label}</span>
         <input
           type="file"

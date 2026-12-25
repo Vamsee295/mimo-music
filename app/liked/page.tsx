@@ -3,12 +3,18 @@ import Link from "next/link";
 import { useLibrary } from "@/lib/library";
 import { TrackList } from "@/components/TrackRow";
 import { useSongTools } from "@/components/SongTools";
+import type { RGB } from "@/lib/artColor";
 import { Icon } from "@/components/Icon";
 import { CoverHero, PlayShuffle } from "@/components/ui";
+
+// burnt orange on paper, Mimo's first colours: the page itself is orange in the dark theme, cream paper in the light one
+const RUST: RGB = [200, 96, 58];
+const PAPER: RGB = [222, 176, 112];
 
 /** Every song you ♥ — newest first, like Spotify's Liked Songs / Apple's Favourite Songs. */
 export default function LikedPage() {
   const liked = useLibrary((s) => s.liked);
+  const dark = useLibrary((s) => s.settings.theme) === "dark";
   const toggleLike = useLibrary((s) => s.toggleLike);
   const songs = useSongTools(liked);
   const minutes = Math.round(liked.reduce((n, t) => n + t.duration, 0) / 60);
@@ -16,9 +22,9 @@ export default function LikedPage() {
   return (
     <>
       <CoverHero
-        art={liked[0]?.art}
+        color={dark ? RUST : PAPER}
         cover={
-          <div className="cover grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#ff6b5e] to-[#c3123f] text-white">
+          <div className="cover grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#d9784f] to-[#a8461f] text-[#f5efe6]">
             <Icon name="heart" className="size-28" />
           </div>
         }
