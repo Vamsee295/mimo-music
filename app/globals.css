@@ -11,6 +11,7 @@
   --card: #f2f2f4;
   --card-2: #e3e3e8; /* selected pill, pressed surface */
   --ink: #111;
+  --danger: #c4122a;
   --note: #1f7a35; /* success text */
   --line: rgb(0 0 0 / 0.1);
   color-scheme: light;
@@ -24,6 +25,7 @@ html[data-theme="dark"] {
   --card: #1c1c1e;
   --card-2: #2f2f31;
   --ink: #fff;
+  --danger: #ff8a8a;
   --note: #30d158;
   --line: rgb(255 255 255 / 0.1);
   --accent: #fff; /* buttons, sliders, what's playing: the page's own black or white, the artwork brings the colour */
@@ -46,6 +48,7 @@ html[data-theme="dark"] {
   --color-card: var(--card);
   --color-card-2: var(--card-2);
   --color-ink: var(--ink);
+  --color-danger: var(--danger);
   --color-note: var(--note);
   --color-line: var(--line);
   --color-accent: var(--accent);

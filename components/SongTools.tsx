@@ -29,7 +29,7 @@ export function useSongTools(tracks: Track[]) {
             enterKeyHint="search"
             placeholder="Find a song here"
             aria-label="Find a song in this list"
-            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/45"
+            className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/62"
           />
           <button onClick={close} aria-label="Close search" className="grid size-9 shrink-0 place-items-center text-ink/60">
             <Icon name="close" className="size-4" />

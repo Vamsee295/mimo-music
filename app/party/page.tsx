@@ -56,8 +56,8 @@ export default function PartyPage() {
       <div className="mx-auto max-w-xl">
         <PageTint color={VIOLET} />
         <PageHeader title="Listen Together" />
-        {p.status === "connecting" && tried === "start" && <p className="text-[14px] text-ink/50 mb-4">Connecting…</p>}
-        {p.status === "connecting" && !tried && <p className="text-[14px] text-ink/50 mb-4">Rejoining your party {p.code}…</p>}
+        {p.status === "connecting" && tried === "start" && <p className="text-[14px] text-ink/62 mb-4">Connecting…</p>}
+        {p.status === "connecting" && !tried && <p className="text-[14px] text-ink/62 mb-4">Rejoining your party {p.code}…</p>}
         {failed && tried !== "join" && <p className="mb-5 rounded-2xl bg-red-600 px-4 py-3 text-[15px] font-medium text-white">{p.error}</p>}
 
         <section className="mb-9 text-center">
@@ -66,10 +66,10 @@ export default function PartyPage() {
           <p className="mx-auto mt-2 max-w-sm text-[15px] leading-snug text-ink/75">Friends join with a code. Your songs play on their phones in sync, and they can send you requests to approve.</p>
           <label className="mt-6 flex h-[52px] items-center gap-3 rounded-full bg-ink/10 px-5 text-left text-[16px]">
             <span className="shrink-0 text-ink/65">Your name</span>
-            <input value={name} onChange={(e) => useLibrary.getState().setName(e.target.value.slice(0, 40))} placeholder="Guest" className="min-w-0 flex-1 bg-transparent text-right font-semibold outline-none placeholder:text-ink/40" />
+            <input value={name} onChange={(e) => useLibrary.getState().setName(e.target.value.slice(0, 40))} placeholder="Guest" className="min-w-0 flex-1 bg-transparent text-right font-semibold outline-none placeholder:text-ink/62" />
           </label>
-          <div className="mt-3 flex h-[52px] items-center gap-3 rounded-full bg-ink/10 pl-5 pr-1.5 text-[16px]">
-            <span className="flex-1 text-left text-ink/65">Room for</span>
+          <div className="mt-3 flex h-[52px] items-center gap-2 rounded-full bg-ink/10 pl-5 pr-1.5 text-[16px]">
+            <span className="flex-1 whitespace-nowrap text-left text-ink/65">Room for</span>
             <button aria-label="Fewer people" disabled={size <= 2} onClick={() => setSize((n) => Math.max(2, n - 1))} className="grid size-10 place-items-center rounded-full bg-ink/10 text-[20px] disabled:opacity-35">−</button>
             <span role="status" className="w-20 text-center font-semibold tabular-nums">{size} people</span>
             <button aria-label="More people" disabled={size >= MAX_MEMBERS} onClick={() => setSize((n) => Math.min(MAX_MEMBERS, n + 1))} className="grid size-10 place-items-center rounded-full bg-ink/10 text-[20px] disabled:opacity-35">+</button>
@@ -203,7 +203,7 @@ export default function PartyPage() {
                   <img src={r.track.art.replace("600x600", "100x100")} alt="" className="size-11 shrink-0 rounded-lg border border-[var(--line)] object-cover" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">{r.track.title}</span>
-                    <span className="block truncate text-xs text-ink/50">
+                    <span className="block truncate text-xs text-ink/62">
                       {r.track.artist} · from {r.name}
                     </span>
                   </span>
@@ -217,7 +217,7 @@ export default function PartyPage() {
               ))}
             </ul>
           ) : (
-            <p className="text-[14px] text-ink/50 px-1">No requests yet. Friends send them from this page or any song&apos;s ⋯ menu.</p>
+            <p className="text-[14px] text-ink/62 px-1">No requests yet. Friends send them from this page or any song&apos;s ⋯ menu.</p>
           )}
         </section>
       )}
@@ -233,14 +233,14 @@ export default function PartyPage() {
               {sent.map(([id, r]) => (
                 <li key={id} className="flex items-center gap-3 px-3 py-2.5">
                   <span className="min-w-0 flex-1 truncate text-[15px]">{r.track.title}</span>
-                  <span className={`font-semibold text-[13px] ${r.status === "approved" ? "text-note" : r.status === "declined" ? "text-ink/40" : "text-accent"}`}>
+                  <span className={`font-semibold text-[13px] ${r.status === "approved" ? "text-note" : r.status === "declined" ? "text-ink/62" : "text-accent"}`}>
                     {r.status === "approved" ? "✓ Added" : r.status === "declined" ? "Declined" : "Waiting"}
                   </span>
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="text-[14px] text-ink/50 px-1">Search above and tap Request, or use ⋯ → Send to party on any song.</p>
+            <p className="text-[14px] text-ink/62 px-1">Search above and tap Request, or use ⋯ → Send to party on any song.</p>
           )}
         </section>
       )}
@@ -262,7 +262,7 @@ export default function PartyPage() {
           ))}
         </ul>
         {!host && (
-          <p className="mt-3 px-1 text-[13px] text-ink/55">
+          <p className="mt-3 px-1 text-[13px] text-ink/62">
             {rules.open ? "Everyone here can control the music." : "The host controls play, pause and skip. Your phone follows along."}
             {p.rtt !== null && ` In sync · ${Math.round(p.rtt)} ms round trip.`}
           </p>
@@ -276,7 +276,7 @@ export default function PartyPage() {
             {p.log.slice(0, 12).map((e, i) => (
               <li key={`${e.at}:${i}`} className="flex gap-3">
                 <span className="min-w-0 flex-1">{e.text}</span>
-                <time className="shrink-0 tabular-nums text-ink/50">{new Date(e.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
+                <time className="shrink-0 tabular-nums text-ink/62">{new Date(e.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</time>
               </li>
             ))}
           </ul>

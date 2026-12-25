@@ -37,12 +37,12 @@ export function GoogleButton({ onDone, className = "" }: { onDone?: () => void; 
     <button
       onClick={go}
       disabled={busy}
-      className={`tap flex h-[52px] items-center justify-center gap-3 rounded-full border border-black/10 bg-white px-6 text-[16px] font-semibold text-[#1f1f1f] disabled:opacity-60 ${className}`}
+      className={`tap flex h-[52px] items-center justify-center gap-3 whitespace-nowrap rounded-full border border-black/10 bg-white px-4 text-[16px] font-semibold text-[#1f1f1f] disabled:opacity-60 ${className}`}
     >
       <G />
       {busy ? "Signing in…" : "Continue with Google"}
     </button>
-    <p role="status" className="text-center text-[13px] font-medium text-red-400 not-empty:mt-2">{problem}</p>
+    <p role="status" className="text-center text-[13px] font-medium text-danger not-empty:mt-2">{problem}</p>
     </>
   );
 }

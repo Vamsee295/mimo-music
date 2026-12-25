@@ -16,9 +16,10 @@ export function PageTransition({ children }: { children: ReactNode }) {
   useEffect(() => {
     started = true;
   }, []);
-  // new album/artist/playlist or Library tab = new page; typing in Search (?q=) is not
+  // new album/artist/playlist or Library tab = new page; typing in Search (?q=) is not.
+  // scroll-mt: Next scrolls to a new page's first element, which hid the space above it and part of the title
   return (
-    <div key={`${path}|${q.get("id") ?? ""}|${q.get("tab") ?? ""}`} className={started && (q.get("tab") || !TABS.includes(path)) ? "page-in" : undefined}>
+    <div key={`${path}|${q.get("id") ?? ""}|${q.get("tab") ?? ""}`} className={`[&>*]:scroll-mt-40 ${started && (q.get("tab") || !TABS.includes(path)) ? "page-in" : ""}`}>
       {children}
     </div>
   );

@@ -34,7 +34,7 @@ export default function AlbumPage() {
           </>
         }
         sub={
-          <Link prefetch={false} href={`/artist?id=${album.artistId}`} className="mt-1 inline-block text-[18px] text-ink/80 hover:underline">
+          <Link prefetch={false} href={`/artist?id=${album.artistId}`} className="tap mt-1 inline-block text-[18px] text-ink/80 hover:underline">
             {album.artist}
           </Link>
         }
@@ -49,7 +49,7 @@ export default function AlbumPage() {
 
       {songs.tools}
       {songs.none || <TrackList tracks={songs.shown} album />}
-      <p className="mb-12 mt-5 tabular-nums text-xs leading-relaxed text-ink/50">
+      <p className="mb-12 mt-5 tabular-nums text-xs leading-relaxed text-ink/62">
         {album.copyright}
       </p>
 

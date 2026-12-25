@@ -9,7 +9,7 @@ export default function PrivacyPage() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Privacy Policy" />
-      <p className="mb-8 text-[14px] text-ink/55">Last updated 25 December 2026</p>
+      <p className="mb-8 text-[14px] text-ink/62">Last updated 25 December 2026</p>
 
       <Part title="On your device">
         <p>Your likes, playlists, history, listening time and settings are stored on your device. If you don&apos;t sign in, they stay there. Mimo has no ads and no tracking.</p>

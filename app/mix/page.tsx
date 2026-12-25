@@ -19,7 +19,7 @@ export default function MixPage() {
   const { data, error } = useData(theme || dz ? `mix:${id}` : null, async () => (theme ? { title: theme.title.join(" "), art: "", desc: "", tracks: await loadTheme(id) } : getPlaylist(dz, explicit)));
   const songs = useSongTools(data?.tracks ?? []);
 
-  if (!theme && !dz) return <p className="text-ink/50">Playlist not found.</p>;
+  if (!theme && !dz) return <p className="text-ink/62">Playlist not found.</p>;
   if (error && !theme) return <ErrorNote />;
   const tracks = data?.tracks ?? [];
   const minutes = Math.round(tracks.reduce((n, t) => n + t.duration, 0) / 60);

@@ -66,11 +66,11 @@ export default function AccountPage() {
           onChange={(e) => lib.setName(e.target.value.slice(0, 40))}
           placeholder="Your name"
           aria-label="Your name"
-          className="w-full max-w-xs rounded-lg bg-transparent text-center text-2xl font-bold outline-none placeholder:text-ink/30 focus:bg-ink/5"
+          className="w-full max-w-xs rounded-lg bg-transparent py-1.5 text-center text-2xl font-bold outline-none placeholder:text-ink/30 focus:bg-ink/5"
         />
         {user && canSignIn ? (
           <>
-            <p className="-mt-2 text-[15px] text-ink/55">{user.email}</p>
+            <p className="-mt-2 text-[15px] text-ink/62">{user.email}</p>
             <p className="flex items-center gap-2 rounded-full bg-card px-4 py-2 text-[14px] font-medium">
               <Icon name="check" className="size-4" /> Full songs are on
             </p>
@@ -79,16 +79,16 @@ export default function AccountPage() {
           canSignIn && (
             <div className="w-full max-w-xs">
               <GoogleButton className="w-full" />
-              <p className="mt-3 text-[14px] text-ink/55">Your songs, history and Replay stay with your account, on any phone.</p>
+              <p className="mt-3 text-[14px] text-ink/62">Your songs, history and Replay stay with your account, on any phone.</p>
             </div>
           )
         )}
         {user && canSignIn ? (
-          <button onClick={() => sync()} className="tap -my-1 px-3 py-1 text-[13px] text-ink/50">
+          <button onClick={() => sync()} className="tap -my-1 px-3 py-1 text-[13px] text-ink/62">
             {cloud.status === "saving" ? "Saving to your account…" : cloud.status === "waiting" ? "Will save when you're online. Tap to try now" : "Saved to your account"}
           </button>
         ) : (
-          <p className="text-[13px] text-ink/50">Your library is only on this phone.</p>
+          <p className="text-[13px] text-ink/62">Your library is only on this phone.</p>
         )}
       </div>
 
@@ -96,24 +96,24 @@ export default function AccountPage() {
         {stats.map(([label, n]) => (
           <div key={label} className="rounded-2xl bg-card p-4 text-center">
             <p className="font-bold tracking-tight text-[28px]">{n}</p>
-            <p className="font-semibold text-[13px] text-ink/55">{label}</p>
+            <p className="font-semibold text-[13px] text-ink/62">{label}</p>
           </div>
         ))}
       </div>
 
       <ListeningTime listening={lib.listening} />
 
-      <p className="text-[13px] text-ink/50 mb-1.5">On repeat</p>
+      <p className="text-[13px] text-ink/62 mb-1.5">On repeat</p>
       <h2 className="font-bold tracking-tight mb-4 text-[24px]">Your Top Artists</h2>
       {top.length ? (
         <ol className="mb-8 space-y-2">
           {top.map(({ name: artist, n }, i) => (
             <li key={artist} className="flex items-center gap-3">
-              <span className="w-5 text-right text-sm text-ink/40">{i + 1}</span>
+              <span className="w-5 text-right text-sm text-ink/62">{i + 1}</span>
               <div className="flex-1">
                 <div className="flex justify-between text-sm">
                   <span>{artist}</span>
-                  <span className="text-ink/40">{n} plays</span>
+                  <span className="text-ink/62">{n} plays</span>
                 </div>
                 <div className="mt-1 h-3 overflow-hidden rounded-full border border-[var(--line)]">
                   <div className="h-full rounded-full bg-[var(--accent)]" style={{ width: `${(n / max) * 100}%` }} />
@@ -123,14 +123,14 @@ export default function AccountPage() {
           ))}
         </ol>
       ) : (
-        <p className="mb-8 text-ink/40">Play some music to see your top artists.</p>
+        <p className="mb-8 text-ink/62">Play some music to see your top artists.</p>
       )}
 
       <div className="divide-y divide-ink/15 overflow-hidden rounded-2xl bg-card">
         <Link prefetch={false} href="/replay" className="flex items-center justify-between px-4 py-3 hover:bg-ink/5">
           <span>
             Replay
-            <span className="block text-xs text-ink/45">Your top songs and artists by week, month and year</span>
+            <span className="block text-xs text-ink/62">Your top songs and artists by week, month and year</span>
           </span>
           <Icon name="right" className="size-5 text-ink/30" />
         </Link>
@@ -140,14 +140,14 @@ export default function AccountPage() {
         <button onClick={exportLibrary} className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-ink/5">
           <span>
             Back up my library
-            <span className="block text-xs text-ink/45">Saves a file with your songs, playlists and stats</span>
+            <span className="block text-xs text-ink/62">Saves a file with your songs, playlists and stats</span>
           </span>
           <Icon name="right" className="size-5 text-ink/30" />
         </button>
         <button onClick={() => fileInput.current?.click()} className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-ink/5">
           <span>
             Restore from a backup
-            <span className="block text-xs text-ink/45">New phone, reinstall or cleared storage</span>
+            <span className="block text-xs text-ink/62">New phone, reinstall or cleared storage</span>
           </span>
           <Icon name="upload" className="size-5 text-ink/30" />
         </button>
@@ -158,7 +158,7 @@ export default function AccountPage() {
           >
             <span>
               Sign out
-              <span className="block text-xs text-ink/45">Mimo is empty for the next person until you sign in again</span>
+              <span className="block text-xs text-ink/62">Mimo is empty for the next person until you sign in again</span>
             </span>
             <Icon name="right" className="size-5 text-ink/30" />
           </button>
@@ -205,7 +205,7 @@ function ListeningTime({ listening }: { listening: Record<string, MonthStats> })
 
   return (
     <section className="mb-10">
-      <p className="text-[13px] text-ink/50 mb-1.5">Listening time</p>
+      <p className="text-[13px] text-ink/62 mb-1.5">Listening time</p>
       <div className="relative overflow-hidden rounded-2xl bg-card p-5 md:p-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
@@ -220,21 +220,21 @@ function ListeningTime({ listening }: { listening: Record<string, MonthStats> })
               )}
             </p>
           </div>
-          <p className="text-[14px] text-ink/50 text-right">resets {resetOn} ↺</p>
+          <p className="text-[14px] text-ink/62 text-right">resets {resetOn} ↺</p>
         </div>
 
         {tops.length > 0 && (
           <ol className="mt-5 grid gap-2 sm:grid-cols-3">
             {tops.map(([artist, s], i) => (
               <li key={artist} className="rounded-xl border border-ink/20 px-3 py-2">
-                <span className="text-[13px] text-ink/50">#{i + 1}</span>
+                <span className="text-[13px] text-ink/62">#{i + 1}</span>
                 <span className="block truncate font-semibold">{artist}</span>
-                <span className="tabular-nums text-xs text-ink/55">{dur(s)}</span>
+                <span className="tabular-nums text-xs text-ink/62">{dur(s)}</span>
               </li>
             ))}
           </ol>
         )}
-        {!secs && <p className="text-[14px] text-ink/50 mt-4">Press play: every minute you listen counts here.</p>}
+        {!secs && <p className="text-[14px] text-ink/62 mt-4">Press play: every minute you listen counts here.</p>}
       </div>
 
       {months.length > 0 && (

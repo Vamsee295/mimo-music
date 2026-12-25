@@ -8,7 +8,7 @@ export default function TermsPage() {
   return (
     <div className="max-w-2xl">
       <PageHeader title="Terms of Use" />
-      <p className="mb-8 text-[14px] text-ink/55">Last updated 25 December 2026</p>
+      <p className="mb-8 text-[14px] text-ink/62">Last updated 25 December 2026</p>
 
       <Part title="What Mimo is">
         <p>Mimo is a free, personal music project. It isn&apos;t made by, or connected to, Google, YouTube, Apple, Deezer or Spotify.</p>

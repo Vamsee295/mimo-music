@@ -228,7 +228,7 @@ export function Segments<T extends string>({ value, options, onChange, label }: 
     <div role="radiogroup" aria-label={label} className="relative grid h-10 w-full auto-cols-fr grid-flow-col rounded-full bg-ink/10 p-[3px]">
       <span aria-hidden className="absolute inset-y-[3px] left-[3px] rounded-full bg-ink/25 transition-transform duration-300 ease-[cubic-bezier(0.3,1.2,0.4,1)]" style={{ width: `calc((100% - 6px) / ${options.length})`, transform: `translateX(${at * 100}%)` }} />
       {options.map(([v, text]) => (
-        <button key={v} role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`relative truncate px-1 text-[14px] font-medium transition-colors ${value === v ? "text-ink" : "text-ink/60"}`}>
+        <button key={v} role="radio" aria-checked={value === v} onClick={() => onChange(v)} className={`relative truncate px-1 text-[14px] font-medium transition-colors ${value === v ? "text-ink" : "text-ink/75"}`}>
           {text}
         </button>
       ))}

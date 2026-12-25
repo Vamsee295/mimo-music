@@ -75,10 +75,10 @@ export default function SearchPage() {
               e.currentTarget.blur(); // hide the phone keyboard to show results
             }
           }}
-          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink/40"
+          className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-ink/62"
         />
         {q && (
-          <button onClick={() => setQ("")} aria-label="Clear search" className="tap tap-lg text-ink/50">
+          <button onClick={() => setQ("")} aria-label="Clear search" className="tap tap-lg text-ink/62">
             <Icon name="close" className="size-4" />
           </button>
         )}
@@ -131,7 +131,7 @@ export default function SearchPage() {
       {debounced && filter === "playlists" && <Found state={lists} what="playlists" q={debounced}>{(l) => <PlaylistRows lists={l} />}</Found>}
       {debounced && catalogue && res.loading && <Skeleton className="h-96 w-full" />}
       {catalogue && res.error && <ErrorNote />}
-      {catalogue && res.data && !res.data.songs.length && !res.data.albums.length && <p className="text-ink/50">No results for “{debounced}”.</p>}
+      {catalogue && res.data && !res.data.songs.length && !res.data.albums.length && <p className="text-ink/62">No results for “{debounced}”.</p>}
 
       {res.data && (
         <>
@@ -148,7 +148,7 @@ export default function SearchPage() {
                     className="flex w-28 shrink-0 snap-start flex-col items-center gap-2 text-center">
                     <ArtistAvatar name={a.name} className="size-24 bg-gradient-to-br from-ink/20 to-ink/5" textClass="text-3xl font-bold" />
                     <span className="w-full truncate text-[13px]">{a.name}</span>
-                    <span className="-mt-2 w-full truncate text-[11px] text-ink/40">{a.genre}</span>
+                    <span className="-mt-2 w-full truncate text-[11px] text-ink/62">{a.genre}</span>
                   </Link>
                 ))}
               </Shelf>
@@ -156,7 +156,7 @@ export default function SearchPage() {
           )}
           {(all || filter === "songs") && res.data.songs.length > 0 && (
             <Section title="Songs">
-              <p className="-mt-2 mb-2 text-[13px] text-ink/45">{playNextOnSwipe ? "Swipe a song right to play it next →" : "Swipe a song right to add it to your queue →"}</p>
+              <p className="-mt-2 mb-2 text-[13px] text-ink/62">{playNextOnSwipe ? "Swipe a song right to play it next →" : "Swipe a song right to add it to your queue →"}</p>
               {/* All: the first few, like Spotify; the Songs chip shows every one */}
               <TrackList tracks={all ? res.data.songs.slice(0, 5) : res.data.songs} single onPick={(track) => remember({ kind: "song", track })} />
               {all && res.data.songs.length > 5 && (
@@ -179,7 +179,7 @@ export default function SearchPage() {
                     <ArtistAvatar name={a.name} className="size-14 shrink-0 bg-gradient-to-br from-ink/20 to-ink/5" textClass="text-xl font-bold" />
                     <span className="min-w-0">
                       <span className="block truncate text-[15px]">{a.name}</span>
-                      <span className="block truncate text-[13px] text-ink/50">Artist{a.genre ? ` · ${a.genre}` : ""}</span>
+                      <span className="block truncate text-[13px] text-ink/62">Artist{a.genre ? ` · ${a.genre}` : ""}</span>
                     </span>
                   </Link>
                 </li>
@@ -346,16 +346,16 @@ function RecentSearches({ onQuery }: { onQuery: (q: string) => void }) {
                 ) : r.kind === "artist" ? (
                   <ArtistAvatar name={r.name} className="size-12 shrink-0 bg-gradient-to-br from-ink/20 to-ink/5" textClass="text-lg font-bold" />
                 ) : (
-                  <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-ink/5 text-ink/50">
+                  <span className="grid size-12 shrink-0 place-items-center rounded-lg bg-ink/5 text-ink/62">
                     <Icon name="search" className="size-5" />
                   </span>
                 )}
                 <span className="min-w-0">
                   <span className="block truncate text-[15px]">{title}</span>
-                  <span className="block truncate text-[13px] text-ink/50">{sub}</span>
+                  <span className="block truncate text-[13px] text-ink/62">{sub}</span>
                 </span>
               </button>
-              <button onClick={() => removeRecent(key)} aria-label={`Remove ${title} from recent searches`} className="tap tap-lg grid size-10 shrink-0 place-items-center text-ink/45 hover:text-ink">
+              <button onClick={() => removeRecent(key)} aria-label={`Remove ${title} from recent searches`} className="tap tap-lg grid size-10 shrink-0 place-items-center text-ink/62 hover:text-ink">
                 <Icon name="close" className="size-4" />
               </button>
             </div>
@@ -406,7 +406,7 @@ function InLibrary({ q }: { q: string }) {
               <Link prefetch={false} key={p.id} href={`/playlist?id=${p.id}`} className="w-[150px] shrink-0 snap-start md:w-48">
                 <PlaylistCover p={p} />
                 <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{p.name}</span>
-                <span className="block text-[13px] text-ink/55">{p.tracks.length} {p.tracks.length === 1 ? "song" : "songs"}</span>
+                <span className="block text-[13px] text-ink/62">{p.tracks.length} {p.tracks.length === 1 ? "song" : "songs"}</span>
               </Link>
             ))}
           </Shelf>

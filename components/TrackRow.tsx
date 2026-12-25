@@ -101,7 +101,7 @@ export function TrackMenu({ track, onRemove, removeLabel = "Remove from Playlist
                     {downloading ? "Downloading…" : isDownloaded ? "Remove Download" : "Download"}
                   </button>
                 )}
-                {onRemove && <button className={`${item} text-red-500`} onClick={act(onRemove)}><Icon name="trash" className="size-[22px] shrink-0" /> {removeLabel}</button>}
+                {onRemove && <button className={`${item} text-danger`} onClick={act(onRemove)}><Icon name="trash" className="size-[22px] shrink-0" /> {removeLabel}</button>}
                 <div className="mx-5 my-1.5 border-t border-ink/15" />
                 {!guest && <button className={item} onClick={act(() => void startRadio(track))}><Icon name="radio" className="size-[22px] shrink-0" /> Start Radio</button>}
                 <button className={item} onClick={act(() => void shareSong(track))}><Icon name="share" className="size-[22px] shrink-0" /> Share</button>
@@ -178,7 +178,7 @@ export function TrackRow({
       className={`group grid items-center gap-3 [contain-intrinsic-size:auto_60px] [content-visibility:auto] rounded-lg py-1.5 hover:bg-ink/[0.05] md:px-2 ${album ? "grid-cols-[1.5rem_1fr_2.5rem_2rem] md:grid-cols-[2rem_1fr_2rem_3rem_2rem]" : "grid-cols-[1fr_2rem] md:grid-cols-[1fr_2rem_3rem_2rem] lg:grid-cols-[1fr_1fr_2rem_3rem_2rem]"}`}
     >
       {album && (
-        <button onClick={onPlay} aria-label={`Play ${track.title}`} className="grid place-items-center text-sm tabular-nums text-ink/45">
+        <button onClick={onPlay} aria-label={`Play ${track.title}`} className="tap grid place-items-center text-sm tabular-nums text-ink/62">
           {current ? (
             <PlayingBars on={playing} />
           ) : (
@@ -196,16 +196,16 @@ export function TrackRow({
             {track.title}
             {track.explicit && <Explicit />}
           </span>
-          {(!album || track.artist) && <span className="block truncate text-[14px] text-ink/55 md:text-[13px]">{track.artist}</span>}
+          {(!album || track.artist) && <span className="block truncate text-[14px] text-ink/62 md:text-[13px]">{track.artist}</span>}
         </span>
       </button>
       {!album &&
         (track.albumId ? (
-          <Link prefetch={false} href={`/album?id=${track.albumId}`} className="hidden truncate text-[13px] text-ink/50 hover:underline lg:block">
+          <Link prefetch={false} href={`/album?id=${track.albumId}`} className="hidden truncate text-[13px] text-ink/62 hover:underline lg:block">
             {track.album}
           </Link>
         ) : (
-          <span className="hidden truncate text-[13px] text-ink/50 lg:block">{track.album}</span>
+          <span className="hidden truncate text-[13px] text-ink/62 lg:block">{track.album}</span>
         ))}
       {/* phones: Love is in the ⋯ menu; the length only shows on albums (no cover there), so titles get the room */}
       <button
@@ -218,7 +218,7 @@ export function TrackRow({
       >
         <Icon name={liked ? "heart" : "heartOutline"} className="size-[18px]" />
       </button>
-      <span className={`text-right text-[13px] tabular-nums text-ink/55 md:block md:text-xs ${album ? "" : "hidden"}`}>{fmt(track.duration)}</span>
+      <span className={`text-right text-[13px] tabular-nums text-ink/62 md:block md:text-xs ${album ? "" : "hidden"}`}>{fmt(track.duration)}</span>
       <TrackMenu track={track} onRemove={onRemove} removeLabel={removeLabel} />
     </div>
     </Swipe>

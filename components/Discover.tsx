@@ -57,7 +57,7 @@ function Card({ href, cover, title, sub }: { href: string; cover: React.ReactNod
     <Link prefetch={false} href={href} className="w-[150px] shrink-0 snap-start md:w-48">
       {cover}
       <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{title}</span>
-      <span className="block truncate text-[13px] text-ink/55">{sub}</span>
+      <span className="block truncate text-[13px] text-ink/62">{sub}</span>
     </Link>
   );
 }
@@ -99,7 +99,7 @@ export function PlaylistRows({ lists }: { lists: DzPlaylist[] }) {
             <img src={p.art.replace("600x600", "120x120")} alt="" loading="lazy" className="cover size-16 shrink-0 rounded-lg bg-card object-cover" />
             <span className="min-w-0">
               <span className="block truncate text-[16px] font-medium">{p.title}</span>
-              <span className="block truncate text-[14px] text-ink/55">{by(p)}</span>
+              <span className="block truncate text-[14px] text-ink/62">{by(p)}</span>
             </span>
           </Link>
         </li>
@@ -119,7 +119,7 @@ export function VideoShelf({ title, videos }: { title: string; videos?: Video[] 
           <button key={v.id} onClick={() => openVideo(v, videos)} aria-label={`Watch ${v.title}`} className="w-[248px] shrink-0 snap-start text-left md:w-72">
             <img src={v.art} alt="" loading="lazy" decoding="async" className="cover aspect-video w-full rounded-[14px] bg-card object-cover" />
             <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{v.title}</span>
-            <span className="block truncate text-[13px] text-ink/55">{about(v)}</span>
+            <span className="block truncate text-[13px] text-ink/62">{about(v)}</span>
           </button>
         ))}
       </Shelf>
@@ -136,7 +136,7 @@ export function VideoRows({ videos }: { videos: Video[] }) {
             <img src={v.art} alt="" loading="lazy" className="cover aspect-video w-[116px] shrink-0 rounded-lg bg-card object-cover" />
             <span className="min-w-0">
               <span className="line-clamp-2 text-[15px] font-medium leading-snug">{v.title}</span>
-              <span className="block truncate text-[13px] text-ink/55">{about(v)}</span>
+              <span className="block truncate text-[13px] text-ink/62">{about(v)}</span>
             </span>
           </button>
         </li>

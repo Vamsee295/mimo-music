@@ -47,7 +47,7 @@ export default function ArtistPage() {
           <img
             src={dataSaver ? photo.small : photo.large}
             alt=""
-            className="absolute inset-0 -z-10 size-full object-cover object-[50%_25%] [mask-image:linear-gradient(#000_45%,rgb(0_0_0/0.72)_62%,rgb(0_0_0/0.25)_80%,transparent_94%)]"
+            className="absolute inset-0 -z-10 size-full object-cover object-[50%_25%] [mask-image:linear-gradient(#000_45%,rgb(0_0_0/0.72)_62%,rgb(0_0_0/0.25)_80%,transparent_94%)] [.theme-editorial_&]:[mask-image:linear-gradient(#000_34%,rgb(0_0_0/0.35)_54%,rgb(0_0_0/0.14)_66%,transparent_88%)]"
           />
         ) : (
           <ArtistAvatar name={artist.name} className="mb-5 size-36 bg-ink/[0.13] text-ink" textClass="font-bold tracking-tight text-5xl" />
@@ -76,7 +76,7 @@ export default function ArtistPage() {
         <Link prefetch={false} href={`/album?id=${latest.id}`} className="mb-9 flex items-center gap-4 rounded-[22px] bg-ink/[0.09] p-3 md:max-w-xl">
           <img src={latest.art.replace("600x600", "300x300")} alt="" className="cover size-24 shrink-0 rounded-xl object-cover" />
           <span className="min-w-0">
-            <span className="block text-[13px] text-ink/60">Latest release · {latest.year}</span>
+            <span className="block text-[13px] text-ink/70">Latest release · {latest.year}</span>
             <span className="mt-0.5 line-clamp-2 text-[17px] font-semibold leading-snug">{latest.title}</span>
           </span>
           <Icon name="right" className="ml-auto size-5 shrink-0 text-ink/40" />
@@ -127,7 +127,7 @@ function About({ name, fans }: { name: string; fans?: number }) {
           <p className={`text-[15px] leading-relaxed text-ink/80 ${open ? "" : "line-clamp-4"}`}>{bio.extract}</p>
           <span className="font-semibold mt-2 block text-[14px] text-accent">{open ? "Show less" : "Read more"}</span>
         </button>
-        <a href={bio.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[13px] text-ink/50 underline-offset-2 hover:underline">
+        <a href={bio.url} target="_blank" rel="noreferrer" className="mt-3 inline-block text-[13px] text-ink/62 underline-offset-2 hover:underline">
           From Wikipedia ↗
         </a>
         {!!fans && (

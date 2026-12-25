@@ -23,7 +23,7 @@ const TABS = [
   ["artists", "Artists"],
 ] as const;
 
-const Empty = ({ children }: { children: React.ReactNode }) => <p className="py-16 text-center text-ink/40">{children}</p>;
+const Empty = ({ children }: { children: React.ReactNode }) => <p className="py-16 text-center text-ink/62">{children}</p>;
 
 export default function LibraryPage() {
   const raw = useSearchParams().get("tab") ?? "library";
@@ -80,7 +80,7 @@ export default function LibraryPage() {
           <>
             <div className="mb-4 flex items-center gap-3">
               <PlayShuffle tracks={lib.downloads} />
-              <span className="tabular-nums text-xs text-ink/50">{lib.downloads.length} songs · play with no internet</span>
+              <span className="tabular-nums text-xs text-ink/62">{lib.downloads.length} songs · play with no internet</span>
             </div>
             <TrackList tracks={lib.downloads} onRemove={(i) => removeDownload(lib.downloads[i])} removeLabel="Remove Download" />
           </>

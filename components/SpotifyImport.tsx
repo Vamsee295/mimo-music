@@ -40,7 +40,7 @@ export function SpotifyImport({ onClose }: { onClose: () => void }) {
       <div className="w-full max-w-md rounded-2xl bg-card p-5" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Import a Spotify playlist">
         <div className="mb-3 flex items-start justify-between gap-3">
           <div>
-            <p className="text-[13px] text-ink/50">From Spotify</p>
+            <p className="text-[13px] text-ink/62">From Spotify</p>
             <h2 className="font-bold tracking-tight text-[20px]">
               Import playlist
             </h2>

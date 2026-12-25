@@ -7,14 +7,11 @@ import type { RGB } from "@/lib/artColor";
 import { Icon } from "@/components/Icon";
 import { CoverHero, PlayShuffle } from "@/components/ui";
 
-// burnt orange on paper, Mimo's first colours: the page itself is orange in the dark theme, cream paper in the light one
-const RUST: RGB = [200, 96, 58];
-const PAPER: RGB = [222, 176, 112];
+const VIOLET: RGB = [128, 84, 240]; // rich on black, lavender on white
 
 /** Every song you ♥ — newest first, like Spotify's Liked Songs / Apple's Favourite Songs. */
 export default function LikedPage() {
   const liked = useLibrary((s) => s.liked);
-  const dark = useLibrary((s) => s.settings.theme) === "dark";
   const toggleLike = useLibrary((s) => s.toggleLike);
   const songs = useSongTools(liked);
   const minutes = Math.round(liked.reduce((n, t) => n + t.duration, 0) / 60);
@@ -22,9 +19,9 @@ export default function LikedPage() {
   return (
     <>
       <CoverHero
-        color={dark ? RUST : PAPER}
+        color={VIOLET}
         cover={
-          <div className="cover grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#d9784f] to-[#a8461f] text-[#f5efe6]">
+          <div className="cover grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#a78bfa] to-[#5b2fd0] text-white">
             <Icon name="heart" className="size-28" />
           </div>
         }
@@ -41,7 +38,7 @@ export default function LikedPage() {
         </>
       ) : (
         <div className="py-16 text-center">
-          <p className="text-[14px] text-ink/50 mb-4">Tap ⋯ → Love on any song and it lands here.</p>
+          <p className="text-[14px] text-ink/62 mb-4">Tap ⋯ → Love on any song and it lands here.</p>
           <Link prefetch={false} href="/" className="font-semibold text-accent underline underline-offset-4">
             Find something to love →
           </Link>

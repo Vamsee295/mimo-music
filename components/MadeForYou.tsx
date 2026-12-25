@@ -90,7 +90,7 @@ export function MadeForYou() {
                 </span>
               </div>
               <p className="mt-2 truncate text-[14px] font-medium leading-tight">{m.title}</p>
-              <p className="truncate text-[13px] text-ink/55">{m.sub}</p>
+              <p className="truncate text-[13px] text-ink/62">{m.sub}</p>
           </button>
         ))}
       </Shelf>

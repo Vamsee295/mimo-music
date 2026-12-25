@@ -35,7 +35,7 @@ const COUNTRIES = [
 function Group({ title, id, children }: { title?: string; id?: string; children: ReactNode }) {
   return (
     <section id={id} className="mb-8 scroll-mt-6">
-      {title && <h2 className="mb-2 px-4 text-[14px] font-medium text-ink/55">{title}</h2>}
+      {title && <h2 className="mb-2 px-4 text-[14px] font-medium text-ink/62">{title}</h2>}
       <div className="rows overflow-hidden rounded-[22px] bg-card [--inset:3.25rem]">{children}</div>
     </section>
   );
@@ -48,7 +48,7 @@ function Row({ icon, label, hint, below, children }: { icon?: IconName; label: s
       {icon && <Icon name={icon} className="size-[22px] shrink-0 text-ink/85" />}
       <div className="min-w-0 flex-1">
         <p className="text-[16px] leading-snug">{label}</p>
-        {hint && <p className="mt-0.5 text-[13px] leading-snug text-ink/50">{hint}</p>}
+        {hint && <p className="mt-0.5 text-[13px] leading-snug text-ink/62">{hint}</p>}
       </div>
       {below ? <div className="w-full pb-1">{children}</div> : children}
     </div>
@@ -117,7 +117,7 @@ export default function SettingsPage() {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search settings"
           aria-label="Search settings"
-          className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/40"
+          className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/62"
         />
       </label>
       {!needle && (
@@ -126,7 +126,7 @@ export default function SettingsPage() {
             <Avatar name={name} />
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[18px] font-semibold">{name || "Your account"}</span>
-              <span className="block text-[13px] text-ink/50">Listening time, top songs, backup</span>
+              <span className="block text-[13px] text-ink/62">Listening time, top songs, backup</span>
             </span>
             <Icon name="right" className="size-5 shrink-0 text-ink/35" />
           </Link>
@@ -152,7 +152,7 @@ export default function SettingsPage() {
             ),
         )
       ) : (
-        <p className="py-10 text-center text-ink/45">No setting matches “{q}”.</p>
+        <p className="py-10 text-center text-ink/62">No setting matches “{q}”.</p>
       )}
       {policies && (
         <Group title="Policies">
@@ -211,7 +211,7 @@ const HOME_SECTIONS = [
 
 function SectionBody({ id }: { id: SectionId }) {
   const { settings, setSettings, clearHistory, resetAll } = useLibrary();
-  const danger = "text-[15px] text-red-500";
+  const danger = "tap tap-lg text-[15px] text-danger";
   const native = isNative();
 
   if (id === "youtube")
@@ -224,7 +224,7 @@ function SectionBody({ id }: { id: SectionId }) {
               <Icon name="key" className="size-[22px] shrink-0 text-ink/85" />
               <span className="min-w-0 flex-1">
                 <span className="block text-[16px] leading-snug">Use my own YouTube key</span>
-                <span className="mt-0.5 block text-[13px] leading-snug text-ink/50">Advanced. Your own 100 searches a day, for heavy listening</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-ink/62">Advanced. Your own 100 searches a day, for heavy listening</span>
               </span>
               <Icon name="right" className="size-5 shrink-0 text-ink/35 transition-transform group-open:rotate-90" />
             </summary>
@@ -289,7 +289,7 @@ function SectionBody({ id }: { id: SectionId }) {
             <EqualizerRows />
           </Group>
         ) : (
-          <p className="px-1 text-sm text-ink/45">Loudness levelling and the equalizer are in the Android app (for Your Music and downloads).</p>
+          <p className="px-1 text-sm text-ink/62">Loudness levelling and the equalizer are in the Android app (for Your Music and downloads).</p>
         )}
       </>
     );
@@ -451,7 +451,7 @@ function SectionBody({ id }: { id: SectionId }) {
   return (
     <Group title="About">
       <Row icon="note" label="Mimo" hint="Free music app">
-        <span className="text-sm text-ink/40">v0.3.0</span>
+        <span className="text-sm text-ink/62">v0.3.0</span>
       </Row>
       <Row icon="search" label="Music catalog" hint="Apple iTunes public API · full songs via YouTube or Your Music" />
     </Group>
@@ -481,9 +481,9 @@ function StorageRows() {
     <Group title="On this phone">
       <Row icon="waves" label="Streaming cache" hint="Recently played audio, kept so replays use no data (up to 200 MB)">
         <span className="flex items-center gap-3">
-          <span className="text-sm tabular-nums text-ink/50">{use ? mb(use.cache) : "…"}</span>
+          <span className="text-sm tabular-nums text-ink/62">{use ? mb(use.cache) : "…"}</span>
           <button
-            className="text-[15px] text-red-500"
+            className="text-[15px] text-danger"
             onClick={async () => {
               await clearAudioCache();
               toast("Cache cleared");
@@ -495,7 +495,7 @@ function StorageRows() {
         </span>
       </Row>
       <Row icon="download" label="Songs kept in the app" hint="Downloads and Your Music; remove them from the Library">
-        <span className="text-sm tabular-nums text-ink/50">{use ? mb(use.downloads) : "…"}</span>
+        <span className="text-sm tabular-nums text-ink/62">{use ? mb(use.downloads) : "…"}</span>
       </Row>
     </Group>
   );
@@ -527,7 +527,7 @@ function SaveBar() {
   return (
     <div className="-mt-4 mb-8">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-card px-4 py-3">
-        <p role="status" aria-live="polite" className={`text-sm ${state ? (state.ok ? "text-note" : "text-red-500") : "text-ink/65"}`}>
+        <p role="status" aria-live="polite" className={`text-sm ${state ? (state.ok ? "text-note" : "text-danger") : "text-ink/65"}`}>
           {!state && "Changes apply right away — press Save to lock them in."}
           {state?.ok && `✓ Saved at ${state.at} · kept after reload`}
           {state && !state.ok && "Couldn't save — this browser is blocking storage (private window or storage turned off)."}
@@ -591,7 +591,7 @@ function KeySetup() {
 
   return (
     <div className="space-y-4 px-4 py-4">
-      <div className={`flex items-center gap-2 text-sm font-medium ${active ? "text-note" : canSignIn ? "text-ink/60" : "text-red-500"}`}>
+      <div className={`flex items-center gap-2 text-sm font-medium ${active ? "text-note" : canSignIn ? "text-ink/60" : "text-danger"}`}>
         <span className={`size-2 rounded-full ${active ? "bg-note" : canSignIn ? "bg-ink/30" : "bg-red-500"}`} />
         {active ? "Key added: songs play in full" : canSignIn ? "No key added. You don't need one when you're signed in" : "No key yet: add one to play songs (downloads still play)"}
       </div>
@@ -651,7 +651,7 @@ function KeySetup() {
             {status.kind === "testing" ? "Testing…" : "Test"}
           </button>
         </div>
-        <p role="status" aria-live="polite" className={`mt-2 text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-red-500" : "text-ink/40"}`}>
+        <p role="status" aria-live="polite" className={`mt-2 text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-danger" : "text-ink/62"}`}>
           {status.text ?? "Free. Stays on this device. About 100 new songs a day; songs you've played before don't count again."}
         </p>
       </div>
@@ -723,7 +723,7 @@ function ListenBrainzSetup() {
           {status.kind === "testing" ? "Testing…" : "Test"}
         </button>
       </div>
-      <p role="status" aria-live="polite" className={`text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-red-500" : "text-ink/40"}`}>
+      <p role="status" aria-live="polite" className={`text-xs ${status.kind === "ok" ? "text-note" : status.kind === "bad" ? "text-danger" : "text-ink/62"}`}>
         {status.text ?? (token ? "Scrobbling is on." : "Off until you add a token. It stays on this device and is never in a backup.")}
       </p>
     </div>
@@ -750,7 +750,7 @@ function SpotifySetup() {
       </ol>
       <SecretField id="spid" label="Client ID" value={id} onChange={(v) => setSettings({ spotifyId: v })} placeholder="32 letters and numbers" />
       <SecretField id="spsecret" label="Client secret" value={secret} onChange={(v) => setSettings({ spotifySecret: v })} placeholder="32 letters and numbers" />
-      <p className="text-xs text-ink/40">Stays on this device and is never in a backup. Spotify may require the developer account to have Premium.</p>
+      <p className="text-xs text-ink/62">Stays on this device and is never in a backup. Spotify may require the developer account to have Premium.</p>
     </div>
   );
 }

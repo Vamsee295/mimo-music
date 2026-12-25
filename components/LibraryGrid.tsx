@@ -80,7 +80,7 @@ export function LibraryGrid() {
         { label: "Shuffle", icon: "shuffle", run: () => play(lib.liked, true) },
       ],
       art: (big) => (
-        <div className="grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#d9784f] to-[#a8461f] text-[#f5efe6]">
+        <div className="grid aspect-square w-full place-items-center rounded-xl bg-gradient-to-br from-[#a78bfa] to-[#5b2fd0] text-white">
           <Icon name="heart" className={big ? "size-1/3" : "size-6"} />
         </div>
       ),
@@ -243,7 +243,7 @@ export function LibraryGrid() {
     },
   });
   const more = (it: Item, cls = "") => (
-    <button onClick={openMenu(it)} aria-label={`More options for ${it.title}`} className={`tap grid size-8 shrink-0 place-items-center rounded-full text-ink/55 hover:bg-ink/[0.07] hover:text-ink ${cls}`}>
+    <button onClick={openMenu(it)} aria-label={`More options for ${it.title}`} className={`tap grid size-8 shrink-0 place-items-center rounded-full text-ink/62 hover:bg-ink/[0.07] hover:text-ink ${cls}`}>
       <Icon name="more" className="size-5" />
     </button>
   );
@@ -301,7 +301,7 @@ export function LibraryGrid() {
       </div>
 
       {!shown.length ? (
-        <p className="py-16 text-center text-ink/40">{needle ? `Nothing in your library matches “${q}”.` : "Nothing here yet."}</p>
+        <p className="py-16 text-center text-ink/62">{needle ? `Nothing in your library matches “${q}”.` : "Nothing here yet."}</p>
       ) : view === "grid" ? (
         <div className="grid grid-cols-2 gap-x-3.5 gap-y-5 sm:grid-cols-3 lg:grid-cols-5 2xl:grid-cols-7">
           {shown.map((it) => (
@@ -311,7 +311,7 @@ export function LibraryGrid() {
                 <div className="flex items-start gap-1 pt-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-[14px] font-semibold leading-tight">{it.title}</p>
-                    <p className="flex items-center gap-1 truncate text-[13px] text-ink/55">
+                    <p className="flex items-center gap-1 truncate text-[13px] text-ink/62">
                       {it.pinned && <Icon name="pin" className="size-3.5 shrink-0 text-accent" />}
                       {it.sub}
                     </p>
@@ -330,7 +330,7 @@ export function LibraryGrid() {
                 <span className="w-12 shrink-0">{it.art(false)}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px] font-medium">{it.title}</span>
-                  <span className="flex items-center gap-1 truncate text-[13px] text-ink/50">
+                  <span className="flex items-center gap-1 truncate text-[13px] text-ink/62">
                     {it.pinned && <Icon name="pin" className="size-3.5 shrink-0 text-accent" />}
                     {it.sub}
                   </span>
@@ -365,7 +365,7 @@ function ItemMenu({ it, x, y, onClose }: { it: Item; x: number; y: number; onClo
           <span className="w-11 shrink-0 md:w-9">{it.art(false)}</span>
           <span className="min-w-0">
             <span className="block truncate font-semibold">{it.title}</span>
-            <span className="block truncate text-[13px] text-ink/50">{it.sub}</span>
+            <span className="block truncate text-[13px] text-ink/62">{it.sub}</span>
           </span>
         </div>
         {it.acts.map((a) => (
@@ -373,7 +373,7 @@ function ItemMenu({ it, x, y, onClose }: { it: Item; x: number; y: number; onClo
             key={a.label}
             role="menuitem"
             onClick={() => (onClose(), a.run())}
-            className={`flex w-full items-center gap-3.5 px-5 py-2.5 text-left hover:bg-ink/10 active:bg-ink/10 ${a.danger ? "text-red-500" : ""}`}
+            className={`flex w-full items-center gap-3.5 px-5 py-2.5 text-left hover:bg-ink/10 active:bg-ink/10 ${a.danger ? "text-danger" : ""}`}
           >
             <Icon name={a.icon} className="size-[22px] shrink-0" />
             {a.label}

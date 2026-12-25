@@ -74,7 +74,7 @@ function SongRow({
             <span className="block truncate text-[15px] font-medium">
               {t.title}
             </span>
-            <span className="block truncate text-xs text-ink/50">
+            <span className="block truncate text-xs text-ink/62">
               {t.artist}
             </span>
           </span>
@@ -157,7 +157,7 @@ export function PartyAddSongs({ host }: { host: boolean }) {
           onChange={(e) => setQ(e.target.value)}
           placeholder="Search any song"
           aria-label="Search songs to add"
-          className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/40"
+          className="min-w-0 flex-1 bg-transparent text-[16px] outline-none placeholder:text-ink/62"
         />
         {q && (
           <button
@@ -169,11 +169,11 @@ export function PartyAddSongs({ host }: { host: boolean }) {
         )}
       </label>
       {!searching && (
-        <p className="mb-2 px-1 text-xs text-ink/45">
+        <p className="mb-2 px-1 text-xs text-ink/62">
           Quick picks from your artists
         </p>
       )}
-      {searching && busy && !found && <p className="text-[14px] text-ink/50 px-1">Searching…</p>}
+      {searching && busy && !found && <p className="text-[14px] text-ink/62 px-1">Searching…</p>}
       {list && list.length > 0 ? (
         <ul className="divide-y divide-ink/10 overflow-hidden rounded-[22px] bg-card">
           {list.map((t) => (
@@ -189,10 +189,10 @@ export function PartyAddSongs({ host }: { host: boolean }) {
       ) : (
         searching &&
         !busy &&
-        found && <p className="text-[14px] text-ink/50 px-1">Nothing found for “{q.trim()}”</p>
+        found && <p className="text-[14px] text-ink/62 px-1">Nothing found for “{q.trim()}”</p>
       )}
       {!host && (
-        <p className="mt-2 px-1 text-xs text-ink/45">
+        <p className="mt-2 px-1 text-xs text-ink/62">
           The host approves requests; approved songs join Up Next.
         </p>
       )}
@@ -215,7 +215,7 @@ export function PartyUpNext({ host }: { host: boolean }) {
           {next.map((t, i) => {
             const row = (
               <div className="flex items-center gap-3 bg-card px-3 py-2">
-                <span className="w-5 shrink-0 text-center tabular-nums text-xs text-ink/40">
+                <span className="w-5 shrink-0 text-center tabular-nums text-xs text-ink/62">
                   {i + 1}
                 </span>
                 <img
@@ -225,7 +225,7 @@ export function PartyUpNext({ host }: { host: boolean }) {
                 />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-[15px]">{t.title}</span>
-                  <span className="block truncate text-xs text-ink/50">
+                  <span className="block truncate text-xs text-ink/62">
                     {t.artist}
                   </span>
                 </span>
@@ -233,7 +233,7 @@ export function PartyUpNext({ host }: { host: boolean }) {
                   <button
                     onClick={() => usePlayer.getState().removeAt(index + 1 + i)}
                     aria-label={`Remove ${t.title}`}
-                    className="grid size-8 place-items-center rounded-full text-ink/45 hover:bg-ink/10"
+                    className="grid size-8 place-items-center rounded-full text-ink/62 hover:bg-ink/10"
                   >
                     <Icon name="close" className="size-4" />
                   </button>
@@ -263,7 +263,7 @@ export function PartyUpNext({ host }: { host: boolean }) {
           })}
         </ol>
       ) : (
-        <p className="text-[14px] text-ink/50 px-1">
+        <p className="text-[14px] text-ink/62 px-1">
           Nothing queued. {host ? "Add songs above." : "Request one above."}
         </p>
       )}

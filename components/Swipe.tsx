@@ -77,7 +77,7 @@ export function Swipe({
       <div
         aria-hidden
         className={`absolute inset-0 flex items-center gap-2 px-5 transition-colors ${sign === 1 ? "justify-start" : "justify-end"} ${
-          active ? (action.tone !== "ink" ? (armed ? "bg-accent text-paper" : "bg-accent/25 text-ink/70") : armed ? "bg-ink/20 text-accent" : "bg-ink/[0.07] text-ink/50") : "opacity-0"
+          active ? (action.tone !== "ink" ? (armed ? "bg-accent text-paper" : "bg-accent/25 text-ink/70") : armed ? "bg-ink/20 text-accent" : "bg-ink/[0.07] text-ink/62") : "opacity-0"
         }`}
       >
         <Icon name={action.icon} className={`size-5 transition-transform ${armed ? "scale-125" : ""}`} />

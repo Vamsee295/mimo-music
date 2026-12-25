@@ -31,7 +31,7 @@ export function Section({ title, href, children }: { title: string; href?: strin
     <section className="mb-10">
       <h2 className="mb-3.5 text-[20px] font-semibold tracking-tight md:text-[24px]">
         {href ? (
-          <Link prefetch={false} href={href} className="group inline-flex items-center gap-1">
+          <Link prefetch={false} href={href} className="tap group inline-flex items-center gap-1">
             {title}
             <Icon name="right" className="size-5 text-ink/50 transition-transform group-hover:translate-x-1" />
           </Link>
@@ -82,7 +82,7 @@ export function AlbumCard({ album }: { album: Album }) {
         </button>
       </div>
       <p className="mt-2 truncate text-[14px] font-medium leading-tight">{album.title}</p>
-      <p className="truncate text-[13px] text-ink/55">{album.artist}</p>
+      <p className="truncate text-[13px] text-ink/62">{album.artist}</p>
     </Link>
   );
 }
@@ -121,7 +121,7 @@ export function SongGrid({ tracks }: { tracks: Track[] }) {
                 {t.title}
                 {t.explicit && <Explicit />}
               </span>
-              <span className="block truncate text-[13px] text-ink/55">{t.artist}</span>
+              <span className="block truncate text-[13px] text-ink/62">{t.artist}</span>
             </span>
           </button>
           <TrackMenu track={t} />
@@ -188,7 +188,7 @@ export function Skeleton({ rows = 1, className = "h-44" }: { rows?: number; clas
   );
 }
 
-export const ErrorNote = () => <p className="text-[14px] text-ink/50">Couldn&apos;t load this. Check your connection and try again.</p>;
+export const ErrorNote = () => <p className="text-[14px] text-ink/62">Couldn&apos;t load this. Check your connection and try again.</p>;
 
 /** Wide card: the cover on the left, its colour all around. */
 function WideAlbumCard({ album }: { album: Album }) {
@@ -218,7 +218,7 @@ function RankAlbumCard({ album, n }: { album: Album; n: number }) {
       <span className="relative w-32">
         <img src={album.art.replace("600x600", "300x300")} alt="" loading="lazy" className="cover aspect-square w-full rounded-xl object-cover shadow-[-8px_0_20px_rgb(0_0_0/0.4)]" />
         <span className="mt-2 block truncate text-[14px] font-medium leading-tight">{album.title}</span>
-        <span className="block truncate text-[13px] text-ink/55">{album.artist}</span>
+        <span className="block truncate text-[13px] text-ink/62">{album.artist}</span>
       </span>
     </Link>
   );
@@ -237,7 +237,7 @@ export function SongShelf({ tracks }: { tracks: Track[] }) {
           <div className="mt-2 flex items-start gap-1">
             <button onClick={() => playList(tracks, i)} tabIndex={-1} className="min-w-0 flex-1 text-left">
               <span className="block truncate text-[14px] font-medium leading-tight">{t.title}</span>
-              <span className="block truncate text-[13px] text-ink/55">{t.artist}</span>
+              <span className="block truncate text-[13px] text-ink/62">{t.artist}</span>
             </button>
             <TrackMenu track={t} />
           </div>

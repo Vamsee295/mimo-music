@@ -26,7 +26,7 @@ export default function PlaylistPage() {
 
   const songs = useSongTools(p?.tracks ?? []);
 
-  if (!p) return <p className="text-ink/50">Playlist not found.</p>;
+  if (!p) return <p className="text-ink/62">Playlist not found.</p>;
   const minutes = Math.round(p.tracks.reduce((n, t) => n + t.duration, 0) / 60);
 
   return (
@@ -100,9 +100,9 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
         <Icon name="search" className="size-5 text-ink/45" />
         <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search for songs" className="w-full bg-transparent text-base outline-none" />
       </label>
-      {res.error && <p className="text-sm text-ink/50">Couldn&apos;t search. Check your connection.</p>}
-      {res.loading && <p className="text-sm text-ink/50">Searching…</p>}
-      {res.data && !res.data.songs.length && <p className="text-sm text-ink/50">No songs found for “{debounced}”.</p>}
+      {res.error && <p className="text-sm text-ink/62">Couldn&apos;t search. Check your connection.</p>}
+      {res.loading && <p className="text-sm text-ink/62">Searching…</p>}
+      {res.data && !res.data.songs.length && <p className="text-sm text-ink/62">No songs found for “{debounced}”.</p>}
       <ul>
         {res.data?.songs.slice(0, 12).map((t) => {
           const added = inList.has(t.id);
@@ -111,7 +111,7 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
               <img src={t.art.replace("600x600", "100x100")} alt="" className="size-11 shrink-0 rounded-lg border border-[var(--line)]" />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[15px] font-medium">{t.title}</span>
-                <span className="block truncate text-[13px] text-ink/50">
+                <span className="block truncate text-[13px] text-ink/62">
                   {t.artist} · {t.album}
                 </span>
               </span>
@@ -121,7 +121,7 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
                   useLibrary.getState().addToPlaylist(p.id, t);
                   toast(`Added to “${p.name}”`);
                 }}
-                className="font-semibold h-9 shrink-0 rounded-full border border-transparent px-4 text-[14px] hover:bg-ink/10 disabled:border-[var(--line)] disabled:text-ink/40 disabled:hover:bg-transparent"
+                className="font-semibold h-9 shrink-0 rounded-full border border-transparent px-4 text-[14px] hover:bg-ink/10 disabled:border-[var(--line)] disabled:text-ink/62 disabled:hover:bg-transparent"
               >
                 {added ? "Added" : "Add"}
               </button>
@@ -201,10 +201,10 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
             />
           </div>
         </div>
-        <p role="status" className="text-[13px] font-medium text-red-400 not-empty:mt-3">{problem}</p>
+        <p role="status" className="text-[13px] font-medium text-danger not-empty:mt-3">{problem}</p>
         <div className="mt-4 flex items-center justify-between gap-3">
           {cover ? (
-            <button type="button" onClick={() => setCover(undefined)} className="text-sm text-ink/55 underline-offset-2 hover:underline">
+            <button type="button" onClick={() => setCover(undefined)} className="tap tap-lg text-sm text-ink/75 underline-offset-2 hover:underline">
               Remove photo
             </button>
           ) : (

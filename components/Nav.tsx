@@ -223,7 +223,7 @@ export function Sidebar() {
     <nav
       aria-label="Sidebar"
       style={{ width: "var(--sb, 240px)" }}
-      className={`relative hidden shrink-0 border-r border-[var(--line)] bg-paper/70 md:block ${dragging ? "select-none" : "transition-[width] duration-200 ease-out"}`}
+      className={`relative z-[1] hidden shrink-0 border-r border-[var(--line)] bg-paper/70 md:block ${dragging ? "select-none" : "transition-[width] duration-200 ease-out"}`}
     >
       <div className={`no-scrollbar flex h-full flex-col gap-0.5 overflow-y-auto overflow-x-hidden pb-4 pt-4 ${collapsed ? "px-3" : "px-4"}`}>
         <div className={`mb-5 flex items-center ${collapsed ? "flex-col gap-3" : "h-9 justify-between pl-1.5"}`}>
@@ -250,7 +250,7 @@ export function Sidebar() {
 
         {main.map(link)}
 
-        {collapsed ? <hr className="mx-2 my-3 border-t border-ink/20" /> : <p className="text-[13px] text-ink/50 mb-1.5 mt-7 px-3">Library</p>}
+        {collapsed ? <hr className="mx-2 my-3 border-t border-ink/20" /> : <p className="text-[13px] text-ink/62 mb-1.5 mt-7 px-3">Library</p>}
         {library.map(link)}
 
         <div className="mt-auto flex flex-col gap-0.5 pt-6">

@@ -1038,7 +1038,7 @@ export function PlayerBar() {
               <div className="min-w-0 flex-1">
                 <button onClick={() => setPanel("full")} className="group block w-full text-center" title="Open Now Playing">
                   <span className="block truncate text-[14px] font-semibold group-hover:underline">{cur.title}</span>
-                  <span className="block truncate text-[13px] text-ink/50">
+                  <span className="block truncate text-[13px] text-ink/62">
                     {cur.artist} — {cur.album}
                   </span>
                 </button>
@@ -1054,7 +1054,7 @@ export function PlayerBar() {
               </button>
             </>
           ) : (
-            <p className="flex-1 text-center text-sm text-ink/40">Pick something to play</p>
+            <p className="flex-1 text-center text-sm text-ink/62">Pick something to play</p>
           )}
         </div>
         <div className="flex items-center gap-3">
@@ -1150,7 +1150,7 @@ function Btn({ label, icon, onClick, on, size = "size-5" }: { label: string; ico
       aria-pressed={on}
       // toggles (shuffle/repeat) show "on" as a filled ink circle — readable with any accent, in any theme
       className={`tap grid place-items-center rounded-full transition active:scale-90 ${
-        on === undefined ? "text-ink/80 hover:text-ink" : on ? "size-8 bg-ink text-paper" : "size-8 text-ink/45 hover:text-ink"
+        on === undefined ? "text-ink/80 hover:text-ink" : on ? "size-8 bg-ink text-paper" : "size-8 text-ink/62 hover:text-ink"
       }`}
     >
       <Icon name={icon} className={size} />
@@ -1191,7 +1191,7 @@ function Scrubber({ sk: raw, thin, apple }: { sk: Seek; thin?: boolean; apple?: 
       </div>
     );
   return (
-    <div className={`flex items-center gap-2 tabular-nums text-ink/50 ${thin ? "text-[10px]" : "text-xs"}`}>
+    <div className={`flex items-center gap-2 tabular-nums text-ink/62 ${thin ? "text-[10px]" : "text-xs"}`}>
       {!thin && <span className="w-9">{fmt(sk.time)}</span>}
       <input
         type="range"
@@ -1339,7 +1339,7 @@ function QueueList() {
         )}
       </div>
       <ol className="no-scrollbar -mx-2 min-h-0 flex-1 overflow-y-auto pb-6 [mask-image:linear-gradient(#000_88%,transparent)]">
-        {played.length > 0 && <li className="font-semibold px-3 pb-1 pt-1 text-[12px] text-ink/40">Played</li>}
+        {played.length > 0 && <li className="font-semibold px-3 pb-1 pt-1 text-[12px] text-ink/62">Played</li>}
         {played.map(({ t, i }) => (
           <li key={`h${i}:${t.id}`}>
             <button onClick={() => s.jumpTo(i)} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left opacity-55 hover:bg-ink/5 hover:opacity-100">
@@ -1362,10 +1362,10 @@ function QueueList() {
                 <span className="block truncate text-[14px] text-ink/60">{cur.artist}</span>
               </span>
             </span>
-            {upcoming.length > 0 && <span className="font-semibold mt-3 hidden md:block text-[12px] text-ink/40">Up next</span>}
+            {upcoming.length > 0 && <span className="font-semibold mt-3 hidden md:block text-[12px] text-ink/62">Up next</span>}
           </li>
         )}
-        {!upcoming.length && <li className="py-8 text-center text-sm text-ink/40">Nothing up next. Use “Play Next” on any song.</li>}
+        {!upcoming.length && <li className="py-8 text-center text-sm text-ink/62">Nothing up next. Use “Play Next” on any song.</li>}
         {upcoming.map(({ t, i }) => {
           const dragging = drag?.from === i;
           return (
@@ -1407,13 +1407,13 @@ function QueueList() {
                       </span>
                     </span>
                   </button>
-                  <button onClick={() => s.removeAt(i)} aria-label="Remove" className="tap hidden p-1 text-ink/40 hover:text-ink md:block md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
+                  <button onClick={() => s.removeAt(i)} aria-label="Remove" className="tap hidden p-1 text-ink/62 hover:text-ink md:block md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
                     <Icon name="close" className="size-4" />
                   </button>
                   <span
                     aria-label="Drag to reorder"
                     title="Drag to reorder"
-                    className={`${picking ? "invisible" : ""} grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center text-ink/45 hover:text-ink active:cursor-grabbing`}
+                    className={`${picking ? "invisible" : ""} grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center text-ink/62 hover:text-ink active:cursor-grabbing`}
                     onPointerDown={(e) => {
                       e.stopPropagation(); // the handle drags vertically; don't start the row's sideways swipe
                       try {
@@ -1958,15 +1958,15 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
     return () => ro.disconnect();
   }, [active, live, data, said, size]);
 
-  if (loading) return <p className="text-[14px] text-ink/50">finding the words…</p>;
-  if (error) return <p className="text-[14px] text-ink/50">couldn&apos;t reach the lyrics service.</p>;
-  if (!data) return <p className="text-[14px] text-ink/50">no lyrics found for this one.</p>;
+  if (loading) return <p className="text-[14px] text-ink/62">finding the words…</p>;
+  if (error) return <p className="text-[14px] text-ink/62">couldn&apos;t reach the lyrics service.</p>;
+  if (!data) return <p className="text-[14px] text-ink/62">no lyrics found for this one.</p>;
   const under = (i: number) => said?.[i] && <span className="mt-1 block text-[0.62em] font-semibold leading-snug tracking-normal opacity-70">{said[i]}</span>;
   const round = "grid size-9 shrink-0 place-items-center rounded-full transition-colors";
   const tools = (
     <>
     <div inert={quiet} className={`flex shrink-0 items-center gap-2.5 transition-opacity duration-500 ${quiet ? "opacity-0 md:opacity-100" : ""}`}>
-      <p role="status" className="min-w-0 flex-1 truncate text-[13px] text-ink/55">
+      <p role="status" className="min-w-0 flex-1 truncate text-[13px] text-ink/62">
         {opts.translate && tr.loading ? "Translating…" : opts.translate && tr.error ? "Couldn't translate this one" : opts.translate && tr.data && !said ? `Already in ${language}` : said ? `Translated to ${language} by Google` : `Lyrics by ${data?.source ?? "LRCLIB"}`}
       </p>
       <button onClick={() => useLibrary.getState().setSettings({ translate: !opts.translate })} aria-pressed={opts.translate} aria-label={`Translate to ${language}`} className={`${round} ${opts.translate ? "bg-ink/85 text-paper" : "bg-ink/15"}`}>
@@ -1979,7 +1979,7 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
     {sharing && words && <LyricShare cur={cur} lines={words.map(show)} at={Math.max(0, active)} onClose={() => setSharing(false)} />}
     </>
   );
-  if (data.instrumental) return <p className="text-[14px] text-ink/50">♪ instrumental — just vibe.</p>;
+  if (data.instrumental) return <p className="text-[14px] text-ink/62">♪ instrumental — just vibe.</p>;
 
   if (!live)
     return (
@@ -2000,7 +2000,7 @@ function LyricsPanel({ cur, sk, synced, quiet }: { cur: Track; sk: Seek; synced:
             </p>
           ))
         )}
-        {lines && opts.syncedLyrics && <p className="text-[14px] text-ink/50 mt-3 text-[17px]">lyrics move with the music on full songs</p>}
+        {lines && opts.syncedLyrics && <p className="text-[14px] text-ink/62 mt-3 text-[17px]">lyrics move with the music on full songs</p>}
       </div>
       {tools}
       </>
@@ -2131,14 +2131,14 @@ function ArtistPanel({ cur, onClose }: { cur: Track; onClose: () => void }) {
       <div className="overflow-hidden rounded-2xl bg-card">
         {data?.image && <img src={data.image} alt="" className="h-56 w-full border-b border-[var(--line)] object-cover object-top" />}
         <div className="p-5">
-          <p className="text-[13px] text-ink/50 mb-1">About the artist</p>
+          <p className="text-[13px] text-ink/62 mb-1">About the artist</p>
           <p className="font-bold tracking-tight mb-3 text-[24px]">{data?.title ?? cur.artist.split(/,|&/)[0]}</p>
           {loading ? (
-            <p className="text-[14px] text-ink/50">reading up on them…</p>
+            <p className="text-[14px] text-ink/62">reading up on them…</p>
           ) : data ? (
             <p className="line-clamp-[10] text-[15px] leading-relaxed text-ink/80">{data.extract}</p>
           ) : (
-            <p className="text-[14px] text-ink/50">no bio found yet.</p>
+            <p className="text-[14px] text-ink/62">no bio found yet.</p>
           )}
           <div className="mt-5 flex flex-wrap gap-3">
             {cur.artistId && (
@@ -2158,12 +2158,12 @@ function ArtistPanel({ cur, onClose }: { cur: Track; onClose: () => void }) {
       <dl className="mt-5 grid grid-cols-2 gap-3">
         {facts.map(([k, v]) => (
           <div key={k} className="rounded-xl border border-ink/20 p-3">
-            <dt className="text-[13px] text-ink/50 !text-ink/50">{k}</dt>
+            <dt className="text-[13px] text-ink/62 !text-ink/62">{k}</dt>
             <dd className="truncate font-semibold">{v}</dd>
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-ink/40">Credits: {cur.artist}</p>
+      <p className="mt-3 text-xs text-ink/62">Credits: {cur.artist}</p>
     </div>
   );
 }
