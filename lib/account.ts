@@ -40,7 +40,8 @@ export function watchAccount() {
   if (!canSignIn) return useAccount.setState({ user: null });
   auth().auth.onAuthStateChange((event, session) => {
     if (session) useAccount.setState({ user: userFrom(session) });
-    else if (event === "SIGNED_OUT" || event === "INITIAL_SESSION") useAccount.setState({ user: null });
+    // no session at the start can also mean it needed renewing while offline: the login is still saved, so you're still in
+    else if (event === "SIGNED_OUT" || !localStorage.getItem("mimo-auth")) useAccount.setState({ user: null });
   });
 }
 

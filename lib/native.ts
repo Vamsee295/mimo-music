@@ -26,6 +26,21 @@ export async function saveTextFile(name: string, text: string, mime = "applicati
  *  (e.g. PlayerBar closing Now Playing). */
 export const BACK_EVENT = "mimo:back";
 
+const PLACE = "mimo-place";
+type Start = { restored(): boolean; ready(): void }; // MainActivity.java
+/** Android closed Mimo behind another app to free memory, and you've come back: open the page you were on. */
+export function comeBack(open: (path: string) => void) {
+  const start = (window as { MimoStart?: Start }).MimoStart;
+  if (!start?.restored()) return;
+  const place = localStorage.getItem(PLACE) ?? "/";
+  const there = () => location.pathname + location.search === place;
+  if (/^\/(?!\/)/.test(place) && !there()) open(place);
+  const since = Date.now();
+  // Android's launch screen stays until that page is drawn (two frames), or 1.5 s
+  const wait = () => (there() || Date.now() - since > 1500 ? requestAnimationFrame(() => requestAnimationFrame(() => start.ready())) : void setTimeout(wait, 30));
+  wait();
+}
+
 /**
  * Wires the APK's app-level pieces. Called once from <Boot>.
  *   - background state: screen off / another app → pause decorative work (lib/appState.ts)
@@ -37,7 +52,10 @@ export async function initNative() {
   const [{ App }, { StatusBar, Style }] = await Promise.all([import("@capacitor/app"), import("@capacitor/status-bar")]);
 
   // screen off / app in background → pause decorative work (the WebView itself never reports hidden)
-  App.addListener("appStateChange", ({ isActive }) => setBackground(!isActive));
+  App.addListener("appStateChange", ({ isActive }) => {
+    setBackground(!isActive);
+    if (!isActive) localStorage.setItem(PLACE, location.pathname + location.search); // for comeBack()
+  });
 
   App.addListener("backButton", () => {
     const dialog = [...document.querySelectorAll<HTMLDialogElement>("dialog[open]")].at(-1); // the one on top

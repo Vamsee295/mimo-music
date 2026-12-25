@@ -12,7 +12,7 @@ import { usePlayer } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
 import { TabIcon, type TabIconName } from "./TabIcon";
 import { LogoMark } from "./Logo";
-import { initNative, setSmooth } from "@/lib/native";
+import { comeBack, initNative, setSmooth } from "@/lib/native";
 import { watchUpdates } from "@/lib/update";
 
 type Item = readonly [href: string, label: string, icon: IconName];
@@ -98,6 +98,7 @@ export function Boot() {
       window.removeEventListener("storage", onStorage);
     };
   }, []);
+  useEffect(() => comeBack((path) => router.replace(path)), [router]);
   useEffect(() => {
     document.documentElement.classList.toggle("reduce-motion", reduceMotion);
     document.documentElement.classList.toggle("reduce-blur", reduceBlur);

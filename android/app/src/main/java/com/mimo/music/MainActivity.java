@@ -17,6 +17,8 @@ public class MainActivity extends BridgeActivity {
 
     /** true while the screen is being rebuilt after the page died (MimoMediaPlugin keeps the playback service) */
     static volatile boolean rebuilding = false;
+    /** Android had closed Mimo to free memory, and you came back to it: carry on where you were, without the logo. */
+    private boolean restored = false;
     private boolean pageGone = false; // the page died while Mimo was off screen: rebuild when it's opened
     private boolean onScreen = false;
     private volatile boolean drawn = false; // the page has something to show
@@ -24,6 +26,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
+        restored = savedInstanceState != null; // only then does Android hand back a saved state
         registerPlugin(MimoMediaPlugin.class); // "Now playing" notification + lock-screen controls
         registerPlugin(GoogleSignInPlugin.class); // "Continue with Google"
         registerPlugin(UpdatePlugin.class); // new versions, from inside the app
@@ -55,6 +58,20 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
+    /** For the page, readable before its first paint (window.MimoStart; see layout.tsx and lib/native.ts comeBack). */
+    class Start {
+        @android.webkit.JavascriptInterface
+        public boolean restored() {
+            return restored;
+        }
+
+        /** The page you were on shows again: take Android's launch screen away. */
+        @android.webkit.JavascriptInterface
+        public void ready() {
+            drawn = true;
+        }
+    }
+
     private boolean started = false; // the page's launch animation is running
     private static boolean openedBefore = false; // by this process: then it's a reopening, not a cold start
 
@@ -67,7 +84,8 @@ public class MainActivity extends BridgeActivity {
         openedBefore = true;
         splash.setKeepOnScreenCondition(() -> !drawn);
         splash.setOnExitAnimationListener((view) -> {
-            if (started) {
+            if (started || restored) {
+                started = true;
                 view.remove();
                 return;
             }
@@ -95,6 +113,7 @@ public class MainActivity extends BridgeActivity {
                 webView.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long id) {
+                        if (restored) return; // waits for Start.ready()
                         drawn = true;
                         // a cold start reports within about 0.2 s; nothing by then = it won't
                         page.postDelayed(() -> {

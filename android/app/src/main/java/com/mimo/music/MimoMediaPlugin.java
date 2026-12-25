@@ -108,6 +108,8 @@ public class MimoMediaPlugin extends Plugin {
     public void load() {
         instance = this;
         Context ctx = getContext();
+        // here, because plugins load just before the page does: added later, the page wouldn't have it yet
+        if (getActivity() instanceof MainActivity) getBridge().getWebView().addJavascriptInterface(((MainActivity) getActivity()).new Start(), "MimoStart");
         cpuLock = ((PowerManager) ctx.getSystemService(Context.POWER_SERVICE)).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "mimo:playback");
         cpuLock.setReferenceCounted(false);
         WifiManager wifi = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
