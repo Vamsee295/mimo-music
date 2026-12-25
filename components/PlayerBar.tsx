@@ -25,7 +25,7 @@ import { bindPlayer, broadcastNow, isGuest, partyVideo, resumeParty, useParty } 
 import { useShallow } from "zustand/react/shallow";
 import { create } from "zustand";
 import { useData } from "@/lib/useData";
-import { BACK_EVENT, engine, nativeLocalCopy, nativeMedia, offlineStream, output, pageWasLost, setStatusBarHidden, shareSong, type Stream } from "@/lib/native";
+import { BACK_EVENT, cameBack, engine, nativeLocalCopy, nativeMedia, offlineStream, output, pageWasLost, setStatusBarHidden, shareSong, type Stream } from "@/lib/native";
 import { isBackground, useForeground } from "@/lib/appState";
 import { rankPicks } from "@/lib/taste";
 import { director, radioAfter } from "@/lib/radio";
@@ -44,12 +44,13 @@ export type Mode = "audio" | "yt" | "finding";
 // ── Resume after the app was closed: the current song's last position ──
 const POS_KEY = "mimo:position";
 // "music was playing a moment ago": written every few seconds while playing, removed on pause. If the page comes
-// back within 20 s of it, the page crashed (Android reloads it, see MainActivity) → carry on playing.
+// back within 20 s of it, the page crashed (Android reloads it, see MainActivity) → carry on playing. Android closed the
+// whole app for its memory while a song played (cameBack) → the same, for an hour.
 const ALIVE_KEY = "mimo:playing-at";
 const resumeAfterCrash = (() => {
   try {
     const t = Number(localStorage.getItem(ALIVE_KEY));
-    return Number.isFinite(t) && Date.now() - t < 20_000;
+    return t > 0 && Date.now() - t < (cameBack() ? 3600_000 : 20_000);
   } catch {
     return false;
   }

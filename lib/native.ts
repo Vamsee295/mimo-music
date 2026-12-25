@@ -28,9 +28,12 @@ export const BACK_EVENT = "mimo:back";
 
 const PLACE = "mimo-place";
 type Start = { restored(): boolean; ready(): void }; // MainActivity.java
+const startOf = () => (typeof window === "undefined" ? undefined : (window as { MimoStart?: Start }).MimoStart);
+/** Is this Mimo coming back after Android closed it? (Not a normal opening, and not after you closed it yourself.) */
+export const cameBack = () => !!startOf()?.restored();
 /** Android closed Mimo behind another app to free memory, and you've come back: open the page you were on. */
 export function comeBack(open: (path: string) => void) {
-  const start = (window as { MimoStart?: Start }).MimoStart;
+  const start = startOf();
   if (!start?.restored()) return;
   const place = localStorage.getItem(PLACE) ?? "/";
   const there = () => location.pathname + location.search === place;
