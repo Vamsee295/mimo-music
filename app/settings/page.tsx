@@ -9,6 +9,8 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { cleanKey, looksLikeKey, testKey } from "@/lib/youtube";
 import { testListenBrainz } from "@/lib/scrobble";
 import { useLibrary } from "@/lib/library";
+import { canSignIn, useAccount } from "@/lib/account";
+import { GoogleButton } from "@/components/GoogleSignIn";
 import { usePlayer } from "@/lib/store";
 import { PageHeader } from "@/components/ui";
 import { askConfirm } from "@/components/Ask";
@@ -75,7 +77,7 @@ type SectionId = "youtube" | "playback" | "player" | "content" | "appearance" | 
 
 // The Settings home list. `words` is what the search box matches (every option inside the section).
 const SECTIONS: { id: SectionId; title: string; hint: string; icon: IconName; words: string }[] = [
-  { id: "youtube", title: "Full songs (YouTube)", hint: "Your free key that plays whole songs", icon: "key", words: "youtube key api full songs google test" },
+  { id: "youtube", title: "Full songs (YouTube)", hint: canSignIn ? "Google sign-in, or your own YouTube key" : "Your free key that plays whole songs", icon: "key", words: "sign in signin login account youtube key api full songs google test" },
   { id: "playback", title: "Playback", hint: "Autoplay, queue, crossfade, loudness, equalizer", icon: "waves", words: "autoplay repeat swipe play next queue history crossfade equalizer sound bass loudness volume level normalize normalise" },
   { id: "content", title: "Content", hint: "Region, explicit songs, what Home shows", icon: "globe", words: "country region explicit home sections featured your artists made for you find your mood study sleep recently played top songs charts genre mixes hide" },
   { id: "appearance", title: "Appearance", hint: "Theme, colour, motion", icon: "sun", words: "theme dark light system accent colour color motion animation blur smooth refresh rate hz 120 144" },
@@ -107,6 +109,7 @@ export default function SettingsPage() {
   // single options first: "crossfade" should land on Crossfade, not just on its section
   const options = needle ? OPTIONS.filter(([label, , , extra]) => `${label} ${extra ?? ""}`.toLowerCase().includes(needle)).slice(0, 8) : [];
   const shown = SECTIONS.filter((x) => !needle || `${x.title} ${x.hint} ${x.words}`.toLowerCase().includes(needle));
+  const policies = "privacy policy terms of use policies".includes(needle);
   return (
     <div className="max-w-2xl">
       <PageHeader title="Settings" />
@@ -139,7 +142,7 @@ export default function SettingsPage() {
           ))}
         </Group>
       )}
-      {!shown.length && options.length > 0 ? null : shown.length ? (
+      {!shown.length && (options.length > 0 || policies) ? null : shown.length ? (
         // two cards: how Mimo plays and looks, then everything about your data
         [shown.slice(0, needle ? 99 : 5), needle ? [] : shown.slice(5)].map(
           (part, i) =>
@@ -153,6 +156,12 @@ export default function SettingsPage() {
         )
       ) : (
         <p className="py-10 text-center text-ink/45">No setting matches “{q}”.</p>
+      )}
+      {policies && (
+        <Group title="Policies">
+          <LinkRow icon="info" href="/privacy" label="Privacy Policy" hint="What Mimo keeps, and where" />
+          <LinkRow icon="list" href="/terms" label="Terms of Use" hint="What to expect from Mimo" />
+        </Group>
       )}
     </div>
   );
@@ -212,9 +221,24 @@ function SectionBody({ id }: { id: SectionId }) {
   if (id === "youtube")
     return (
       <>
-        <Group title="Full Songs (YouTube)" id="full-songs">
-          <KeySetup />
-        </Group>
+        {canSignIn && <SignInCard />}
+        {canSignIn ? (
+          <details className="group mb-8 overflow-hidden rounded-[22px] bg-card" open={!!settings.ytKey}>
+            <summary className="flex min-h-[54px] cursor-pointer list-none items-center gap-3.5 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+              <Icon name="key" className="size-[22px] shrink-0 text-ink/85" />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] leading-snug">Use my own YouTube key</span>
+                <span className="mt-0.5 block text-[13px] leading-snug text-ink/50">Advanced. Your own 100 searches a day, for heavy listening</span>
+              </span>
+              <Icon name="right" className="size-5 shrink-0 text-ink/35 transition-transform group-open:rotate-90" />
+            </summary>
+            <KeySetup />
+          </details>
+        ) : (
+          <Group title="Full Songs (YouTube)" id="full-songs">
+            <KeySetup />
+          </Group>
+        )}
         <SaveBar />
       </>
     );
@@ -540,6 +564,22 @@ const STEPS = [
   ["Credentials → Create credentials → API key, then copy it", "https://console.cloud.google.com/apis/credentials"],
 ] as const;
 
+function SignInCard() {
+  const user = useAccount((s) => s.user);
+  return (
+    <Group title="Google account">
+      {user ? (
+        <LinkRow icon="user" href="/account" label={user.email || user.name} hint="Signed in. Full songs are on" />
+      ) : (
+        <div className="px-4 py-4">
+          <p className="mb-4 text-[15px] text-ink/70">Sign in once and every song plays in full. Nothing to set up.</p>
+          <GoogleButton className="w-full" />
+        </div>
+      )}
+    </Group>
+  );
+}
+
 /** Step-by-step key setup with a live test, so "previews only" is never a mystery. */
 function KeySetup() {
   const key = useLibrary((s) => s.settings.ytKey);
@@ -569,9 +609,9 @@ function KeySetup() {
 
   return (
     <div className="space-y-4 px-4 py-4">
-      <div className={`flex items-center gap-2 text-sm font-medium ${active ? "text-note" : "text-red-500"}`}>
-        <span className={`size-2 rounded-full ${active ? "bg-note" : "bg-red-500"}`} />
-        {active ? "Key added: songs play in full" : "No key yet: add one to play songs (downloads still play)"}
+      <div className={`flex items-center gap-2 text-sm font-medium ${active ? "text-note" : canSignIn ? "text-ink/60" : "text-red-500"}`}>
+        <span className={`size-2 rounded-full ${active ? "bg-note" : canSignIn ? "bg-ink/30" : "bg-red-500"}`} />
+        {active ? "Key added: songs play in full" : canSignIn ? "No key added. You don't need one when you're signed in" : "No key yet: add one to play songs (downloads still play)"}
       </div>
 
       {!key && (

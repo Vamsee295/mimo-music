@@ -634,6 +634,23 @@ dialog.ask[open]::backdrop {
   color: #fff;
   /* safety net: if JavaScript never marks the app ready, don't trap the user behind the logo */
   animation: splash-out 350ms ease 7s forwards;
+  --name: 0.6s; /* when the name starts to rise */
+}
+/* Android 12+ has already played the waves while the app was loading (res/drawable/launch_anim.xml): go on from there */
+html[data-waves] .splash {
+  --name: 0.05s;
+}
+html[data-waves] .splash-wave {
+  animation: none;
+}
+/* reopened after being swiped away: the same animation, all parts closer together */
+html[data-quick] .splash {
+  --name: 0.2s;
+}
+/* Android may have drawn some of the waves already, there is no telling: bring them in fast, so that never shows */
+html[data-quick] .splash-wave {
+  animation-duration: 300ms;
+  animation-delay: calc(var(--i) * 25ms);
 }
 @keyframes splash-out {
   to {
@@ -661,11 +678,11 @@ dialog.ask[open]::backdrop {
   position: absolute;
   inset: 0;
   transform-origin: 24% 50%;
-  animation: splash-wave-in 760ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.15s + var(--i) * 90ms) both;
+  animation: splash-wave-in 560ms cubic-bezier(0.2, 0.8, 0.2, 1) calc(0.05s + var(--i) * 60ms) both;
   will-change: transform, opacity;
 }
 .splash-wave > svg {
-  animation: wave-ride 2.2s ease-in-out calc(0.5s + var(--i) * 130ms) infinite;
+  animation: wave-ride 2.2s ease-in-out calc(var(--name) - 0.1s + var(--i) * 130ms) infinite;
   will-change: transform;
 }
 @keyframes splash-wave-in {
@@ -692,7 +709,7 @@ dialog.ask[open]::backdrop {
   border-radius: 22.7%;
   border: 1.5px solid rgb(255 255 255 / 0.7);
   opacity: 0;
-  animation: splash-echo 1.3s cubic-bezier(0.15, 0.6, 0.3, 1) 0.45s;
+  animation: splash-echo 1.1s cubic-bezier(0.15, 0.6, 0.3, 1) calc(var(--name) - 0.15s);
   will-change: transform, opacity;
 }
 @keyframes splash-echo {
@@ -743,7 +760,7 @@ dialog.ask[open]::backdrop {
 }
 .splash-word > span > span {
   display: inline-block;
-  animation: splash-rise 640ms cubic-bezier(0.16, 1, 0.3, 1) calc(0.75s + var(--i) * 60ms) both;
+  animation: splash-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) calc(var(--name) + var(--i) * 45ms) both;
   will-change: transform;
 }
 @keyframes splash-rise {
@@ -755,7 +772,7 @@ dialog.ask[open]::backdrop {
   margin-top: 4px;
   font-size: 15px;
   opacity: 0.65;
-  animation: splash-tag 600ms ease 1.15s both;
+  animation: splash-tag 400ms ease calc(var(--name) + 0.3s) both;
 }
 @keyframes splash-tag {
   from {
@@ -791,6 +808,15 @@ html[data-ready] .splash-echo {
 html[data-hold] .splash,
 html[data-hold] .splash * {
   animation-play-state: paused;
+}
+/* drawing the launch screen comes first; the app gets drawn behind it once the name is up, when a hitch can't be seen */
+html[data-cover] body > :not(.splash) {
+  visibility: hidden;
+}
+/* the page grows to full height just after it first shows: in the light theme that flashed a white strip */
+html[data-cover],
+html[data-cover] body {
+  background: #0b0d11 !important;
 }
 html[data-ready] .splash-text {
   opacity: 0;

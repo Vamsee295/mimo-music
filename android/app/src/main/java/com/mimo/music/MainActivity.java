@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         SplashScreen splash = SplashScreen.installSplashScreen(this);
         registerPlugin(MimoMediaPlugin.class); // "Now playing" notification + lock-screen controls
+        registerPlugin(GoogleSignInPlugin.class); // "Continue with Google"
         super.onCreate(savedInstanceState);
         rebuilding = false;
         holdLaunchScreen(splash);
@@ -53,27 +54,72 @@ public class MainActivity extends BridgeActivity {
         });
     }
 
-    /** Android's launch screen stays until the page can draw its own (the same frame in the same place), then the page is
-     *  told to start its animation. Without this there was a black flash in between. */
+    private boolean started = false; // the page's launch animation is running
+    private static boolean openedBefore = false; // by this process: then it's a reopening, not a cold start
+
+    /** Android's launch screen stays until the page can draw its own, then the page carries on from the same picture.
+     *  Reopened after being swiped away (the process still running), Android never reports the end of its launch screen:
+     *  the page then starts by itself. Waiting for that report froze the logo for 4.5 seconds. */
     private void holdLaunchScreen(SplashScreen splash) {
+        WebView page = getBridge().getWebView();
+        final boolean reopened = openedBefore;
+        openedBefore = true;
         splash.setKeepOnScreenCondition(() -> !drawn);
         splash.setOnExitAnimationListener((view) -> {
-            view.remove();
-            getBridge().getWebView().evaluateJavascript("delete document.documentElement.dataset.hold", null);
+            if (started) {
+                view.remove();
+                return;
+            }
+            started = true;
+            // Android 12+ is playing the waves (launch_anim.xml): let them finish, then the page goes on from that picture
+            long since = view.getIconAnimationStartMillis();
+            boolean played = Build.VERSION.SDK_INT >= 31 && since > 0;
+            long left = played ? since + view.getIconAnimationDurationMillis() - System.currentTimeMillis() : 0; // clock time, unlike most of Android
+            page.postDelayed(() -> startPage(page, played ? "waves" : "quick", () ->
+                // same picture underneath: a short fade hides that the page needs a moment to show it
+                view.getView().animate().alpha(0).setStartDelay(60).setDuration(120).withEndAction(view::remove)), Math.max(0, Math.min(left, 1000)));
         });
         getBridge().addWebViewListener(new WebViewListener() {
             @Override
             public void onPageCommitVisible(WebView webView, String url) {
+                whenFullHeight(webView, 20);
+            }
+
+            /** Capacitor lays the page out above the navigation bar first and full height a moment later: the logo jumped. */
+            private void whenFullHeight(WebView webView, int tries) {
+                if (getWindow().getDecorView().getPaddingBottom() > 0 && tries > 0) {
+                    webView.postDelayed(() -> whenFullHeight(webView, tries - 1), 16);
+                    return;
+                }
                 webView.postVisualStateCallback(1, new WebView.VisualStateCallback() {
                     @Override
                     public void onComplete(long id) {
                         drawn = true;
+                        // a cold start reports within about 0.2 s; nothing by then = it won't
+                        page.postDelayed(() -> {
+                            if (started) return;
+                            started = true;
+                            startPage(page, "quick", () -> {});
+                        }, reopened ? 0 : 350);
                     }
                 });
             }
         });
         // never trap anyone behind it
-        getBridge().getWebView().postDelayed(() -> drawn = true, 4000);
+        page.postDelayed(() -> drawn = true, 4000);
+    }
+
+    /** Start the page's launch animation (how: see html[data-waves] / html[data-quick] in globals.css), call back once it
+     *  shows, and let the app behind it be drawn when the name is up. */
+    private void startPage(WebView page, String how, Runnable shown) {
+        page.evaluateJavascript(
+            "(function(d){d." + how + "='1';delete d.hold;setTimeout(function(){delete d.cover}," + ("waves".equals(how) ? 450 : 650) + ")})(document.documentElement.dataset)",
+            done -> page.postVisualStateCallback(2, new WebView.VisualStateCallback() {
+                @Override
+                public void onComplete(long id) {
+                    shown.run();
+                }
+            }));
     }
 
     private void rebuild() {

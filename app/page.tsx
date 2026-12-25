@@ -12,6 +12,7 @@ import { PlaylistShelf, ThemeShelf, VideoShelf } from "@/components/Discover";
 import { useLibrary } from "@/lib/library";
 import { useData } from "@/lib/useData";
 import { newDay } from "@/lib/refresh";
+import { SignInCard } from "@/components/GoogleSignIn";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { Lazy } from "@/components/Lazy";
 import { MadeForYou } from "@/components/MadeForYou";
@@ -49,6 +50,7 @@ export default function Home() {
     <>
       <PullToRefresh />
       <PageHeader title="Home" />
+      <SignInCard />
 
       {show.homeTopPicks && !albums.error && (
         <Section title="Top Picks for You">

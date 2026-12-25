@@ -275,7 +275,8 @@ Small self-checks cover the player queue and repeat, video matching, party sync 
 
 ## 🔒 Privacy
 
-- **No accounts, no analytics, no server of our own.** Everything you do stays on your device.
+- **No analytics, no ads.** Your library, history and stats stay on your device.
+- **Signing in with Google is optional.** Mimo gets your name, email and photo, nothing else. Details: [mimo-music.vercel.app/privacy](https://mimo-music.vercel.app/privacy)
 - **Your keys stay yours.** API keys and tokens are kept locally and never written into backups.
 - **Listen Together** sends only what's playing and song requests, to people with your code.
 

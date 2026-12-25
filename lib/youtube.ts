@@ -3,6 +3,15 @@
 import type { Video } from "./api";
 import type { Track } from "./store";
 import { cleanTitle } from "./extras";
+import { askServer, useAccount } from "./account";
+import * as google from "../supabase/functions/youtube/google";
+import type { Candidate, GoogleError } from "../supabase/functions/youtube/google";
+
+export { isoSeconds } from "../supabase/functions/youtube/google";
+export type { Candidate };
+
+/** In place of a key: signed in with Google, so Mimo's server asks YouTube (lib/account.ts). */
+export const SERVER = "server";
 
 declare global {
   interface Window {
@@ -50,7 +59,10 @@ export const forgetVideo = (trackId: string) => {
   mark(FIT, trackId); // final: don't look it up again
 };
 
-export class QuotaError extends Error {}
+/** YouTube (or Mimo's server) said no and trying again won't help. `plain`: the message is ready to show as it is. */
+export class QuotaError extends Error {
+  plain = false;
+}
 
 /** Google API keys: "AIza" + 35 letters/digits/-/_ (39 total). */
 export const looksLikeKey = (k: string) => /^AIza[0-9A-Za-z_-]{35}$/.test(k);
@@ -60,8 +72,6 @@ export const cleanKey = (raw: string) => {
   const s = raw.replace(/[^!-~]|["'`]/g, ""); // keys are plain ASCII: drop spaces, quotes, invisible chars
   return s.match(/AIza[0-9A-Za-z_-]{35}/)?.[0] ?? s;
 };
-
-type GoogleError = { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] };
 
 /** Google's error → what the user should actually do. Most "it works on my laptop but not on the
  *  website" cases are a key restricted to other websites (HTTP referrers) in Google Cloud. */
@@ -80,14 +90,6 @@ export function explain(e: GoogleError | undefined, status: number): string {
   if (/quotaExceeded|dailyLimitExceeded|RATE_LIMIT/i.test(why)) return "Today's free quota is used up. It resets at midnight Pacific time.";
   return e?.message ?? `YouTube API error ${status}`;
 }
-
-/** "PT4M24S" → 264 */
-export const isoSeconds = (iso = "") => {
-  const m = iso.match(/PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?/);
-  return m ? Number(m[1] ?? 0) * 3600 + Number(m[2] ?? 0) * 60 + Number(m[3] ?? 0) : 0;
-};
-
-export type Candidate = { id: string; title: string; channel: string; seconds: number; description?: string; views?: number; art?: string };
 
 /** Prefer the version that sounds like the album: the artist's official "Topic" audio whose
  *  length matches; avoid film video songs, teasers and shorts (different intro/length). */
@@ -222,39 +224,37 @@ const mark = (list: string, trackId: string) => {
 export const wasChecked = (trackId: string) => marked(CHECKED).includes(trackId);
 export const markChecked = (trackId: string) => mark(CHECKED, trackId);
 
-async function call<T>(path: string, key: string): Promise<T> {
-  const r = await fetch(`https://www.googleapis.com/youtube/v3/${path}&key=${encodeURIComponent(key)}`);
-  const j = (await r.json().catch(() => ({}))) as T & { error?: GoogleError };
-  if (r.status === 403 || r.status === 400) throw new QuotaError(explain(j.error, r.status));
-  if (!r.ok) throw new Error(j.error?.message ?? `YouTube API ${r.status}`);
-  return j;
+export const EXPIRED = "Your Google sign-in has expired. Sign in again on the Account page to play new songs.";
+const REFUSED: Record<string, string> = {
+  signin: EXPIRED,
+  limit: "You've found all your new songs for today. More from 1:30 PM IST. Songs you've played before still work.",
+  quota: "Everyone's new songs for today are used up. More from 1:30 PM IST. Songs you've played before still work.",
+  setup: "Mimo's song finder isn't set up yet. You can add your own YouTube key in Settings.",
+};
+async function fromServer(body: object): Promise<Candidate[]> {
+  const { results, error } = await askServer<Candidate[]>(body);
+  if (results) return results;
+  if (error === "signin") useAccount.setState({ user: null }); // the player and Account offer the button again
+  if (!error || !REFUSED[error]) throw new Error("Mimo's server is busy"); // worth another try
+  throw Object.assign(new QuotaError(REFUSED[error]), { plain: true });
 }
 
-/** What these videos are (1 unit for up to 50). */
-async function details(ids: string[], key: string): Promise<Candidate[]> {
-  if (!ids.length) return [];
-  const info = await call<{ items?: { id: string; snippet?: { title?: string; channelTitle?: string; description?: string; thumbnails?: Record<string, { url: string }> }; contentDetails?: { duration?: string }; statistics?: { viewCount?: string } }[] }>(
-    `videos?part=snippet,contentDetails,statistics&id=${ids.join(",")}`,
-    key,
-  );
-  return (info.items ?? []).map((v) => ({
-    id: v.id,
-    title: v.snippet?.title ?? "",
-    channel: v.snippet?.channelTitle ?? "",
-    description: v.snippet?.description,
-    art: v.snippet?.thumbnails?.maxres?.url,
-    seconds: isoSeconds(v.contentDetails?.duration),
-    views: Number(v.statistics?.viewCount ?? 0),
-  }));
-}
+/** Your own key: ask Google directly, and explain its refusals. */
+const direct = (p: Promise<Candidate[]>) =>
+  p.catch((e) => {
+    if (e instanceof google.GoogleFail && (e.status === 403 || e.status === 400)) throw new QuotaError(explain(e.error, e.status));
+    throw e;
+  });
 
-/** A search (100 units), with each video's length and views. */
+/** What these videos are (cheap). */
+const details = (ids: string[], key: string) => (key === SERVER ? fromServer({ op: "details", ids }) : direct(google.details(ids, key)));
+
+/** A search (100 a day), with each video's length and views. */
 async function searchVideos(q: string, key: string, o: { anyCategory?: boolean; skip?: Set<string>; max?: number } = {}): Promise<Candidate[]> {
-  const found = await call<{ items?: { id?: { videoId?: string } }[] }>(
-    `search?part=id&type=video&maxResults=${o.max ?? 8}&videoEmbeddable=true${o.anyCategory ? "" : "&videoCategoryId=10"}&q=${encodeURIComponent(q)}`,
-    key,
-  );
-  return details((found.items ?? []).map((i) => i.id?.videoId).filter((x): x is string => !!x && !o.skip?.has(x)), key);
+  const any = !!o.anyCategory;
+  const max = o.max ?? 8;
+  const found = await (key === SERVER ? fromServer({ op: "search", q: q.slice(0, 200), any, max }) : direct(google.search(q, any, max, key)));
+  return found.filter((c) => !o.skip?.has(c.id));
 }
 
 /** A YouTube video as a song you can play, queue, love and add to playlists like any other. */
@@ -339,43 +339,36 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
   return id;
 }
 
-type Item = { id: string; snippet?: { title?: string; channelTitle?: string; thumbnails?: Record<string, { url: string }> }; contentDetails?: { duration?: string }; statistics?: { viewCount?: string } };
-
 /** Titles on YouTube carry their label's extras: "Song | Film | Star (Official Video)" → "Song". */
 export const videoTitle = (s: string) => s.split(/\s*[|｜]\s*/)[0].replace(/\s*[([](official|full|lyric|4k|hd|video|audio)[^)\]]*[)\]]/gi, "").replace(/\s+(full\s+)?(lyrical|lyric|video|audio)?\s*(song|video)s?(\s+with\s+.*lyrics?)?$/i, "").trim() || s;
 
-/** Music videos popular in a country right now. Costs 1 of the daily 10,000 units (a song search costs 100). */
+/** Music videos popular in a country right now (cheap: not one of the 100 searches). */
 export async function popularVideos(key: string, region: string): Promise<Video[]> {
-  const r = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=snippet,contentDetails,statistics&chart=mostPopular&videoCategoryId=10&maxResults=24&regionCode=${region.toUpperCase()}&key=${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`YouTube API ${r.status}`);
-  const { items = [] } = (await r.json()) as { items?: Item[] };
-  return items
+  const code = region.toUpperCase();
+  const found = await (key === SERVER ? fromServer({ op: "popular", region: code }) : direct(google.popular(code, key)));
+  return found
+    .filter((v) => v.seconds > 90 && v.seconds < 900) // no shorts, jukeboxes or live streams
     .map((v) => ({
       id: `yt:${v.id}`,
       yt: v.id,
-      title: videoTitle(v.snippet?.title ?? ""),
-      artist: (v.snippet?.channelTitle ?? "").replace(/ - Topic$/, ""),
+      title: videoTitle(v.title),
+      artist: v.channel.replace(/ - Topic$/, ""),
       artistId: "",
-      art: v.snippet?.thumbnails?.medium?.url ?? `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
-      seconds: isoSeconds(v.contentDetails?.duration),
-      views: Number(v.statistics?.viewCount ?? 0),
-    }))
-    .filter((v) => v.seconds > 90 && v.seconds < 900); // no shorts, jukeboxes or live streams
+      art: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
+      seconds: v.seconds,
+      views: v.views ?? 0,
+    }));
 }
 
 /** The YouTube id for one of Apple's music videos: one search, then remembered. null = not there. */
 export async function findClip(v: Video, key: string): Promise<string | null> {
   if (v.yt) return v.yt;
-  const c = read();
   const k = `video:${v.id}`;
-  if (k in c) return c[k];
-  const q = `${cleanTitle(v.title)} ${v.artist.split(/,|&/)[0].trim()} official video`;
-  const r = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=5&videoEmbeddable=true&q=${encodeURIComponent(q)}&key=${encodeURIComponent(key)}`);
-  if (!r.ok) throw new Error(`YouTube API ${r.status}`);
-  const { items = [] } = (await r.json()) as { items?: { id?: { videoId?: string }; snippet?: { title?: string } }[] };
-  const id = items.find((i) => titleMatch(v.title, i.snippet?.title ?? "") >= 0.6)?.id?.videoId ?? null;
-  c[k] = id;
-  write(c);
+  const had = read()[k];
+  if (had !== undefined) return had;
+  const found = await searchVideos(`${cleanTitle(v.title)} ${v.artist.split(/,|&/)[0].trim()} official video`, key, { anyCategory: true, max: 5 });
+  const id = found.find((c) => titleMatch(v.title, c.title) >= 0.6)?.id ?? null;
+  write({ ...read(), [k]: id });
   return id;
 }
 

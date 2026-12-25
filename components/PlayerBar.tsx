@@ -3,9 +3,11 @@ import Link from "next/link";
 import { usePath } from "@/lib/usePath";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLibrary, ytKey } from "@/lib/library";
+import { canSignIn, useAccount } from "@/lib/account";
+import { askSignIn, GoogleButton } from "./GoogleSignIn";
 import { hasVersions, openVersions, VERSION_EVENT } from "./Versions";
 import { askText } from "./Ask";
-import { QuotaError, findVideo, forgetVideo, lengthOff, loadYT, markChecked, wasChecked } from "@/lib/youtube";
+import { QuotaError, EXPIRED, findVideo, forgetVideo, lengthOff, loadYT, markChecked, wasChecked } from "@/lib/youtube";
 import { isLocal, localBlob, localUrl } from "@/lib/local";
 import { usePlayer, type Track } from "@/lib/store";
 import { LibraryPicker, PlaylistPicker } from "./AddToLibrary";
@@ -130,7 +132,7 @@ function advance() {
   lineUp(t).then(() => usePlayer.getState().turn === turn && usePlayer.getState().next(true));
 }
 
-const NO_KEY = "Add your free YouTube key in Settings to play full songs.";
+const NO_KEY = canSignIn ? "Sign in to play full songs." : "Add your free YouTube key in Settings to play full songs.";
 
 export function PlayerBar() {
   const audio = useRef<HTMLAudioElement>(null);
@@ -340,7 +342,9 @@ export function PlayerBar() {
         } catch (e) {
           if (!(e instanceof QuotaError)) continue; // network blip (common while the phone sleeps): try again
           const m = e.message;
-          const why = /quota/i.test(m)
+          const why = e.plain
+            ? m
+            : /quota/i.test(m)
             ? "Today's free YouTube limit is used up (~100 new songs/day). It resets at 1:30 PM IST — songs you've played before still work."
             : `YouTube refused the request: ${m}`;
           return { why, fail: "stop" }; // quota / bad key / referrer: retrying won't help
@@ -371,6 +375,29 @@ export function PlayerBar() {
     window.addEventListener(VERSION_EVENT, changed);
     return () => window.removeEventListener(VERSION_EVENT, changed);
   }, [cur?.id]);
+
+  // Signed in while a song was waiting for exactly that: it starts right away
+  // (only if you had pressed play: the song merely on screen from last time stays paused).
+  const asked = useRef("");
+  const signedIn = useAccount((a) => !!a.user);
+  const waiting = src?.key === curKey && (src.why === NO_KEY || src.why === EXPIRED);
+  useEffect(() => {
+    if (!signedIn || !waiting) return;
+    const id = setTimeout(() => {
+      if (asked.current === curKey) usePlayer.getState().setPlaying(true);
+      setRetryTick((n) => n + 1);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [signedIn, waiting, curKey]);
+
+  // You pressed play and can't play full songs yet: ask, each time you press it
+  const needsSignIn = canSignIn && s.playing && src?.key === curKey && src.why === NO_KEY;
+  useEffect(() => {
+    if (!needsSignIn) return;
+    asked.current = curKey;
+    usePlayer.getState().setPlaying(false);
+    askSignIn();
+  }, [needsSignIn, curKey]);
 
   // Playback speed. In a party everyone hears the same moment, so it's always normal speed there.
   const speed = party.live ? 1 : s.speed;
@@ -441,7 +468,10 @@ export function PlayerBar() {
       engine.unload();
       a.pause();
       a.removeAttribute("src");
-      if (src.fail === "stop") usePlayer.getState().setPlaying(false);
+      if (src.fail === "stop") {
+        if (usePlayer.getState().playing) asked.current = curKey;
+        usePlayer.getState().setPlaying(false);
+      }
       else if (src.fail === "wait") {
         /* no connection: stay on this song, the "online" event looks it up again */
       } else {
@@ -978,7 +1008,7 @@ export function PlayerBar() {
       )}
 
       {/* why there's no full song (and what happens next) — visible without opening Now Playing */}
-      {cur && src?.key === curKey && src.why && src.why !== dismissed && !src.yt && !src.url && !src.stream && !onSettings && (
+      {cur && src?.key === curKey && src.why && src.why !== dismissed && !src.yt && !src.url && !src.stream && !onSettings && !(noKey && canSignIn) && (
         <div
           role="status"
           className="glass-thick mini-in fixed inset-x-4 bottom-[var(--toast-b)] z-[41] flex items-center gap-3 rounded-[22px] px-4 py-2.5 text-[13px] font-medium text-ink md:bottom-[100px] md:left-[calc(var(--sb,240px)+1rem)] md:right-auto md:max-w-xl"
@@ -986,8 +1016,8 @@ export function PlayerBar() {
           <Icon name="info" className="size-5 shrink-0" />
           <span className="min-w-0 flex-1">{src.why}</span>
           {src.fail === "stop" && (
-            <Link prefetch={false} href="/settings?s=youtube" className="font-semibold shrink-0 rounded-lg border border-transparent bg-paper px-2.5 py-1 text-[13px] text-ink">
-              Settings
+            <Link prefetch={false} href={canSignIn ? "/account" : "/settings?s=youtube"} className="font-semibold shrink-0 rounded-lg border border-transparent bg-paper px-2.5 py-1 text-[13px] text-ink">
+              {canSignIn ? "Account" : "Settings"}
             </Link>
           )}
           <button onClick={() => setDismissed(src.why!)} aria-label="Dismiss" className="-mr-1.5 grid size-8 shrink-0 place-items-center rounded-full hover:bg-paper/15">
@@ -1447,7 +1477,8 @@ type Tab = "lyrics" | "queue" | "artist";
  *  into the corner. Computers: cover on the left, lyrics / queue / artist on the right. Shuffle and repeat are in the
  *  queue; sleep timer, radio, album / artist and share in the ⋯ menu. Motion: playerMotion.tsx. */
 function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: Seek; prev: () => void; mode: Mode; why?: string; onClose: () => void }) {
-  const hasKey = useLibrary((s) => !!(s.settings.ytKey || process.env.NEXT_PUBLIC_YT_KEY));
+  const user = useAccount((a) => a.user);
+  const hasKey = useLibrary((s) => !!(s.settings.ytKey || process.env.NEXT_PUBLIC_YT_KEY)) || (canSignIn && !!user);
   const s = usePlayer();
   const playing = s.playing;
   const liked = useLibrary((st) => st.liked.some((t) => t.id === cur.id));
@@ -1608,7 +1639,9 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                 isLocal(cur) && <p className="mt-1 text-center text-[12px] text-white/65">On this device · offline</p>
               )}
               {why &&
-                (!hasKey ? (
+                (!hasKey && canSignIn ? (
+                  <GoogleButton className="mx-auto mt-3 h-11! text-[15px]!" />
+                ) : !hasKey ? (
                   // one slim line instead of a box: the controls don't jump down
                   <Link prefetch={false} href="/settings?s=youtube" onClick={onClose} className="mx-auto mt-1 block w-fit max-w-full truncate whitespace-nowrap rounded-full bg-white/15 px-3 py-1 text-[12px] font-medium text-white/85">
                     Add YouTube key to play full songs →

@@ -121,6 +121,11 @@ type MimoMediaPlugin = {
 };
 const MimoMedia = registerPlugin<MimoMediaPlugin>("MimoMedia");
 
+const GoogleSignIn = registerPlugin<{ signIn(o: { clientId: string; nonce: string }): Promise<{ idToken?: string }>; signOut(): Promise<void> }>("GoogleSignIn");
+/** Android's own Google account picker → a signed token, or "" if you closed it. */
+export const googleSignIn = (clientId: string, nonce: string) => GoogleSignIn.signIn({ clientId, nonce }).then((r) => r.idToken ?? "");
+export const googleSignOut = () => (isNative() ? GoogleSignIn.signOut().catch(() => {}) : Promise.resolve());
+
 /** Was music playing when Android reclaimed the page behind another app? (MainActivity rebuilds it when Mimo is
  *  opened again; the new page carries on.) Answered once per page; false on the web. */
 export const pageWasLost = (): Promise<boolean> =>

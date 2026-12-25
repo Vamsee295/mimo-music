@@ -10,9 +10,12 @@ import { askConfirm } from "@/components/Ask";
 import { toast } from "@/components/Swipe";
 import { makeBackup, readBackup } from "@/lib/backup";
 import { saveTextFile } from "@/lib/native";
+import { canSignIn, signOut, useAccount } from "@/lib/account";
+import { GoogleButton } from "@/components/GoogleSignIn";
 
 export default function AccountPage() {
   const lib = useLibrary();
+  const user = useAccount((s) => s.user);
   const all = listened(lib, "all"); // the same numbers as Replay → All time
   const top = all.artists.slice(0, 5);
   const max = top[0]?.n ?? 1;
@@ -55,7 +58,22 @@ export default function AccountPage() {
           aria-label="Your name"
           className="w-full max-w-xs rounded-lg bg-transparent text-center text-2xl font-bold outline-none placeholder:text-ink/30 focus:bg-ink/5"
         />
-        <p className="text-sm text-ink/40">Stored on this device only. Sign-in & sync are coming in a later update.</p>
+        {user && canSignIn ? (
+          <>
+            <p className="-mt-2 text-[15px] text-ink/55">{user.email}</p>
+            <p className="flex items-center gap-2 rounded-full bg-card px-4 py-2 text-[14px] font-medium">
+              <Icon name="check" className="size-4" /> Full songs are on
+            </p>
+          </>
+        ) : (
+          canSignIn && (
+            <div className="w-full max-w-xs">
+              <GoogleButton className="w-full" />
+              <p className="mt-3 text-[14px] text-ink/55">Sign in once and every song plays in full.</p>
+            </div>
+          )
+        )}
+        <p className="text-[13px] text-ink/50">Your library and stats stay on this phone.</p>
       </div>
 
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -117,6 +135,18 @@ export default function AccountPage() {
           </span>
           <Icon name="upload" className="size-5 text-ink/30" />
         </button>
+        {user && canSignIn && (
+          <button
+            onClick={async () => (await askConfirm("Sign out of Google? New songs won't play until you sign in again.", "Sign out")) && signOut()}
+            className="flex w-full items-center justify-between px-4 py-3 text-left hover:bg-ink/5"
+          >
+            <span>
+              Sign out
+              <span className="block text-xs text-ink/45">Your library stays on this phone</span>
+            </span>
+            <Icon name="right" className="size-5 text-ink/30" />
+          </button>
+        )}
         <input
           ref={fileInput}
           type="file"

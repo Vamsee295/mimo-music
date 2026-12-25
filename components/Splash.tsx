@@ -4,12 +4,13 @@ import { COLORS, FRAME, WAVES } from "@/lib/logo";
 const at = (i: number) => ({ "--i": i }) as CSSProperties;
 
 /**
- * Launch screen. Android first shows the logo's empty frame (styles.xml → launch_mark.png); this starts with the same
- * frame in the same place, so the hand-over can't be seen. Always dark, in both themes, for the same reason.
+ * Launch screen. Always dark, in both themes: it takes over from Android's own.
  *
- *   0.15 the five waves flow in from the left, one after another, and keep rippling · 0.45 the frame sends out two
- *   echoes · 0.75 the name rises letter by letter · then it waits for <Boot> (html[data-ready]) and you go through the
- *   window into the app.
+ *   The five waves flow in from the left, one after another, and keep rippling · the frame sends out two echoes · the
+ *   name rises letter by letter · then <Boot> (html[data-ready]) lets you go through the window into the app.
+ *
+ * The first part plays while the app is still loading: on Android 12+ Android plays the waves itself from the moment you
+ * tap (launch_anim.xml), and MainActivity hands over with the same picture in the same place (html[data-waves]).
  *
  * In the server HTML, so it shows the instant the page arrives. Every moving part is its own small layer and only
  * transform / opacity change (GPU, no blur, no masks), so it stays smooth while the app starts up behind it.
@@ -20,7 +21,7 @@ export function Splash() {
       <span className="splash-glow" />
       <div className="splash-mark">
         <span className="splash-echo" />
-        <span className="splash-echo" style={{ animationDelay: "0.75s" }} />
+        <span className="splash-echo" style={{ animationDelay: "calc(var(--name) + 0.1s)" }} />
         <svg viewBox="0 0 512 512">
           <defs>
             <linearGradient id="splash-frame" x1="0.1" y1="0" x2="0.9" y2="1">

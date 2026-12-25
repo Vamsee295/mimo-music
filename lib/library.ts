@@ -1,7 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { appBooted, guardedStorage } from "./safeStorage";
-import { cleanKey } from "./youtube";
+import { canSignIn, useAccount } from "./account";
+import { cleanKey, SERVER } from "./youtube";
 
 let libLoaded = false; // flips once saved data has been read; blocks writes before that
 import type { Track } from "./store";
@@ -162,7 +163,8 @@ const logHistory = (s: State, t: Track) => ({
 
 const editPlaylist = (ps: Playlist[], id: string, fn: (p: Playlist) => Playlist) => ps.map((p) => (p.id === id ? fn(p) : p));
 
-export const ytKey = () => cleanKey(useLibrary.getState().settings.ytKey || process.env.NEXT_PUBLIC_YT_KEY || ""); // cleanKey also repairs keys saved before cleaning existed
+/** How to ask YouTube: your own key first (your own 100 searches a day), else Mimo's server when you're signed in. */
+export const ytKey = () => cleanKey(useLibrary.getState().settings.ytKey || process.env.NEXT_PUBLIC_YT_KEY || "") || (canSignIn && useAccount.getState().user ? SERVER : ""); // cleanKey also repairs keys saved before cleaning existed
 
 export const useLibrary = create<State & Actions>()(
   persist(

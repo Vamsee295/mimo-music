@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { useForeground } from "@/lib/appState";
 import { newDay } from "@/lib/refresh";
 import { useLibrary } from "@/lib/library";
+import { useAccount, watchAccount } from "@/lib/account";
 import { usePlayer } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
 import { TabIcon, type TabIconName } from "./TabIcon";
@@ -79,7 +80,9 @@ export function Boot() {
   const { accent, reduceMotion, reduceBlur, sidebarCollapsed, sidebarWidth, theme, themeSystem } = useLibrary((s) => s.settings);
   useEffect(() => {
     usePlayer.persist.rehydrate();
+    useAccount.persist.rehydrate();
     useLibrary.persist.rehydrate();
+    watchAccount();
     (window as { __mimoBooted?: boolean }).__mimoBooted = true;
     // launch screen: leave once the app is up, but not before its whole sequence has played (owner's choice). The tagline
     // comes in last, so its own animation says when: right even if the page was slow or Android held the start back.
@@ -88,7 +91,7 @@ export function Boot() {
     const last = document.querySelector(".splash-tag")?.getAnimations()[0];
     const limit = new Promise((r) => setTimeout(r, 6500));
     Promise.race([last?.finished ?? limit, limit]).then(
-      () => new Promise((r) => setTimeout(r, 200)),
+      () => new Promise((r) => setTimeout(r, 150)) /* the phone draws Home now, behind the finished name (data-cover) */,
       () => {}, // the page was left meanwhile
     ).then(() => {
       if (!live) return;
@@ -311,6 +314,10 @@ export function Sidebar() {
 }
 
 export function Avatar({ name, big }: { name: string; big?: boolean }) {
+  const photo = useAccount((s) => s.user?.photo);
+  const [broken, setBroken] = useState("");
+  if (photo && photo !== broken)
+    return <img src={photo} alt="" referrerPolicy="no-referrer" onError={() => setBroken(photo)} className={`shrink-0 rounded-full object-cover ${big ? "size-24" : "size-8"}`} />;
   return (
     <span
       className={`grid shrink-0 place-items-center rounded-full border border-transparent bg-accent font-bold text-paper ${big ? "size-24 border text-5xl" : "size-8 text-sm"}`}

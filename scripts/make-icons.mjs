@@ -34,10 +34,32 @@ if (fs.existsSync(res)) {
       png(`${dir}/ic_launcher_monochrome.png`, 108 * k, { scale: 0.52, bold: 3, flat: true }),
     );
   }
-  // launch screen (Android draws it at 288dp): the empty frame, exactly where Splash.tsx starts before the waves flow in
-  jobs.push(png(`${res}/drawable/launch_mark.png`, 864, { scale: 0.5, waves: false }));
   // "Now playing" in the status bar: Android tints it, so plain white on nothing
   jobs.push(png(`${res}/drawable/ic_stat_mimo.png`, 96, { scale: 0.92, bold: 9, flat: true }));
 }
 await Promise.all(jobs);
 console.log(`${jobs.length + 1} icons`);
+
+// Android's launch screen: the frame, with the waves flowing in one by one (the same motion as .splash-wave in globals.css).
+// Icons there are 288dp with the logo at half size, hence 1024 units around a 512 logo.
+const arcs = (d) => d.replace(/A(\S+) (\S+) 0 ([01])([01])(\S+)/g, "A$1 $2 0 $3 $4 $5"); // Android wants the flags apart
+const ease = '<aapt:attr name="android:interpolator"><pathInterpolator android:pathData="M0,0C0.2,0.8 0.2,1 1,1"/></aapt:attr>';
+const move = (prop, from, to, start, ms) =>
+  `<objectAnimator android:propertyName="${prop}" android:valueFrom="${from}" android:valueTo="${to}" android:valueType="floatType" android:startOffset="${start}" android:duration="${ms}">${ease}</objectAnimator>`;
+const target = (name, body) => `  <target android:name="${name}"><aapt:attr name="android:animation"><set>${body}</set></aapt:attr></target>`;
+fs.writeFileSync(
+  new URL("../android/app/src/main/res/drawable/launch_anim.xml", import.meta.url),
+  `<?xml version="1.0" encoding="utf-8"?>
+<!-- made by scripts/make-icons.mjs from lib/logo.ts -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt">
+  <aapt:attr name="android:drawable"><vector android:width="288dp" android:height="288dp" android:viewportWidth="1024" android:viewportHeight="1024">
+    <group android:translateX="256" android:translateY="256">
+      <path android:fillColor="${COLORS.window}" android:pathData="M70 160A90 90 0 0 1 160 70H352A90 90 0 0 1 442 160V352A90 90 0 0 1 352 442H160A90 90 0 0 1 70 352Z"/>
+      <path android:fillType="evenOdd" android:pathData="${arcs(FRAME)}"><aapt:attr name="android:fillColor"><gradient android:type="linear" android:startX="51" android:startY="0" android:endX="461" android:endY="512"><item android:offset="0.3" android:color="${COLORS.light}"/><item android:offset="1" android:color="${COLORS.shade}"/></gradient></aapt:attr></path>
+${WAVES.map((d, i) => `      <group android:name="w${i}" android:pivotX="123" android:pivotY="256" android:scaleX="0.05" android:translateX="-46"><path android:name="p${i}" android:fillColor="#fff" android:fillAlpha="0" android:pathData="${d}"/></group>`).join("\n")}
+    </group>
+  </vector></aapt:attr>
+${WAVES.map((_, i) => target(`w${i}`, move("scaleX", 0.05, 1, 40 + i * 60, 560) + move("translateX", -46, 0, 40 + i * 60, 560)) + "\n" + target(`p${i}`, move("fillAlpha", 0, 1, 40 + i * 60, 200))).join("\n")}
+</animated-vector>
+`,
+);

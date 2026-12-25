@@ -4,6 +4,8 @@
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
 import { ytKey } from "@/lib/library";
+import { canSignIn } from "@/lib/account";
+import { askSignIn } from "./GoogleSignIn";
 import { BACK_EVENT } from "@/lib/native";
 import type { Track } from "@/lib/store";
 import { useData } from "@/lib/useData";
@@ -17,7 +19,7 @@ import { fmt } from "./TrackRow";
 /** The player listens: the song it's playing now has another video. */
 export const VERSION_EVENT = "mimo:version";
 const useOpen = create<{ track: Track | null }>(() => ({ track: null }));
-export const openVersions = (track: Track) => (ytKey() ? useOpen.setState({ track }) : toast("Add your free YouTube key in Settings first"));
+export const openVersions = (track: Track) => (ytKey() ? useOpen.setState({ track }) : canSignIn ? askSignIn() : toast("Add your free YouTube key in Settings first"));
 /** Songs whose video can be chosen: not your own files, and not a video picked from YouTube itself. */
 export const hasVersions = (t: Track) => /^\d+$/.test(t.id);
 

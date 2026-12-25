@@ -7,7 +7,7 @@ import { usePath } from "@/lib/usePath";
 import { useEffect, useState } from "react";
 import { Icon } from "./Icon";
 
-const PAGES = ["/album", "/artist", "/playlist", "/genre", "/mix", "/liked", "/settings", "/account", "/replay", "/history"];
+const PAGES = ["/album", "/artist", "/playlist", "/genre", "/mix", "/liked", "/settings", "/account", "/replay", "/history", "/privacy", "/terms"];
 const BAR = 56; // px from the top: the page title counts as "under the button" once it's above this
 
 export function BackButton() {

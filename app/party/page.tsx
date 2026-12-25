@@ -121,7 +121,7 @@ export default function PartyPage() {
           >
             {p.status === "connecting" && tried === "join" ? "Joining…" : "Join"}
           </button>
-          <p className="mt-3 text-center text-[13px] text-ink/60">You don&apos;t need a YouTube key to join: you hear the host&apos;s songs.</p>
+          <p className="mt-3 text-center text-[13px] text-ink/60">You don&apos;t need to sign in to join: you hear the host&apos;s songs.</p>
         </section>
       </div>
     );

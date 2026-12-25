@@ -17,11 +17,12 @@
     </style>
 
 
-    <!-- Cold start (before the web app draws its own animated launch screen): a plain play button on
-         black, exactly where components/Splash.tsx starts, so the change-over can't be seen. -->
+    <!-- Cold start: Android draws the logo's waves flowing in while the web app loads (12+; a still, empty frame before
+         that), then components/Splash.tsx carries on from the same picture. The time is launch_anim's own length. -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/mimo_launch</item>
-        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_mark</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/launch_anim</item>
+        <item name="windowSplashScreenAnimationDuration">850</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
         <item name="android:windowBackground">@color/mimo_launch</item>
     </style>

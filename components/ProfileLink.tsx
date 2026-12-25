@@ -9,7 +9,7 @@ import { Icon } from "./Icon";
 export function ProfileLink({ className = "" }: { className?: string }) {
   const name = useLibrary((s) => s.name);
   const path = usePath();
-  if (path.startsWith("/account") || path.startsWith("/settings") || path.startsWith("/replay") || path.startsWith("/history")) return null;
+  if (["/account", "/settings", "/replay", "/history", "/privacy", "/terms"].some((p) => path.startsWith(p))) return null;
   return (
     <Link prefetch={false}
       href="/account"

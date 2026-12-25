@@ -7,6 +7,7 @@ import { create } from "zustand";
 import { searchSongs, type Video } from "@/lib/api";
 import { cleanTitle } from "@/lib/extras";
 import { ytKey } from "@/lib/library";
+import { canSignIn } from "@/lib/account";
 import { BACK_EVENT } from "@/lib/native";
 import { usePlayer } from "@/lib/store";
 import { findClip, loadYT, titleMatch } from "@/lib/youtube";
@@ -56,7 +57,7 @@ function Watch({ video }: { video: Video }) {
     page.current?.scrollTo({ top: 0 });
     (async () => {
       const key = ytKey();
-      if (!video.yt && !key) return clip("A short clip. Add your YouTube key in Settings for the full video.");
+      if (!video.yt && !key) return clip(`A short clip. ${canSignIn ? "Sign in with Google on the Account page" : "Add your YouTube key in Settings"} for the full video.`);
       const id = await findClip(video, key).catch(() => null);
       if (!live) return;
       if (!id) return clip("The full video isn't on YouTube, so this is a short clip.");
