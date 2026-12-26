@@ -1,0 +1,80 @@
+@import "tailwindcss";
+
+:root {
+  --paper: #000000;
+  --bar: #0d0d0f;
+  --card: #1c1c1e;
+  --card-2: #2f2f31;
+  --ink: #ffffff;
+  --line: rgb(255 255 255 / 0.1);
+  --note: #30d158;
+  --danger: #ff8a8a;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-bar: var(--bar);
+  --color-card: var(--card);
+  --color-card-2: var(--card-2);
+  --color-ink: var(--ink);
+  --color-line: var(--line);
+  --color-note: var(--note);
+  --color-danger: var(--danger);
+  --font-sans: var(--font-inter), system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+.glass {
+  background-color: color-mix(in srgb, var(--bar) 65%, transparent);
+  -webkit-backdrop-filter: blur(22px) saturate(1.8);
+  backdrop-filter: blur(22px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 10px 32px rgb(0 0 0 / 0.45);
+}
+
+.glass-thick {
+  background-color: color-mix(in srgb, var(--card) 74%, transparent);
+  -webkit-backdrop-filter: blur(36px) saturate(1.8);
+  backdrop-filter: blur(36px) saturate(1.8);
+  box-shadow:
+    inset 0 0 0 0.5px rgb(255 255 255 / 0.14),
+    0 24px 64px rgb(0 0 0 / 0.55);
+}
+
+@keyframes waveRipple {
+  0%, 100% {
+    transform: translateY(0px);
+    opacity: 0.95;
+  }
+  50% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.logo-live .logo-wave {
+  animation: waveRipple 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 140ms);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .logo-live .logo-wave {
+    animation: none;
+  }
+}

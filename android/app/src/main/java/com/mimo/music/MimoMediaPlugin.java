@@ -466,8 +466,8 @@ public class MimoMediaPlugin extends Plugin {
         exo = new ExoPlayer.Builder(ctx)
             // DefaultDataSource: https through the cache above, downloaded songs (file://) straight from disk
             .setMediaSourceFactory(new DefaultMediaSourceFactory(ctx).setDataSourceFactory(new DefaultDataSource.Factory(ctx, data)))
-            // ponytail: 50s ahead, start after 1.5s of audio, 3s after a stall; raise the last two on bad networks
-            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(50_000, 50_000, 1_500, 3_000).build())
+            // Fast start (500ms) while still keeping a 50s ahead buffer for shaky networks
+            .setLoadControl(new DefaultLoadControl.Builder().setBufferDurationsMs(15_000, 50_000, 500, 1_500).build())
             .setAudioAttributes(new AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
@@ -1091,19 +1091,25 @@ public class MimoMediaPlugin extends Plugin {
         return cachedVisitorData;
     }
 
-    /** Verify that YouTube's CDN actually serves bytes for this stream URL (rejects 403 PO-Token-gated URLs like IOS). */
+    /** Verify that YouTube's CDN actually serves bytes for an un-ranged GET (matching ExoPlayer's DefaultHttpDataSource). */
     private static boolean probeStream(String url, String ua) {
         try {
             HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
             c.setInstanceFollowRedirects(true);
-            c.setConnectTimeout(5000);
-            c.setReadTimeout(5000);
+            c.setConnectTimeout(4000);
+            c.setReadTimeout(4000);
             c.setRequestMethod("GET");
             c.setRequestProperty("User-Agent", ua);
-            c.setRequestProperty("Range", "bytes=0-0");
             int code = c.getResponseCode();
+            if (code == 200 || code == 206) {
+                try (InputStream in = c.getInputStream()) {
+                    in.read();
+                } catch (Exception ignored) {}
+                c.disconnect();
+                return true;
+            }
             c.disconnect();
-            return code == 200 || code == 206;
+            return false;
         } catch (Exception ignored) {
             return false;
         }

@@ -169,15 +169,26 @@ export const nativeMedia = () =>
 // video id -> stream, remembered for an hour (YouTube's URLs live ~6h): the song is looked up while the one
 // before it still plays, so the change-over itself needs no network call
 const streams = new Map<string, { s: Stream; at: number }>();
+const badStreams = new Map<string, number>();
 
 /** Android: the song's audio-only stream (no video), from MimoMediaPlugin.audioUrl. Throws if YouTube won't
  *  give one. `fresh` skips the remembered one (it just failed). The website uses /api/audio instead. */
 export async function youtubeAudio(videoId: string, fresh = false): Promise<Stream> {
-  const hit = streams.get(videoId);
-  if (!fresh && hit && Date.now() - hit.at < 3600_000) return hit.s;
-  const s = await MimoMedia.audioUrl({ videoId });
-  streams.set(videoId, { s, at: Date.now() });
-  return s;
+  if (!fresh) {
+    const hit = streams.get(videoId);
+    if (hit && Date.now() - hit.at < 3600_000) return hit.s;
+    const badAt = badStreams.get(videoId);
+    if (badAt && Date.now() - badAt < 300_000) throw new Error("stream unavailable");
+  }
+  try {
+    const s = await MimoMedia.audioUrl({ videoId });
+    badStreams.delete(videoId);
+    streams.set(videoId, { s, at: Date.now() });
+    return s;
+  } catch (e) {
+    badStreams.set(videoId, Date.now());
+    throw e;
+  }
 }
 
 const quiet = (p: Promise<void>) => void p.catch(() => {});

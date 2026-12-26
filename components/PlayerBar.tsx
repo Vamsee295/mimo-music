@@ -728,7 +728,10 @@ export function PlayerBar() {
           chain.push(n);
         }
         if (live && gapless && stream) engine.setNext(chain);
-        if (!chain.length && k && !isLocal(upNext)) await findVideo(upNext, k);
+        if (!chain.length && k && !isLocal(upNext)) {
+          const nextId = await findVideo(upNext, k);
+          if (live && nextId && isNative()) void youtubeAudio(nextId).catch(() => {});
+        }
       } catch {
         /* the change-over looks it up again */
       }
