@@ -8,10 +8,12 @@ export function DownloadCenter({ initialRelease }: { initialRelease: ReleaseInfo
   const [release, setRelease] = useState<ReleaseInfo>(initialRelease);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [statusMsg, setStatusMsg] = useState("");
 
   const refresh = async () => {
     setLoading(true);
     setError("");
+    setStatusMsg("");
     try {
       const res = await fetch("/api/release", { cache: "no-store" });
       if (!res.ok) throw new Error(`Status ${res.status}`);
@@ -19,6 +21,8 @@ export function DownloadCenter({ initialRelease }: { initialRelease: ReleaseInfo
       setRelease(next);
       if (next.source === "fallback") {
         setError("Could not reach GitHub API right now. Showing direct latest release link.");
+      } else {
+        setStatusMsg(`Up to date — Mimo ${next.version} is the latest release.`);
       }
     } catch {
       setError("Could not refresh release metadata. Direct APK download link remains active.");
@@ -75,6 +79,11 @@ export function DownloadCenter({ initialRelease }: { initialRelease: ReleaseInfo
           {error && (
             <p role="status" className="mt-4 text-[13px] text-amber-300">
               {error}
+            </p>
+          )}
+          {!error && statusMsg && (
+            <p role="status" className="mt-4 text-[13px] text-note">
+              {statusMsg}
             </p>
           )}
 

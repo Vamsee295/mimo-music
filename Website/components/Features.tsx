@@ -87,6 +87,7 @@ export function Features() {
                 <button
                   key={f.name}
                   type="button"
+                  aria-label={`0${i + 1} ${f.name}`}
                   onClick={() => setSelected(i)}
                   className={`grid w-full gap-2 px-3 py-6 text-left transition sm:grid-cols-[52px_1fr_auto] sm:items-center sm:gap-4 ${
                     active ? "bg-white/[0.06]" : "hover:bg-white/[0.03]"

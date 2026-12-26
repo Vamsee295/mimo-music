@@ -41,7 +41,7 @@ export function Reveal({ children, className = "" }: { children: ReactNode; clas
           io.disconnect();
         }
       },
-      { threshold: 0.12 },
+      { threshold: 0.01, rootMargin: "120px 0px" },
     );
     io.observe(el);
     return () => io.disconnect();

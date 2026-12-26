@@ -27,6 +27,7 @@ export function Playground() {
   const [approved, setApproved] = useState<string[]>(["Veera Veera"]);
   const [reqIdx, setReqIdx] = useState(0);
   const [driftMs, setDriftMs] = useState(18);
+  const [syncPos, setSyncPos] = useState(42);
   const CANDIDATES = ["Kannukulla", "Oorum Blood", "Theeraadhey", "Study Lofi"];
 
   const [eq, setEq] = useState<number[]>(EQ_PRESETS["Bass Boost"]);
@@ -37,11 +38,12 @@ export function Playground() {
   useEffect(() => {
     const id = setInterval(() => {
       setDriftMs(12 + Math.floor(Math.random() * 14));
-    }, 1800);
+      setSyncPos((p) => (p >= 96 ? 8 : p + 2));
+    }, 1000);
     return () => clearInterval(id);
   }, []);
 
-  // Real-time Bezier EQ response curve drawn on Canvas2D
+  // Real-time Bezier EQ response curve with studio grid & gradient fill on Canvas2D
   useEffect(() => {
     const canvas = eqCanvasRef.current;
     if (!canvas) return;
@@ -56,32 +58,58 @@ export function Playground() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle center 0dB reference line
-    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    // Horizontal 0dB and +/-4dB grid lines
+    ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, h / 2);
-    ctx.lineTo(w, h / 2);
-    ctx.stroke();
+    [0.25, 0.5, 0.75].forEach((ratio) => {
+      ctx.beginPath();
+      ctx.moveTo(0, h * ratio);
+      ctx.lineTo(w, h * ratio);
+      ctx.stroke();
+    });
 
     const pts = eq.map((db, i) => ({
       x: (i / (eq.length - 1)) * (w - 32) + 16,
       y: h / 2 - (db / 8) * (h * 0.36),
     }));
 
+    // Vertical band grid lines
+    pts.forEach((p) => {
+      ctx.beginPath();
+      ctx.moveTo(p.x, 8);
+      ctx.lineTo(p.x, h - 8);
+      ctx.stroke();
+    });
+
     const grad = ctx.createLinearGradient(0, 0, w, 0);
     grad.addColorStop(0, "#30d158");
     grad.addColorStop(0.5, "#ffffff");
     grad.addColorStop(1, "#38bdf8");
 
+    const traceCurve = () => {
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2;
+        ctx.bezierCurveTo(mx, pts[i].y, mx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y);
+      }
+    };
+
+    // Translucent area fill under curve
+    const fillGrad = ctx.createLinearGradient(0, 0, 0, h);
+    fillGrad.addColorStop(0, "rgba(48, 209, 88, 0.22)");
+    fillGrad.addColorStop(1, "rgba(48, 209, 88, 0.0)");
+    ctx.beginPath();
+    traceCurve();
+    ctx.lineTo(pts[pts.length - 1].x, h);
+    ctx.lineTo(pts[0].x, h);
+    ctx.closePath();
+    ctx.fillStyle = fillGrad;
+    ctx.fill();
+
     ctx.strokeStyle = grad;
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 0; i < pts.length - 1; i++) {
-      const mx = (pts[i].x + pts[i + 1].x) / 2;
-      ctx.bezierCurveTo(mx, pts[i].y, mx, pts[i + 1].y, pts[i + 1].x, pts[i + 1].y);
-    }
+    traceCurve();
     ctx.stroke();
 
     pts.forEach((p) => {
@@ -116,7 +144,7 @@ export function Playground() {
               Focus on the line being sung.
             </h2>
             <p className="mt-4 text-[16px] leading-relaxed text-ink/68">
-              Inactive lines blur softly out of the way. On Android, ML Kit translates lyrics right on your phone without
+              Inactive lines dim softly out of the way. On Android, ML Kit translates lyrics right on your phone without
               sending text to a server.
             </p>
             <div className="mt-7 flex flex-wrap gap-2.5">
@@ -150,7 +178,7 @@ export function Playground() {
                   type="button"
                   onClick={() => setActiveLine(idx)}
                   className={`block w-full text-left transition-all duration-300 ${
-                    active ? "scale-[1.02] text-ink" : "text-ink/30 blur-[1.2px] hover:text-ink/65 hover:blur-none"
+                    active ? "scale-[1.02] text-ink" : "text-ink/30 hover:text-ink/70"
                   }`}
                 >
                   <span className="block text-[22px] font-bold leading-snug tracking-tight sm:text-[28px]">
@@ -168,6 +196,9 @@ export function Playground() {
         {/* Stage 2: Listen Together Live Sync Rail */}
         <Reveal className="grid gap-10 py-24 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:gap-16">
           <div>
+            <p className="mb-3 text-[13px] font-semibold uppercase tracking-[0.16em] text-ink/45">
+              02 · Listen Together
+            </p>
             <div className="flex flex-wrap items-center gap-3">
               <span className="relative grid size-7 place-items-center rounded-full bg-violet-500/20">
                 <span className="pulse-ring absolute inset-0 rounded-full border border-violet-400/60" />
@@ -206,6 +237,28 @@ export function Playground() {
           </div>
 
           <div className="space-y-4 border-l border-line pl-6 sm:pl-8">
+            {/* Live Dual-Device Sync Playhead */}
+            <div className="space-y-2.5 border-b border-line pb-4">
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] font-medium text-ink/60">
+                  <span>Host Device</span>
+                  <span className="font-mono text-note">Synced</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-white transition-all duration-700" style={{ width: `${syncPos}%` }} />
+                </div>
+              </div>
+              <div>
+                <div className="mb-1 flex justify-between text-[11px] font-medium text-ink/60">
+                  <span>Guest Device</span>
+                  <span className="font-mono text-ink/50">±{driftMs}ms</span>
+                </div>
+                <div className="h-1.5 overflow-hidden rounded-full bg-white/10">
+                  <div className="h-full rounded-full bg-violet-400 transition-all duration-700" style={{ width: `${syncPos}%` }} />
+                </div>
+              </div>
+            </div>
+
             <div className="text-[12px] font-semibold uppercase tracking-wider text-ink/45">
               Synced Queue · {approved.join(" → ")}
             </div>

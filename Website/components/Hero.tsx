@@ -4,125 +4,35 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { formatBytes, type ReleaseInfo } from "@/lib/release";
 import { LogoMark } from "./LogoMark";
 
-const MOODS = [
-  {
-    id: "midnight",
-    label: "Night Drive",
-    title: "Midnight Telemetry",
-    artist: "Synth & Sub-Bass",
-    duration: 216,
-    color: "#fb7185",
-    color2: "#f97316",
-    freqs: [130.81, 164.81, 196.0, 246.94], // Cmaj7 warm pad
-  },
-  {
-    id: "lofi",
-    label: "Study Lofi",
-    title: "Rain on Glass",
-    artist: "Chillhop · Focus",
-    duration: 184,
-    color: "#38bdf8",
-    color2: "#6366f1",
-    freqs: [146.83, 174.61, 220.0, 261.63], // Dm7
-  },
-  {
-    id: "party",
-    label: "Party Sync",
-    title: "Same Second Live",
-    artist: "Room MIMO-9X · 4 Listeners",
-    duration: 232,
-    color: "#c084fc",
-    color2: "#30d158",
-    freqs: [164.81, 196.0, 246.94, 293.66], // Em7
-  },
+const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
+const DURATION = 216;
+
+const RIBBON_ITEMS = [
+  "Media3 ExoPlayer",
+  "50s Ahead Buffer",
+  "200 MB Disk Cache",
+  "Listen Together Sync",
+  "On-Device ML Kit Lyrics",
+  "5-Band Hardware EQ",
+  "Android Auto Ready",
+  "Zero Ads · Zero Tracking",
 ];
 
-const fmt = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.floor(sec % 60)).padStart(2, "0")}`;
-
 export function Hero({ release }: { release: ReleaseInfo }) {
-  const [moodIdx, setMoodIdx] = useState(0);
   const [playing, setPlaying] = useState(true);
-  const [soundOn, setSoundOn] = useState(false);
   const [pos, setPos] = useState(58);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const audioRef = useRef<{
-    ctx: AudioContext;
-    gain: GainNode;
-    oscs: OscillatorNode[];
-    analyser: AnalyserNode;
-  } | null>(null);
-
-  const mood = MOODS[moodIdx];
 
   useEffect(() => {
     if (!playing) return;
     const id = setInterval(() => {
-      setPos((p) => (p + 1 >= mood.duration ? 0 : p + 1));
+      setPos((p) => (p + 1 >= DURATION ? 0 : p + 1));
     }, 1000);
     return () => clearInterval(id);
-  }, [playing, mood.duration]);
+  }, [playing]);
 
-  // Web Audio API warm synth engine (real browser audio when user enables Sound)
-  useEffect(() => {
-    if (!soundOn || !playing) {
-      if (audioRef.current) {
-        audioRef.current.gain.gain.setTargetAtTime(0, audioRef.current.ctx.currentTime, 0.08);
-      }
-      return;
-    }
-
-    const startSynth = async () => {
-      if (!audioRef.current) {
-        const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        const ctx = new AudioCtx();
-        const filter = ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.value = 620;
-        const gain = ctx.createGain();
-        gain.gain.value = 0;
-        const analyser = ctx.createAnalyser();
-        analyser.fftSize = 64;
-        filter.connect(gain);
-        gain.connect(analyser);
-        analyser.connect(ctx.destination);
-
-        const oscs = mood.freqs.map((f, idx) => {
-          const osc = ctx.createOscillator();
-          osc.type = idx % 2 === 0 ? "sine" : "triangle";
-          osc.frequency.value = f;
-          osc.connect(filter);
-          osc.start();
-          return osc;
-        });
-        audioRef.current = { ctx, gain, oscs, analyser };
-      }
-
-      const rig = audioRef.current;
-      if (rig.ctx.state === "suspended") await rig.ctx.resume();
-      rig.oscs.forEach((osc, i) => {
-        osc.frequency.setTargetAtTime(mood.freqs[i] || mood.freqs[0], rig.ctx.currentTime, 0.15);
-      });
-      rig.gain.gain.setTargetAtTime(0.055, rig.ctx.currentTime, 0.18);
-    };
-
-    void startSynth();
-  }, [soundOn, playing, mood]);
-
-  useEffect(() => {
-    return () => {
-      if (audioRef.current) {
-        audioRef.current.oscs.forEach((o) => {
-          try {
-            o.stop();
-          } catch {}
-        });
-        void audioRef.current.ctx.close();
-        audioRef.current = null;
-      }
-    };
-  }, []);
-
-  // 60fps Canvas2D fluid frequency visualizer
+  // Crisp 60fps Canvas2D mirrored spectrum + waveform (silent, zero blurry backdrop)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -130,7 +40,6 @@ export function Hero({ release }: { release: ReleaseInfo }) {
     if (!ctx) return;
     let raf = 0;
     let t = 0;
-    const data = new Uint8Array(32);
 
     const draw = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -143,31 +52,26 @@ export function Hero({ release }: { release: ReleaseInfo }) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       ctx.clearRect(0, 0, w, h);
 
-      if (soundOn && playing && audioRef.current) {
-        audioRef.current.analyser.getByteFrequencyData(data);
-      }
-
       t += playing ? 0.032 : 0.004;
-      const bars = 36;
+      const bars = 42;
       const gap = w / bars;
 
-      const grad = ctx.createLinearGradient(0, 0, w, h);
-      grad.addColorStop(0, mood.color);
-      grad.addColorStop(1, mood.color2);
-      ctx.fillStyle = grad;
+      const grad = ctx.createLinearGradient(0, 0, w, 0);
+      grad.addColorStop(0, "#ffffff");
+      grad.addColorStop(0.55, "#d4d4d8");
+      grad.addColorStop(1, "#30d158");
 
+      ctx.fillStyle = grad;
       for (let i = 0; i < bars; i++) {
-        const fft = soundOn && playing ? (data[i % data.length] || 0) / 255 : 0;
         const wave =
-          0.32 +
+          0.3 +
           0.26 * Math.sin(t * 2.1 + i * 0.42) +
-          0.18 * Math.cos(t * 1.4 - i * 0.27) +
-          fft * 0.48;
+          0.18 * Math.cos(t * 1.4 - i * 0.27);
         const amp = playing ? Math.max(0.14, Math.min(0.95, wave)) : 0.12;
         const bh = amp * h * 0.78;
-        const x = i * gap + gap * 0.22;
-        const bw = Math.max(3, gap * 0.56);
-        const y = h - bh;
+        const x = i * gap + gap * 0.24;
+        const bw = Math.max(3, gap * 0.52);
+        const y = (h - bh) / 2;
         ctx.beginPath();
         ctx.roundRect(x, y, bw, bh, bw / 2);
         ctx.fill();
@@ -178,47 +82,21 @@ export function Hero({ release }: { release: ReleaseInfo }) {
 
     raf = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(raf);
-  }, [mood.color, mood.color2, playing, soundOn]);
+  }, [playing]);
 
   return (
-    <section className="relative flex min-h-[92vh] flex-col justify-center overflow-hidden px-4 pb-16 pt-28 sm:px-6 sm:pt-32">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-1/3 -z-10 h-[560px] w-[900px] -translate-x-1/2 -translate-y-1/2 rounded-full opacity-30 blur-[120px] transition-colors duration-700"
-        style={{ background: `radial-gradient(circle, ${mood.color}, ${mood.color2}, transparent 70%)` }}
-      />
-
-      <div className="mx-auto w-full max-w-6xl">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="inline-flex items-center gap-2.5 rounded-full border border-line bg-white/[0.04] px-3.5 py-1.5 text-[13px] font-medium text-ink/85">
-            <LogoMark live={playing} className="size-4 text-ink" />
-            <span>Mimo {release.version} for Android</span>
-            <span className="text-ink/35">·</span>
-            <span className="text-note">Free &amp; Ad-Free</span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {MOODS.map((m, idx) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  setMoodIdx(idx);
-                  setPlaying(true);
-                }}
-                className={`rounded-full px-3.5 py-1.5 text-[12px] font-semibold transition ${
-                  idx === moodIdx ? "bg-ink text-paper" : "bg-white/[0.06] text-ink/70 hover:text-ink"
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
+    <section className="relative overflow-hidden pt-28 sm:pt-32">
+      <div className="mx-auto w-full max-w-6xl px-4 pb-16 sm:px-6 lg:pb-24">
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-line bg-white/[0.04] px-3.5 py-1.5 text-[13px] font-medium text-ink/85">
+          <LogoMark live={playing} className="size-4 text-ink" />
+          <span>Mimo {release.version} for Android</span>
+          <span className="text-ink/35">·</span>
+          <span className="text-note">Free &amp; Ad-Free</span>
         </div>
 
-        <div className="mt-10 grid items-end gap-10 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="mt-8 grid items-center gap-12 lg:grid-cols-[1.12fr_0.88fr]">
           <div>
-            <h1 className="text-[clamp(3rem,7.2vw,5.8rem)] font-bold leading-[0.96] tracking-[-0.045em] text-ink">
+            <h1 className="text-[clamp(3rem,7.2vw,5.8rem)] font-bold leading-[0.95] tracking-[-0.045em] text-ink">
               Your Music.
               <br />
               <span className="text-ink/45">Your World.</span>
@@ -239,15 +117,12 @@ export function Hero({ release }: { release: ReleaseInfo }) {
                 </svg>
                 Download APK ({release.version})
               </a>
-              <button
-                type="button"
-                onClick={() => setSoundOn((v) => !v)}
-                className={`glass inline-flex h-13 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-semibold transition ${
-                  soundOn ? "border border-note/50 text-note" : "text-ink hover:bg-white/10"
-                }`}
+              <a
+                href="#playground"
+                className="inline-flex h-13 items-center justify-center gap-2 rounded-full border border-line bg-card px-6 text-[15px] font-semibold text-ink transition hover:bg-card-2"
               >
-                <span>{soundOn ? "Live Synth: On" : "Hear Web Synth"}</span>
-              </button>
+                Explore Experience
+              </a>
             </div>
 
             <p className="mt-4 text-[13px] text-ink/50">
@@ -255,21 +130,38 @@ export function Hero({ release }: { release: ReleaseInfo }) {
             </p>
           </div>
 
-          {/* Real-time Canvas2D Audio Stage (No Generic Card Border) */}
-          <div className="relative pt-4">
-            <div className="flex items-baseline justify-between gap-4">
-              <div>
-                <p className="text-[12px] font-semibold uppercase tracking-[0.14em] text-ink/45">
-                  Interactive Audio Stage
-                </p>
-                <h2 className="mt-1 text-2xl font-bold tracking-tight text-ink">{mood.title}</h2>
-                <p className="text-[14px] text-ink/60">{mood.artist}</p>
+          {/* Crisp 3D-Tilt Audio Stage */}
+          <div
+            onPointerMove={(e) => {
+              const r = e.currentTarget.getBoundingClientRect();
+              const x = (e.clientX - r.left) / r.width - 0.5;
+              const y = (e.clientY - r.top) / r.height - 0.5;
+              setTilt({ rx: Math.round(-y * 8), ry: Math.round(x * 10) });
+            }}
+            onPointerLeave={() => setTilt({ rx: 0, ry: 0 })}
+            style={{
+              transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              transition: "transform 0.25s ease-out",
+            }}
+            className="rounded-[32px] border border-line bg-bar p-6 sm:p-7"
+          >
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="grid size-12 shrink-0 place-items-center rounded-2xl border border-line bg-black">
+                  <LogoMark live={playing} className="size-7 text-ink" />
+                </div>
+                <div>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-note">
+                    Mimo Audio Engine
+                  </p>
+                  <h2 className="mt-0.5 text-xl font-bold tracking-tight text-ink">Media3 ExoPlayer</h2>
+                </div>
               </div>
               <button
                 type="button"
                 onClick={() => setPlaying((v) => !v)}
                 aria-label={playing ? "Pause visualizer" : "Play visualizer"}
-                className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper transition active:scale-95"
+                className="grid size-12 shrink-0 place-items-center rounded-full bg-ink text-paper shadow-lg transition active:scale-95"
               >
                 {playing ? (
                   <svg viewBox="0 0 24 24" className="size-5 fill-current">
@@ -289,19 +181,31 @@ export function Hero({ release }: { release: ReleaseInfo }) {
               <input
                 type="range"
                 min={0}
-                max={mood.duration}
+                max={DURATION}
                 value={pos}
                 onChange={(e) => setPos(Number(e.target.value))}
                 aria-label="Track scrubber"
                 className="mimo-range w-full"
-                style={{ "--p": `${(pos / mood.duration) * 100}%` } as CSSProperties}
+                style={{ "--p": `${(pos / DURATION) * 100}%` } as CSSProperties}
               />
               <div className="mt-1.5 flex justify-between text-[12px] tabular-nums text-ink/50">
                 <span>{fmt(pos)}</span>
-                <span>-{fmt(Math.max(0, mood.duration - pos))}</span>
+                <span>-{fmt(Math.max(0, DURATION - pos))}</span>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Kinetic Feature Marquee Ribbon */}
+      <div className="overflow-hidden border-y border-line bg-white/[0.02] py-3.5">
+        <div className="marquee-track flex items-center gap-8 text-[13px] font-medium tracking-wide text-ink/55">
+          {[...RIBBON_ITEMS, ...RIBBON_ITEMS].map((item, idx) => (
+            <span key={`${item}-${idx}`} className="flex shrink-0 items-center gap-8">
+              <span>{item}</span>
+              <span className="size-1 rounded-full bg-ink/25" aria-hidden="true" />
+            </span>
+          ))}
         </div>
       </div>
     </section>
