@@ -54,6 +54,50 @@ body {
     0 24px 64px rgb(0 0 0 / 0.55);
 }
 
+input[type="range"].mimo-range {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+input[type="range"].mimo-range::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 9999px;
+  background: linear-gradient(
+    to right,
+    #ffffff 0%,
+    #ffffff var(--p, 0%),
+    rgb(255 255 255 / 0.2) var(--p, 0%),
+    rgb(255 255 255 / 0.2) 100%
+  );
+}
+input[type="range"].mimo-range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  margin-top: -5px;
+  height: 14px;
+  width: 14px;
+  border-radius: 9999px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.5);
+  transition: transform 0.15s ease;
+}
+input[type="range"].mimo-range:hover::-webkit-slider-thumb {
+  transform: scale(1.18);
+}
+
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition:
+    opacity 0.75s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.75s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.reveal.in {
+  opacity: 1;
+  transform: translateY(0);
+}
+
 @keyframes waveRipple {
   0%, 100% {
     transform: translateY(0px);
@@ -70,11 +114,32 @@ body {
   animation-delay: calc(var(--i, 0) * 140ms);
 }
 
+@keyframes pulseRing {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.pulse-ring {
+  animation: pulseRing 2.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
   }
-  .logo-live .logo-wave {
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .logo-live .logo-wave,
+  .pulse-ring {
     animation: none;
   }
 }

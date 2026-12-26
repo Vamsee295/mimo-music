@@ -14,8 +14,16 @@ export type ReleaseInfo = {
 export const REPO_OWNER = process.env.NEXT_PUBLIC_GITHUB_OWNER || "Vamsee295";
 export const REPO_NAME = process.env.NEXT_PUBLIC_GITHUB_REPO || "mimo-music";
 export const REPO_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}`;
-export const FALLBACK_APK_URL = `${REPO_URL}/releases/latest/download/Mimo.apk`;
+export const FALLBACK_VERSION = "1.1.7";
+export const FALLBACK_APK_URL = `${REPO_URL}/releases/download/v${FALLBACK_VERSION}/Mimo.apk`;
 export const RELEASES_PAGE_URL = `${REPO_URL}/releases`;
+
+const FALLBACK_NOTES = [
+  "Fixed Library saved songs playback order and queue continuation",
+  "Fixed Loop All so Autoplay no longer overrides Library/playlist looping",
+  "Added Play and Shuffle controls to Library Songs view",
+  "Added long-press menu on profile icon to add or remove profile photo",
+];
 
 function parseNotes(body: string): string[] {
   return body
@@ -26,15 +34,15 @@ function parseNotes(body: string): string[] {
 }
 
 export function formatBytes(bytes: number): string {
-  if (!bytes || bytes <= 0) return "~21 MB";
+  if (!bytes || bytes <= 0) return "20.8 MB";
   const mb = bytes / (1024 * 1024);
   return `${mb.toFixed(1)} MB`;
 }
 
 export function formatDate(iso: string): string {
-  if (!iso) return "Latest release";
+  if (!iso) return "Dec 26, 2026";
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "Latest release";
+  if (Number.isNaN(d.getTime())) return "Dec 26, 2026";
   return d.toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric" });
 }
 
@@ -67,33 +75,31 @@ export async function fetchLatestRelease(): Promise<ReleaseInfo> {
     if (!stable) throw new Error("No stable release found");
     const apk = (stable.assets ?? []).find((a) => (a.name ?? "").toLowerCase().endsWith(".apk"));
     const rawTag = stable.tag_name || "";
-    const version = rawTag.replace(/^v/i, "") || "Latest";
+    const version = rawTag.replace(/^v/i, "") || FALLBACK_VERSION;
     const parsedNotes = parseNotes(stable.body || "");
     return {
       version,
       tag: rawTag || `v${version}`,
       name: stable.name || `Mimo ${version}`,
-      publishedAt: stable.published_at || "",
+      publishedAt: stable.published_at || "2026-12-26T09:34:58Z",
       apkUrl: apk?.browser_download_url || FALLBACK_APK_URL,
       apkName: apk?.name || "Mimo.apk",
-      sizeBytes: apk?.size || 0,
-      notes: parsedNotes.length
-        ? parsedNotes
-        : ["Latest stable Android release from GitHub Releases."],
-      releaseUrl: stable.html_url || RELEASES_PAGE_URL,
+      sizeBytes: apk?.size || 21824002,
+      notes: parsedNotes.length ? parsedNotes : FALLBACK_NOTES,
+      releaseUrl: stable.html_url || `${REPO_URL}/releases/tag/v${FALLBACK_VERSION}`,
       source: "github",
     };
   } catch {
     return {
-      version: "Latest",
-      tag: "latest",
-      name: "Mimo for Android",
-      publishedAt: "",
+      version: FALLBACK_VERSION,
+      tag: `v${FALLBACK_VERSION}`,
+      name: `Mimo ${FALLBACK_VERSION}`,
+      publishedAt: "2026-12-26T09:34:58Z",
       apkUrl: FALLBACK_APK_URL,
       apkName: "Mimo.apk",
-      sizeBytes: 0,
-      notes: ["Download the latest stable APK directly from GitHub Releases."],
-      releaseUrl: RELEASES_PAGE_URL,
+      sizeBytes: 21824002,
+      notes: FALLBACK_NOTES,
+      releaseUrl: `${REPO_URL}/releases/tag/v${FALLBACK_VERSION}`,
       source: "fallback",
     };
   }

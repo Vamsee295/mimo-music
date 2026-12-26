@@ -5,8 +5,8 @@ import Link from "next/link";
 import { LogoMark } from "./LogoMark";
 
 const LINKS = [
-  { href: "/#features", label: "Features" },
-  { href: "/#experience", label: "Experience" },
+  { href: "/#playground", label: "Playground" },
+  { href: "/#features", label: "Capabilities" },
   { href: "/#download", label: "Download" },
   { href: "/#about", label: "About" },
 ];
@@ -21,7 +21,7 @@ export function Navbar({ apkUrl }: { apkUrl: string }) {
         className="glass mx-auto flex h-14 max-w-6xl items-center justify-between rounded-full px-4 sm:px-6"
       >
         <Link href="/" className="flex items-center gap-2.5 text-ink">
-          <LogoMark className="size-7 text-ink" />
+          <LogoMark live className="size-7 text-ink" />
           <span className="text-[17px] font-bold tracking-tight">Mimo</span>
         </Link>
 
@@ -40,9 +40,9 @@ export function Navbar({ apkUrl }: { apkUrl: string }) {
         <div className="flex items-center gap-2">
           <a
             href={apkUrl}
-            className="hidden h-9 items-center rounded-full bg-ink px-4 text-[13px] font-semibold text-paper transition-opacity hover:opacity-90 sm:inline-flex"
+            className="hidden h-9 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-semibold text-paper transition-opacity hover:opacity-90 sm:inline-flex"
           >
-            Download APK
+            <span>Download APK</span>
           </a>
           <button
             type="button"
