@@ -35,6 +35,8 @@ public class MainActivity extends BridgeActivity {
         holdLaunchScreen(splash);
         // pulling past the end stretched the whole screen, tab bar and player included
         getBridge().getWebView().setOverScrollMode(android.view.View.OVER_SCROLL_NEVER);
+        // Listen Together / auto-advance starts audio from async Realtime or queue events outside a tap gesture
+        getBridge().getWebView().getSettings().setMediaPlaybackRequiresUserGesture(false);
         // Android 13+: ask once to show the "Now playing" notification (music plays either way)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
             && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

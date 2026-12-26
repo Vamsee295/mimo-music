@@ -39,6 +39,8 @@ assert.equal(cleanTrack({ ...song, art: "javascript:alert(1)" })!.art, "");
 assert.equal(cleanTrack({ title: "no id" }), null);
 assert.equal(cleanState({ track: song, videoId: "../../evil", pos: 1, at: 1, playing: true, upNext: "x" })!.videoId, null);
 assert.equal(cleanState({ pos: "1" }), null);
+assert.equal(cleanState({ pos: 1, at: 1, seq: 7 })?.seq, 7);
+assert.equal(cleanState({ pos: 1, at: 1, seq: -3 })?.seq, undefined);
 
 // only the phone that made the party can speak as its host
 (async () => {

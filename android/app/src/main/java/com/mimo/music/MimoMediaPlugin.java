@@ -97,6 +97,7 @@ public class MimoMediaPlugin extends Plugin {
     private Bitmap art;
     private long durationMs = 0, positionMs = 0;
     private boolean playing = false;
+    private boolean buffering = false;
 
     // While music plays with the screen off, Android naps the CPU and throttles Wi-Fi to save battery; the
     // audio buffer then briefly runs dry and you hear crackles. Like other music apps, hold a CPU wake lock
@@ -280,6 +281,7 @@ public class MimoMediaPlugin extends Plugin {
         // the native player knows the real position; the page's copy goes stale while the screen is off
         if (exo != null && exo.getMediaItemCount() > 0 && exo.getPlaybackState() != Player.STATE_IDLE) positionMs = exo.getCurrentPosition();
         playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+        buffering = Boolean.TRUE.equals(call.getBoolean("buffering", false));
         liked = Boolean.TRUE.equals(call.getBoolean("liked", false));
         String url = call.getString("artwork", "");
         if (url == null) url = "";
@@ -335,12 +337,17 @@ public class MimoMediaPlugin extends Plugin {
         if (durationMs > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs); // shows the seek bar
         if (art != null) m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
         session.setMetadata(m.build());
+        boolean exoOwned = exo != null && exo.getMediaItemCount() > 0;
+        boolean activeAudio = playing && !buffering && (!exoOwned || exo.isPlaying());
+        int playbackState = !playing
+            ? PlaybackStateCompat.STATE_PAUSED
+            : activeAudio ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_BUFFERING;
         session.setPlaybackState(new PlaybackStateCompat.Builder()
             .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
                 | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
                 | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
-            // 1 = moving: the system advances the seek bar by itself between updates
-            .setState(playing ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_PAUSED, positionMs, playing ? 1f : 0f)
+            // 1 = moving only while audio is actually outputting; 0 = still while paused/buffering/resolving
+            .setState(playbackState, positionMs, activeAudio ? 1f : 0f)
             // ♥ on the lock screen / system media controls (Android 13+ draws these from the session)
             .addCustomAction(new PlaybackStateCompat.CustomAction.Builder(CUSTOM_LIKE, liked ? "Unlove" : "Love",
                 liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline).build())
@@ -488,11 +495,29 @@ public class MimoMediaPlugin extends Plugin {
             @Override
             public void onPlaybackStateChanged(int state) {
                 if (state == Player.STATE_ENDED) emit("ended", -1);
-                else if (state == Player.STATE_READY) emitTime(); // the real length, also with the screen off
+                else if (state == Player.STATE_READY) {
+                    long d = exo.getDuration();
+                    if (d != C.TIME_UNSET && d > 0) durationMs = d;
+                    positionMs = Math.max(0, exo.getCurrentPosition());
+                    applySession();
+                    emitTime(); // the real length, also with the screen off
+                }
+            }
+
+            @Override
+            public void onIsPlayingChanged(boolean isPlaying) {
+                if (!playing || session == null) return;
+                positionMs = Math.max(0, exo.getCurrentPosition());
+                applySession();
+                if (isPlaying) emitTime();
             }
 
             @Override
             public void onPlayerError(PlaybackException e) {
+                if (playing && session != null) {
+                    positionMs = Math.max(0, exo.getCurrentPosition());
+                    applySession(); // stops notification bar from ticking while recovering
+                }
                 emit("error", -1); // the page gets a fresh link and resumes, or skips
             }
 
@@ -1024,6 +1049,65 @@ public class MimoMediaPlugin extends Plugin {
     static final long DATA_SAVER_BPS = 80_000;
     static final String VR_UA = "com.google.android.apps.youtube.vr.oculus/" + VR_VERSION
         + " (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+    private volatile String cachedVisitorData = "";
+    private volatile long visitorDataAt = 0;
+
+    private String visitorData(boolean refresh) {
+        long now = System.currentTimeMillis();
+        if (!refresh && !cachedVisitorData.isEmpty() && now - visitorDataAt < 3600_000L) return cachedVisitorData;
+        try {
+            String body = new org.json.JSONObject().put("context", new org.json.JSONObject().put("client",
+                new org.json.JSONObject().put("clientName", "ANDROID_VR").put("clientVersion", VR_VERSION)
+                    .put("osName", "Android").put("osVersion", "12L").put("androidSdkVersion", 32))).toString();
+            HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/youtubei/v1/visitor_id").openConnection();
+            try {
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(6000);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setRequestProperty("User-Agent", VR_UA);
+                try (java.io.OutputStream o = c.getOutputStream()) {
+                    o.write(body.getBytes("UTF-8"));
+                }
+                if (c.getResponseCode() == 200) {
+                    java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+                    try (InputStream in = c.getInputStream()) {
+                        byte[] buf = new byte[4096];
+                        for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                    }
+                    org.json.JSONObject rc = new org.json.JSONObject(out.toString("UTF-8")).optJSONObject("responseContext");
+                    String vd = rc == null ? "" : rc.optString("visitorData", "");
+                    if (!vd.isEmpty()) {
+                        cachedVisitorData = vd;
+                        visitorDataAt = now;
+                        return vd;
+                    }
+                }
+            } finally {
+                c.disconnect();
+            }
+        } catch (Exception ignored) {}
+        return cachedVisitorData;
+    }
+
+    /** Verify that YouTube's CDN actually serves bytes for this stream URL (rejects 403 PO-Token-gated URLs like IOS). */
+    private static boolean probeStream(String url, String ua) {
+        try {
+            HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+            c.setInstanceFollowRedirects(true);
+            c.setConnectTimeout(5000);
+            c.setReadTimeout(5000);
+            c.setRequestMethod("GET");
+            c.setRequestProperty("User-Agent", ua);
+            c.setRequestProperty("Range", "bytes=0-0");
+            int code = c.getResponseCode();
+            c.disconnect();
+            return code == 200 || code == 206;
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
 
     @PluginMethod
     public void audioUrl(final PluginCall call) {
@@ -1033,22 +1117,35 @@ public class MimoMediaPlugin extends Plugin {
             return;
         }
         io.submit(() -> {
-            // each client in turn: if YouTube refuses one (old version, "sign in to confirm you're not a bot"),
-            // the next one often still works. The first refusal's reason is what the page shows.
+            // each client in turn: if YouTube refuses one (bot check, 403 stream URL), refresh visitorData or try next
             String why = null;
+            String vd = visitorData(false);
             for (String[] cl : CLIENTS) {
-                try {
-                    org.json.JSONObject res = player(id, cl);
-                    JSObject r = pick(res, Boolean.TRUE.equals(call.getBoolean("best", false)), cl[5]);
-                    if (r != null) {
-                        r.put("key", id + "." + r.getString("itag") + "." + r.getString("mod"));
-                        call.resolve(r);
-                        return;
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try {
+                        org.json.JSONObject res = player(id, cl, vd);
+                        JSObject r = pick(res, Boolean.TRUE.equals(call.getBoolean("best", false)), cl[5]);
+                        if (r != null) {
+                            if (probeStream(r.getString("url"), cl[5])) {
+                                r.put("key", id + "." + r.getString("itag") + "." + r.getString("mod"));
+                                call.resolve(r);
+                                return;
+                            }
+                            if (why == null) why = cl[0] + " stream returned 403";
+                            break;
+                        }
+                        org.json.JSONObject ps = res.optJSONObject("playabilityStatus");
+                        String status = ps == null ? "" : ps.optString("status", "");
+                        if (attempt == 0 && "LOGIN_REQUIRED".equals(status)) {
+                            vd = visitorData(true);
+                            continue;
+                        }
+                        if (why == null) why = ps == null ? "YouTube sent no audio" : ps.optString("reason", status.isEmpty() ? "YouTube sent no audio" : status);
+                        break;
+                    } catch (Exception e) {
+                        if (why == null) why = e.getClass().getSimpleName() + ": " + e.getMessage();
+                        break;
                     }
-                    org.json.JSONObject ps = res.optJSONObject("playabilityStatus");
-                    if (why == null) why = ps == null ? "YouTube sent no audio" : ps.optString("reason", ps.optString("status", "YouTube sent no audio"));
-                } catch (Exception e) {
-                    if (why == null) why = e.getClass().getSimpleName() + ": " + e.getMessage();
                 }
             }
             call.reject(why == null ? "no audio" : why);
@@ -1071,11 +1168,12 @@ public class MimoMediaPlugin extends Plugin {
     }
 
     /** YouTube's player answer for one video, asked as client `cl`. Throws with the HTTP status on a refusal. */
-    private org.json.JSONObject player(String id, String[] cl) throws Exception {
+    private org.json.JSONObject player(String id, String[] cl, String visitorData) throws Exception {
         org.json.JSONObject client = new org.json.JSONObject()
             .put("clientName", cl[0]).put("clientVersion", cl[1])
             .put("deviceMake", cl[3]).put("deviceModel", cl[4]).put("osName", cl[6]).put("osVersion", cl[7]).put("hl", "en");
         if (!cl[8].isEmpty()) client.put("androidSdkVersion", Integer.parseInt(cl[8]));
+        if (visitorData != null && !visitorData.isEmpty()) client.put("visitorData", visitorData);
         String body = new org.json.JSONObject()
             .put("context", new org.json.JSONObject().put("client", client))
             .put("videoId", id).put("contentCheckOk", true).put("racyCheckOk", true).toString();
@@ -1089,6 +1187,7 @@ public class MimoMediaPlugin extends Plugin {
             c.setRequestProperty("User-Agent", cl[5]);
             c.setRequestProperty("X-YouTube-Client-Name", cl[2]);
             c.setRequestProperty("X-YouTube-Client-Version", cl[1]);
+            if (visitorData != null && !visitorData.isEmpty()) c.setRequestProperty("X-Goog-Visitor-Id", visitorData);
             try (java.io.OutputStream o = c.getOutputStream()) {
                 o.write(body.getBytes("UTF-8"));
             }

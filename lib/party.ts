@@ -94,11 +94,13 @@ type PartyState = {
   clockSynced: boolean; // guest: at least one pong received so offset is measured
   locallyPaused: boolean; // guest: user paused their own phone in host-only mode
   audioBlocked: boolean; // guest: WebView/browser blocked autoplay; user tap needed to start sound
+  hostLeftNotice: string; // guest: popup message when the host ended or left the party
   log: { at: number; text: string }[]; // this session on this phone, newest first
   hostAway: boolean; // guest: the host dropped (reload, lost signal); waiting for them to come back
 };
 
-export const useParty = create<PartyState>(() => ({ code: "", role: null, status: "idle", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, clockSynced: false, locallyPaused: false, audioBlocked: false, log: [], hostAway: false }));
+export const useParty = create<PartyState>(() => ({ code: "", role: null, status: "idle", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, clockSynced: false, locallyPaused: false, audioBlocked: false, hostLeftNotice: "", log: [], hostAway: false }));
+export const dismissHostLeft = () => useParty.setState({ hostLeftNotice: "" });
 
 /** The rules of the party you're in. */
 export const partyRules = (members: Member[]) => {
@@ -338,7 +340,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
       send("hello", { from: me }); // ask for the state again
     } else if (!hostHere && !awayTimer) {
       useParty.setState({ hostAway: true });
-      awayTimer = setTimeout(() => end("The host left the party."), HOST_GRACE);
+      awayTimer = setTimeout(() => end("The host left the party.", "host-left"), HOST_GRACE);
     }
   });
 
@@ -419,8 +421,8 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
       const s = cleanState(payload);
       if (s) follow(s);
     });
-    host<{ to: string }>("removed", (payload) => payload.to === me && end("The host removed you from the party."));
-    host("ended", () => end("The host ended the party."));
+    host<{ to: string }>("removed", (payload) => payload.to === me && end("The host removed you from the party.", "removed"));
+    host("ended", () => end("The host ended the party.", "host-left"));
     host<{ reqId: string; ok: boolean }>("decision", (payload) => {
       const mine = useParty.getState().sent[payload.reqId];
       if (mine) useParty.setState((s) => ({ sent: { ...s.sent, [payload.reqId]: { ...mine, status: payload.ok ? "approved" : "declined" } } }));
@@ -616,7 +618,8 @@ function correct() {
   player.seek(want);
 }
 
-function end(error = "") {
+function end(error = "", reason?: "host-left" | "removed" | "error") {
+  const wasGuest = useParty.getState().role === "guest" && useParty.getState().status === "live";
   timers.forEach((t) => (clearInterval(t), clearTimeout(t)));
   timers = [];
   setGuestGuard(null); // out of the party: your picks play for you again
@@ -630,11 +633,28 @@ function end(error = "") {
   if (restored) {
     const st = usePlayer.getState();
     usePlayer.setState({ queue: restored.queue, index: restored.index, manual: restored.manual, playing: false, turn: st.turn + 1 });
+  } else if (wasGuest) {
+    // Guest had no personal queue before joining: stop and clear the party queue so host's songs don't keep playing
+    const st = usePlayer.getState();
+    usePlayer.setState({ queue: [], index: -1, manual: 0, playing: false, turn: st.turn + 1 });
   }
   const ch = channel;
   channel = null;
   if (ch) ch.untrack().finally(() => client?.removeChannel(ch));
-  useParty.setState({ status: error ? "ended" : "idle", error, role: null, members: [], requests: [], host: null, clockSynced: false, locallyPaused: false, audioBlocked: false, hostAway: false });
+  const notice = reason === "host-left" || reason === "removed" ? error : "";
+  useParty.setState({
+    status: error ? "ended" : "idle",
+    error,
+    role: null,
+    members: [],
+    requests: [],
+    host: null,
+    clockSynced: false,
+    locallyPaused: false,
+    audioBlocked: false,
+    hostLeftNotice: notice,
+    hostAway: false,
+  });
 }
 
 // ── actions for the UI ─────────────────────────────────────────────────────────
@@ -663,8 +683,11 @@ export async function joinParty(code: string) {
 }
 
 export function leaveParty() {
-  if (isHost()) void tell("ended", {}).then(() => end()); // guests leave at once instead of waiting for a dropped host
-  else end();
+  if (isHost()) {
+    void tell("ended", {}).finally(() => setTimeout(() => end(), 150)); // flush "ended" before tearing down socket
+  } else {
+    end();
+  }
 }
 
 /** On app start: back into the party you were in before a reload / restart (once per page load). */

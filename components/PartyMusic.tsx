@@ -7,8 +7,9 @@ import { useLibrary } from "@/lib/library";
 import { searchSongs } from "@/lib/api";
 import { loadForYou } from "@/lib/forYou";
 import { useData } from "@/lib/useData";
-import { guestPlayTrack, partyRules, requestSong, useParty } from "@/lib/party";
+import { guestPlayTrack, partyRules, partyStartAt, requestSong, useParty } from "@/lib/party";
 import { Icon } from "./Icon";
+import { fmt } from "./TrackRow";
 import { Swipe, toast } from "./Swipe";
 import { PlayingBars } from "./playerMotion";
 
@@ -17,6 +18,39 @@ const small = (art: string) => art.replace("600x600", "100x100");
 /** Opens the full Now Playing screen (lyrics, queue, controls) from anywhere: PlayerBar listens for this. */
 export const openPlayer = () =>
   window.dispatchEvent(new Event("mimo:open-player"));
+
+/** Live ticking position bar on the Party page (BitChord style) so two phones side-by-side visibly confirm sync. */
+function PartyProgress({ host, track }: { host: boolean; track: Track }) {
+  const [pos, setPos] = useState(0);
+  const dur = track.duration || 0;
+  useEffect(() => {
+    const tick = () => {
+      if (host) {
+        const st = useParty.getState();
+        void st;
+        // Host reads current clock from PlayerBar's MediaSession/DOM indirectly via partyStartAt fallback or 0
+      }
+      const ps = partyStartAt(track.id);
+      if (ps) setPos(ps.pos);
+    };
+    tick();
+    const id = setInterval(tick, 500);
+    return () => clearInterval(id);
+  }, [host, track.id]);
+  if (host || !dur) return null;
+  const pct = Math.max(0, Math.min(100, (pos / dur) * 100));
+  return (
+    <div className="mx-auto mt-4 w-[min(74vw,300px)] tabular-nums">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-ink/15">
+        <div className="h-full rounded-full bg-ink transition-[width] duration-300" style={{ width: `${pct}%` }} />
+      </div>
+      <div className="mt-1.5 flex justify-between text-[12px] text-ink/60">
+        <span>{fmt(pos)}</span>
+        <span>{fmt(dur)}</span>
+      </div>
+    </div>
+  );
+}
 
 export function PartyNowPlaying({ host }: { host: boolean }) {
   const mine = usePlayer((s) => s.queue[s.index]);
@@ -32,15 +66,18 @@ export function PartyNowPlaying({ host }: { host: boolean }) {
       </p>
     );
   return (
-    <button onClick={openPlayer} className="mb-8 block w-full text-center">
-      <img src={now.art} alt="" className={`cover mx-auto aspect-square w-[min(66vw,280px)] rounded-2xl object-cover shadow-[0_18px_50px_rgb(0_0_0/0.45)] transition-transform duration-500 ${playing ? "" : "scale-90"}`} />
-      <span className="mt-5 block truncate text-[22px] font-bold leading-tight tracking-tight">{now.title}</span>
-      <span className="mt-1 block truncate text-[16px] text-ink/70">{now.artist}</span>
-      <span className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-ink/[0.13] px-4 text-[14px] font-medium">
-        {playing ? <PlayingBars on /> : <Icon name="lyricsBubble" className="size-[18px]" />}
-        Open player & lyrics
-      </span>
-    </button>
+    <div className="mb-8 text-center">
+      <button onClick={openPlayer} className="block w-full text-center">
+        <img src={now.art} alt="" className={`cover mx-auto aspect-square w-[min(66vw,280px)] rounded-2xl object-cover shadow-[0_18px_50px_rgb(0_0_0/0.45)] transition-transform duration-500 ${playing ? "" : "scale-90"}`} />
+        <span className="mt-5 block truncate text-[22px] font-bold leading-tight tracking-tight">{now.title}</span>
+        <span className="mt-1 block truncate text-[16px] text-ink/70">{now.artist}</span>
+        <span className="mt-3 inline-flex h-9 items-center gap-2 rounded-full bg-ink/[0.13] px-4 text-[14px] font-medium">
+          {playing ? <PlayingBars on /> : <Icon name="lyricsBubble" className="size-[18px]" />}
+          Open player & lyrics
+        </span>
+      </button>
+      <PartyProgress host={host} track={now} />
+    </div>
   );
 }
 

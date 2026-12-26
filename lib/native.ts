@@ -87,6 +87,7 @@ export type MediaInfo = {
   duration: number; // seconds
   position: number; // seconds
   playing: boolean;
+  buffering?: boolean; // true while resolving/buffering so Android doesn't advance the notification bar prematurely
   liked?: boolean; // ♥ filled in the notification / lock screen
 };
 // play/pause/next/prev/seek: notification, lock screen, headset · time/ended/error: the native audio engine

@@ -38,10 +38,11 @@ export default function PartyPage() {
   const [code, setCode] = useState("");
   const [tried, setTried] = useState<"start" | "join" | null>(null); // which button the error belongs to
   const [size, setSize] = useState(MAX_MEMBERS);
+  const [openControl, setOpenControl] = useState(true);
   const name = useLibrary((s) => s.name);
   const unlock = () => window.dispatchEvent(new Event("mimo:unlock-audio"));
   const join = () => (unlock(), setTried("join"), joinParty(code));
-  const start = () => (unlock(), setTried("start"), startParty(size, true));
+  const start = () => (unlock(), setTried("start"), startParty(size, openControl));
   const failed = (p.status === "error" || p.status === "ended") && !!p.error;
   const live = p.status === "live";
 
@@ -76,6 +77,18 @@ export default function PartyPage() {
             <span role="status" className="w-20 text-center font-semibold tabular-nums">{size} people</span>
             <button aria-label="More people" disabled={size >= MAX_MEMBERS} onClick={() => setSize((n) => Math.min(MAX_MEMBERS, n + 1))} className="grid size-10 place-items-center rounded-full bg-ink/10 text-[20px] disabled:opacity-35">+</button>
           </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={openControl}
+            onClick={() => setOpenControl((v) => !v)}
+            className="mt-3 flex h-[52px] w-full items-center gap-3 rounded-full bg-ink/10 pl-5 pr-2 text-left text-[15px]"
+          >
+            <span className="flex-1 text-ink/75">Everyone can control</span>
+            <span aria-hidden className={`flex h-8 w-[52px] shrink-0 rounded-full p-0.5 transition-colors ${openControl ? "justify-end bg-ink" : "bg-ink/20"}`}>
+              <span className={`size-7 rounded-full ${openControl ? "bg-paper" : "bg-white"}`} />
+            </span>
+          </button>
           <button
             onClick={start}
             disabled={p.status === "connecting"}
