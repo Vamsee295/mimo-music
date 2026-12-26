@@ -118,4 +118,35 @@ assert.equal(p().index, 1, "the song ending still moves on");
 setGuestGuard(null);
 p().playList([t("solo")], 0);
 assert.equal(ids(), "solo", "out of the party: picks play again");
+
+// Library order & shuffle behavior:
+// 1. Tapping song 14 out of 30 even after shuffle was previously on plays 14..30 in order
+const lib30 = Array.from({ length: 30 }, (_, i) => t(`s${i + 1}`));
+p().playList(lib30, -1, true); // shuffle on earlier
+assert.equal(p().shuffle, true);
+p().playList(lib30, 13); // tap 14th song (index 13)
+assert.equal(p().shuffle, false, "picking a song turns stale shuffle off");
+assert.equal(p().index, 13);
+assert.equal(p().queue[13].id, "s14");
+assert.equal(p().queue[14].id, "s15");
+// 2. Adding to queue plays queued song first, then resumes library order at s15
+p().addToQueue(t("q1"));
+p().next(true);
+assert.equal(p().queue[p().index].id, "q1");
+p().next(true);
+assert.equal(p().queue[p().index].id, "s15");
+// 3. Shuffle from Library shuffles ONLY those 30 library songs
+p().playList(lib30, -1, true);
+assert.equal(p().shuffle, true);
+assert.equal(p().queue.length, 30);
+assert.deepEqual(
+  p().queue.map((x) => x.id).sort(),
+  lib30.map((x) => x.id).sort(),
+);
+// 4. Loop all on 30/30 wraps back to 1/30
+p().setRepeat("all");
+p().jumpTo(29);
+p().next(true);
+assert.equal(p().index, 0);
+console.log("library order/shuffle/loop ok");
 console.log("party guest guard ok");

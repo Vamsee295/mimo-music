@@ -10,7 +10,7 @@ import { useLibrary, type Playlist } from "@/lib/library";
 import { getAlbum } from "@/lib/api";
 import { usePlayer, type Track } from "@/lib/store";
 import { Icon, type IconName } from "./Icon";
-import { Mosaic } from "./ui";
+import { Mosaic, PlayShuffle } from "./ui";
 import { askConfirm } from "./Ask";
 import { queueSong, toast } from "./Swipe";
 import { MoodCover } from "./MoodPage";
@@ -145,14 +145,15 @@ export function LibraryGrid() {
     })),
   ];
   // songs you saved, each its own item (Spotify-style): tap plays from your songs in order, long-press for options
-  lib.songs.forEach((t, i) =>
+  const sortedSongs = sort === "az" ? [...lib.songs].sort((a, b) => a.title.localeCompare(b.title)) : lib.songs;
+  sortedSongs.forEach((t, i) =>
     items.push({
       key: `song:${t.id}`,
       kind: "song",
       title: t.title,
       sub: `Song · ${t.artist}`,
       href: "/library",
-      play: () => usePlayer.getState().playList(lib.songs, i),
+      play: () => usePlayer.getState().playList(sortedSongs, i, false),
       order: i,
       added: 0,
       art: (big) => (
@@ -164,7 +165,7 @@ export function LibraryGrid() {
         />
       ),
       acts: [
-        { label: "Play", icon: "play", run: () => usePlayer.getState().playList(lib.songs, i) },
+        { label: "Play", icon: "play", run: () => usePlayer.getState().playList(sortedSongs, i, false) },
         { label: "Play next", icon: "queue", run: () => queueSong(t, true) },
         { label: "Add to queue", icon: "list", run: () => queueSong(t, false) },
         {
@@ -299,6 +300,12 @@ export function LibraryGrid() {
           </button>
         </div>
       </div>
+
+      {filter === "song" && sortedSongs.length > 0 && (
+        <div className="mb-4 max-w-[420px]">
+          <PlayShuffle tracks={sortedSongs} />
+        </div>
+      )}
 
       {!shown.length ? (
         <p className="py-16 text-center text-ink/62">{needle ? `Nothing in your library matches “${q}”.` : "Nothing here yet."}</p>

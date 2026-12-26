@@ -695,13 +695,13 @@ export function PlayerBar() {
     heardRef.current = { key: "", sec: 0, logged: false, extra: 0 };
   }, [curKey]);
 
-  // Autoplay: when the last song in the queue starts, line up similar songs so the music doesn't stop
-  // (like Spotify's Autoplay). Done once per song; skipped for Your Music files and when turned off.
+  // Autoplay: when the last song in the queue starts (and repeat is off), line up similar songs so the music
+  // doesn't stop. Skipped when looping (repeat !== "off") so Loop replays the library/playlist from song 1.
   const autoplay = useLibrary((st) => st.settings.autoplay);
   useEffect(() => {
     const st = usePlayer.getState();
-    if (autoplay && cur && !isLocal(cur) && st.index === st.queue.length - 1 && !isGuest()) lineUp(cur);
-  }, [cur, s.index, s.queue.length, autoplay]);
+    if (autoplay && st.repeat === "off" && cur && !isLocal(cur) && st.index === st.queue.length - 1 && !isGuest()) lineUp(cur);
+  }, [cur, s.index, s.queue.length, s.repeat, autoplay]);
 
   // Look the next song up while this one plays: the change-over is then instant and doesn't depend on a
   // network call at that exact moment (the phone may be asleep by then). Cached, so it costs nothing twice.

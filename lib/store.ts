@@ -98,14 +98,15 @@ export const usePlayer = create<State & Actions>()(
       playList: (tracks, start, shuffle) => {
         if (!tracks.length) return;
         if (guest) return guest.request(tracks[start < 0 ? 0 : start] ?? tracks[0]);
-        if (shuffle !== undefined) set({ shuffle });
+        // Tapping a specific song (shuffle omitted) plays in list order instead of inheriting stale shuffle state.
+        const shuf = shuffle ?? false;
         // the Shuffle button starts on a random song
-        if (start < 0) start = get().shuffle ? Math.floor(Math.random() * tracks.length) : 0;
+        if (start < 0) start = shuf ? Math.floor(Math.random() * tracks.length) : 0;
         const first = tracks[start];
         const rest = tracks.filter((_, i) => i !== start);
         // shuffle on = keep clicked song first, shuffle the remainder
-        const queue = get().shuffle ? [first, ...shuffled(rest)] : tracks;
-        set({ queue, index: get().shuffle ? 0 : start, playing: true, manual: 0, turn: get().turn + 1 });
+        const queue = shuf ? [first, ...shuffled(rest)] : tracks;
+        set({ shuffle: shuf, queue, index: shuf ? 0 : start, playing: true, manual: 0, turn: get().turn + 1 });
       },
 
       // Play Next: straight after the current song

@@ -53,7 +53,14 @@ export default function AccountPage() {
       <PageHeader title="Account" />
 
       <div className="mb-8 flex flex-col items-center gap-4 text-center">
-        <PhotoPick whole label="Change your profile picture" size={320} onPick={(url) => (lib.setPhoto(url), toast("Profile picture changed"))}>
+        <PhotoPick
+          whole
+          label="Change your profile picture"
+          size={320}
+          hasPhoto={!!lib.photo}
+          onPick={(url) => (lib.setPhoto(url), toast("Profile picture changed"))}
+          onRemove={() => (lib.setPhoto(""), toast("Profile picture removed"))}
+        >
           <Avatar name={lib.name} big className="size-32" />
         </PhotoPick>
         {lib.photo && (
