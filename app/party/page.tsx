@@ -9,7 +9,7 @@ import { usePlayer } from "@/lib/store";
 import { Icon } from "@/components/Icon";
 import { toast } from "@/components/Swipe";
 import { askConfirm } from "@/components/Ask";
-import { MAX_MEMBERS, cleanCode, control, decide, joinParty, leaveParty, partyReady, partyRules, removeMember, setRules, startParty, useParty } from "@/lib/party";
+import { MAX_MEMBERS, cleanCode, control, decide, guestTogglePlay, joinParty, leaveParty, partyReady, partyRules, removeMember, setRules, startParty, useParty } from "@/lib/party";
 import { shareText } from "@/lib/native";
 import { PartyAddSongs, PartyNowPlaying, PartyUpNext } from "@/components/PartyMusic";
 
@@ -34,12 +34,14 @@ function Radar() {
 export default function PartyPage() {
   const p = useParty();
   const mine = usePlayer((s) => s.queue[s.index]);
+  const myPlaying = usePlayer((s) => s.playing);
   const [code, setCode] = useState("");
   const [tried, setTried] = useState<"start" | "join" | null>(null); // which button the error belongs to
   const [size, setSize] = useState(MAX_MEMBERS);
   const name = useLibrary((s) => s.name);
-  const join = () => (setTried("join"), joinParty(code));
-  const start = () => (setTried("start"), startParty(size));
+  const unlock = () => window.dispatchEvent(new Event("mimo:unlock-audio"));
+  const join = () => (unlock(), setTried("join"), joinParty(code));
+  const start = () => (unlock(), setTried("start"), startParty(size, true));
   const failed = (p.status === "error" || p.status === "ended") && !!p.error;
   const live = p.status === "live";
 
@@ -166,6 +168,16 @@ export default function PartyPage() {
         </section>
       )}
 
+      {p.audioBlocked && !host && (
+        <button
+          onClick={() => window.dispatchEvent(new Event("mimo:retry-audio"))}
+          className="mb-6 flex w-full items-center justify-center gap-2 rounded-[22px] bg-accent px-5 py-3.5 text-[15px] font-semibold text-paper shadow-sm active:scale-[0.99]"
+        >
+          <Icon name="play" className="size-5" />
+          Tap to start audio in sync
+        </button>
+      )}
+
       {p.hostAway && (
         <p role="status" className="mb-6 flex items-center gap-2 rounded-2xl bg-card px-4 py-3 text-[14px]">
           <span className="size-2 animate-pulse rounded-full bg-accent" />
@@ -173,13 +185,46 @@ export default function PartyPage() {
         </p>
       )}
 
+      <p role="status" className="mb-5 flex items-center justify-center gap-2 text-[13px] font-medium text-ink/65">
+        <span className={`size-2 rounded-full ${host ? (myPlaying && mine ? "bg-emerald-500" : "bg-ink/30") : p.clockSynced && p.host?.playing && !p.locallyPaused ? "bg-emerald-500" : "bg-ink/30"}`} />
+        {host
+          ? !mine
+            ? "Pick a song to start playing together"
+            : myPlaying
+              ? "Live · Sharing playback"
+              : "Paused · Tap play to resume for everyone"
+          : p.locallyPaused
+            ? "Paused on your phone"
+            : !p.host?.track
+              ? "Waiting for a song…"
+              : !p.host.playing
+                ? "Host paused"
+                : p.clockSynced
+                  ? `In sync · ${Math.round(p.rtt ?? 0)} ms round trip`
+                  : "Measuring clock…"}
+      </p>
+
       <PartyNowPlaying host={host} />
 
-      {!host && rules.open && now && (
+      {((!host && now) || (host && mine)) && (
         <div className="-mt-3 mb-8 flex items-center justify-center gap-8">
-          <button onClick={() => control("prev")} aria-label="Previous song for everyone" className="grid size-12 place-items-center"><Icon name="prev" className="size-8" /></button>
-          <button onClick={() => control("toggle")} aria-label="Play or pause for everyone" className="grid size-16 place-items-center rounded-full bg-ink text-paper"><Icon name={p.host?.playing ? "pause" : "play"} className="size-8" /></button>
-          <button onClick={() => control("next")} aria-label="Next song for everyone" className="grid size-12 place-items-center"><Icon name="next" className="size-8" /></button>
+          {(host || rules.open) && (
+            <button onClick={() => (host ? usePlayer.getState().prev() : control("prev"))} aria-label="Previous song for everyone" className="grid size-12 place-items-center">
+              <Icon name="prev" className="size-8" />
+            </button>
+          )}
+          <button
+            onClick={() => guestTogglePlay()}
+            aria-label={host ? (myPlaying ? "Pause for everyone" : "Play for everyone") : rules.open ? (p.host?.playing ? "Pause for everyone" : "Play for everyone") : p.locallyPaused ? "Rejoin live sync" : "Pause on my phone"}
+            className="grid size-16 place-items-center rounded-full bg-ink text-paper"
+          >
+            <Icon name={(host ? myPlaying : !p.locallyPaused && !!p.host?.playing) ? "pause" : "play"} className="size-8" />
+          </button>
+          {(host || rules.open) && (
+            <button onClick={() => (host ? usePlayer.getState().next() : control("next"))} aria-label="Next song for everyone" className="grid size-12 place-items-center">
+              <Icon name="next" className="size-8" />
+            </button>
+          )}
         </div>
       )}
 
@@ -225,7 +270,7 @@ export default function PartyPage() {
       <PartyAddSongs host={host} />
       <PartyUpNext host={host} />
 
-      {!host && (
+      {!host && (!rules.open || sent.length > 0) && (
         <section className="mb-6">
           <h2 className="mb-2.5 text-[20px] font-bold tracking-tight">Your requests</h2>
           {sent.length ? (

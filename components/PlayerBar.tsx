@@ -9,7 +9,7 @@ import { hasVersions, openVersions, VERSION_EVENT } from "./Versions";
 import { askText } from "./Ask";
 import { flow, rowAt, sung, type Row } from "@/lib/lyricFlow";
 import { quietEnd, type Ending } from "@/lib/quietEnd";
-import { QuotaError, EXPIRED, findVideo, forgetVideo, lengthOff, loadYT, markChecked, wasChecked } from "@/lib/youtube";
+import { QuotaError, EXPIRED, findVideo, forgetVideo, lengthOff, loadYT, markChecked, savedVersion, wasChecked } from "@/lib/youtube";
 import { isLocal, localBlob, localUrl } from "@/lib/local";
 import { usePlayer, type Track } from "@/lib/store";
 import { LibraryPicker, PlaylistPicker } from "./AddToLibrary";
@@ -23,7 +23,7 @@ import { cleanTitle, getBio } from "@/lib/extras";
 import { lyricsFor } from "@/lib/twin";
 import { LANGUAGES, translate } from "@/lib/translate";
 import { listenAfter, scrobble } from "@/lib/scrobble";
-import { bindPlayer, broadcastNow, isGuest, partyVideo, resumeParty, useParty } from "@/lib/party";
+import { bindPlayer, broadcastNow, guestSeek, guestTogglePlay, isGuest, isHost, partyRules, partyStartAt, partyVideo, resumeParty, setAudioBlocked, useParty } from "@/lib/party";
 import { useShallow } from "zustand/react/shallow";
 import { create } from "zustand";
 import { useData } from "@/lib/useData";
@@ -199,6 +199,8 @@ export function PlayerBar() {
   const onParty = usePath() === "/party";
   const s = usePlayer();
   const cur = s.queue[s.index];
+  const partyVid = useParty((p) => (p.role === "guest" && cur && p.host?.track?.id === cur.id ? p.host.videoId : null));
+  const hostExtraVid = useRef<{ id: string; yt?: string }>({ id: "" });
   // keyed on the play counter, not the queue position: queueing, removing or dragging other songs shifts
   // positions, and that must never restart the song that's playing
   const curKey = cur ? `${s.turn}:${cur.id}` : "";
@@ -236,17 +238,23 @@ export function PlayerBar() {
               onStateChange: (e) => {
                 const st = usePlayer.getState();
                 if (e.data === api.PlayerState.ENDED) {
+                  // Party guests wait for the host's next state so nobody jumps ahead and bounces back
+                  if (isGuest()) return;
                   // "End of this song" sleep timer beats Repeat One
                   if (st.repeat === "one" && !st.sleepAfterTrack) {
                     p.seekTo(0, true);
                     p.playVideo();
                   } else advance();
-                } else if (e.data === api.PlayerState.PLAYING && !st.playing) {
-                  // Your Play/Pause is the boss. YouTube can start again by itself (a pause sent while it was
-                  // loading or buffering, getting the audio back after a call): paused in Mimo = paused here too.
-                  p.pauseVideo();
-                }
-                else if (e.data === api.PlayerState.PAUSED && st.playing) {
+                } else if (e.data === api.PlayerState.PLAYING) {
+                  setAudioBlocked(false);
+                  if (!st.playing) {
+                    // Your Play/Pause is the boss. YouTube can start again by itself (a pause sent while it was
+                    // loading or buffering, getting the audio back after a call): paused in Mimo = paused here too.
+                    p.pauseVideo();
+                  } else if (isHost()) {
+                    setTimeout(() => broadcastNow(), 50);
+                  }
+                } else if (e.data === api.PlayerState.PAUSED && st.playing) {
                   // Only a real pause (YouTube's own button, another app taking the audio) pauses Mimo. YouTube also
                   // says "paused" while one video is swapped for the next and just before a video ends.
                   const left = (p.getDuration?.() || 0) - (p.getCurrentTime?.() || 0);
@@ -256,7 +264,10 @@ export function PlayerBar() {
                   // paused for good after a signal drop and needed an app restart).
                   const ahead = (p.getVideoLoadedFraction?.() ?? 1) * (p.getDuration?.() || 0) - (p.getCurrentTime?.() || 0);
                   const dried = !navigator.onLine || ahead < 2;
-                  if (!swapping && !dried && !(p.getDuration?.() > 0 && left < 1.5)) st.setPlaying(false);
+                  if (!swapping && !dried && !(p.getDuration?.() > 0 && left < 1.5)) {
+                    st.setPlaying(false);
+                    if (isHost()) setTimeout(() => broadcastNow(), 50);
+                  }
                 }
               },
               onError: (e) => {
@@ -312,6 +323,36 @@ export function PlayerBar() {
     if (!cur) return;
     let live = true;
     (async (): Promise<{ yt?: string; url?: string; stream?: Stream; why?: string; fail?: "skip" | "stop" | "wait" }> => {
+      // Party guest: always play the host's exact video (never a stale local file or wrong version).
+      if (isGuest()) {
+        const pv = partyVideo(cur.id);
+        if (pv) return { yt: pv };
+        // Host hasn't sent a videoId yet (still finding, or playing a local/downloaded track): try local cache/search if key exists, else wait
+        const k = ytKey();
+        if (k && !isLocal(cur)) {
+          const cached = savedVersion(cur.id);
+          if (cached) return { yt: cached };
+        }
+        return { why: "Waiting for host's song…", fail: "wait" };
+      }
+      const shareVideoForLocal = () => {
+        if (!isHost() || isLocal(cur)) return;
+        const cached = savedVersion(cur.id);
+        if (cached) {
+          hostExtraVid.current = { id: cur.id, yt: cached };
+          setTimeout(() => broadcastNow(), 30);
+          return;
+        }
+        const k = ytKey();
+        if (k) {
+          void findVideo(cur, k).then((id) => {
+            if (id && live && keyRef.current === curKey) {
+              hostExtraVid.current = { id: cur.id, yt: id };
+              broadcastNow();
+            }
+          }).catch(() => {});
+        }
+      };
       // Your Music: play the stored file — no YouTube, no data. Android: in the native engine (ExoPlayer, like
       // BitChord), so it plays on through screen off / on; the first play copies the file there once.
       if (isLocal(cur)) {
@@ -324,11 +365,12 @@ export function PlayerBar() {
       // Downloaded earlier: play the copy inside the app (no internet). File gone? YouTube instead.
       if (useLibrary.getState().downloads.some((t) => t.id === cur.id)) {
         const off = await offlineStream(cur.id);
-        if (off) return { stream: off };
+        if (off) {
+          shareVideoForLocal();
+          return { stream: off };
+        }
         useLibrary.getState().setDownloaded(cur, false);
       }
-      const pv = partyVideo(cur.id); // in a party as a guest: the host's exact video, no key needed
-      if (pv) return { yt: pv };
       const k = ytKey();
       if (!k) return { why: NO_KEY, fail: "stop" };
       for (const pause of [0, 2000, 6000]) {
@@ -358,7 +400,7 @@ export function PlayerBar() {
       live = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [curKey, retryTick]);
+  }, [curKey, retryTick, partyVid]);
 
   // The song changed: stop the old video NOW. Loading the new one can take many seconds on weak data, and until
   // then you'd hear the previous song under the new song's title (and see its time on the new song).
@@ -419,26 +461,33 @@ export function PlayerBar() {
     let at = resumeAt.current.key === curKey ? resumeAt.current.t : 0; // fresh link after an error: pick up there
     resumeAt.current = { key: "", t: 0 };
     if (!reopened.current) {
-      // first song after the app opened: continue where it was left, if it's the same song
+      // first song after the app opened: continue where it was left, if it's the same song (never overwrite a party guest)
       reopened.current = true;
-      const saved = savedPosition();
-      if (saved?.id === cur.id) at = saved.t;
-      if (saved?.id === cur.id && !usePlayer.getState().playing) {
-        if (resumeAfterCrash) usePlayer.getState().setPlaying(true);
-        else resumeAfterLoss.then((yes) => yes && usePlayer.getState().setPlaying(true));
+      if (!isGuest()) {
+        const saved = savedPosition();
+        if (saved?.id === cur.id) at = saved.t;
+        if (saved?.id === cur.id && !usePlayer.getState().playing) {
+          if (resumeAfterCrash) usePlayer.getState().setPlaying(true);
+          else resumeAfterLoss.then((yes) => yes && usePlayer.getState().setPlaying(true));
+        }
       }
     }
+    const guestStart = isGuest() ? partyStartAt(cur.id) : null;
+    if (guestStart) at = guestStart.pos;
     streamKey.current = src.stream?.key ?? "";
     if (src.yt) {
       a.pause();
       a.removeAttribute("src");
       engine.unload();
       const id = src.yt;
+      if (isHost()) setTimeout(() => broadcastNow(), 30);
       ensurePlayer().then((p) => {
         if (keyRef.current !== curKey) return;
+        const startPos = (isGuest() ? partyStartAt(cur.id)?.pos : undefined) ?? at;
         loaded.current = { key: curKey, at: Date.now() };
-        if (usePlayer.getState().playing) p.loadVideoById({ videoId: id, startSeconds: at }); // read now, not when the lookup started
-        else p.cueVideoById({ videoId: id, startSeconds: at });
+        setTime(startPos);
+        if (usePlayer.getState().playing) p.loadVideoById({ videoId: id, startSeconds: startPos }); // read now, not when the lookup started
+        else p.cueVideoById({ videoId: id, startSeconds: startPos });
       });
     } else if (src.stream) {
       yt.current?.stopVideo();
@@ -463,14 +512,21 @@ export function PlayerBar() {
         usePlayer.getState().setPlaying(false);
       }
       else if (src.fail === "wait") {
-        /* no connection: stay on this song, the "online" event looks it up again */
-      } else {
+        /* no connection or waiting for host's video */
+      } else if (!isGuest()) {
         const id = setTimeout(() => keyRef.current === curKey && advance(), 1800);
         return () => clearTimeout(id);
       }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src]);
+
+  // If user presses Play again on a track that already stopped with an error (e.g. quota), don't leave a fake Pause icon
+  useEffect(() => {
+    if (!s.playing || src?.key !== curKey || src.fail !== "stop" || src.why === NO_KEY) return;
+    if (src.why) toast(src.why);
+    usePlayer.getState().setPlaying(false);
+  }, [s.playing, src, curKey]);
 
   useEffect(() => {
     const url = src?.url;
@@ -678,17 +734,19 @@ export function PlayerBar() {
         p.loadVideoById({ videoId: id, startSeconds: 0 });
         return;
       }
-      if (state === 1 || state === 0) return void (stuck = 0); // playing, or ended (the change-over handles that)
+      if (state === 1 || state === 0) return void (stuck = 0, setAudioBlocked(false)); // playing, or ended
       if (!navigator.onLine) return; // no connection: wait for it ("online" picks the song up), never skip
       stuck++;
-      if (stuck === 2) p?.playVideo();
-      else if (stuck === 5 && p) {
+      if (stuck === 2) {
+        p?.playVideo();
+        if (isGuest() && (state === -1 || state === 2 || state === 5)) setAudioBlocked(true);
+      } else if (stuck === 5 && p) {
         const t = p.getCurrentTime?.() || 0;
         loaded.current = { key: curKey, at: Date.now() };
         p.loadVideoById({ videoId: id, startSeconds: t });
       } else if (stuck >= 20) {
         stuck = 0; // a full minute of nothing: weak data can need a while, so be patient before giving up on the song
-        advance();
+        if (!isGuest()) advance();
       }
     }, 3000);
     return () => clearInterval(timer);
@@ -815,19 +873,36 @@ export function PlayerBar() {
     }
     return stream ? nativeTime.current : (audio.current?.currentTime ?? 0);
   };
+  const [media] = useState(nativeMedia);
+  const pushMedia = (at?: number) => {
+    if (!media) return;
+    if (!cur) return void media.stop();
+    media.update({
+      title: cur.title,
+      artist: cur.artist,
+      album: cur.album,
+      artwork: cur.art,
+      duration: dur || cur.duration,
+      position: at ?? position(),
+      playing: s.playing,
+      liked: useLibrary.getState().liked.some((t) => t.id === cur.id),
+    });
+  };
   const seek = (t: number) => {
+    if (isGuest()) {
+      guestSeek(t);
+      return;
+    }
     if (mode === "yt") yt.current?.seekTo(t, true);
     else if (stream) {
       nativeTime.current = t;
       engine.seek(t);
     } else if (audio.current) audio.current.currentTime = t;
     setTime(t);
-    setTimeout(broadcastNow, 150); // Listen Together: everyone jumps with the host
+    pushMedia(t);
+    broadcastNow(t); // Listen Together: everyone jumps with the host's exact target timestamp
   };
   const prev = () => (position() > 3 ? seek(0) : s.prev());
-  useEffect(() => {
-    bindPlayer({ pos: position, seek: (t) => (mode === "yt" ? yt.current?.seekTo(t, true) : seek(t)), video: () => (src?.key === curKey ? src.yt : undefined) });
-  });
 
   // Where the song was: saved every few seconds while playing (and when the app is left), so after Android
   // closes the app — or you do — reopening carries on from the same second instead of the start.
@@ -888,6 +963,7 @@ export function PlayerBar() {
   };
 
   const onEnded = () => {
+    if (isGuest()) return;
     const a = audio.current!;
     if (s.repeat === "one" && !s.sleepAfterTrack) {
       if (stream) return seek(0); // the native engine plays on from there
@@ -898,26 +974,35 @@ export function PlayerBar() {
 
   // Android app: the "Now playing" notification + lock screen (seek bar, art, ⏮ ⏯ ⏭), like Spotify.
   // Pushed on song / play-pause / duration / seek changes; Android moves the seek bar itself in between.
-  const [media] = useState(nativeMedia);
-  const pushMedia = (at?: number) => {
-    if (!media) return;
-    if (!cur) return void media.stop();
-    media.update({
-      title: cur.title,
-      artist: cur.artist,
-      album: cur.album,
-      artwork: cur.art,
-      duration: dur || cur.duration,
-      position: at ?? position(),
-      playing: s.playing,
-      liked: useLibrary.getState().liked.some((t) => t.id === cur.id),
-    });
-  };
   const pushRef = useRef(pushMedia);
   const actions = useRef({ seek, prev, onEnded: () => {}, onError: () => {} });
   useEffect(() => {
     pushRef.current = pushMedia;
     actions.current = { seek, prev, onEnded, onError };
+    bindPlayer({
+      pos: position,
+      ready: () => {
+        if (mode === "yt") {
+          const p = yt.current;
+          const st = p?.getPlayerState?.();
+          const vid = p?.getVideoData?.()?.video_id;
+          return !!p && !!wantVideo.current && (!vid || vid === wantVideo.current) && loaded.current.key === curKey && st !== undefined && st !== 3 && st !== -1;
+        }
+        return src?.key === curKey && (!!src.stream || !!src.url);
+      },
+      seek: (t) => {
+        if (mode === "yt") {
+          if (yt.current && loaded.current.key === curKey) yt.current.seekTo(t, true);
+          else resumeAt.current = { key: curKey, t };
+        } else if (stream) {
+          nativeTime.current = t;
+          engine.seek(t);
+        } else if (audio.current) audio.current.currentTime = t;
+        setTime(t);
+        pushMedia(t);
+      },
+      video: () => (src?.key === curKey ? (src.yt ?? (hostExtraVid.current.id === cur?.id ? hostExtraVid.current.yt : undefined)) : undefined),
+    });
   });
   const durSec = Math.round(dur);
   const curLiked = useLibrary((st) => !!cur && st.liked.some((t) => t.id === cur.id));
@@ -964,17 +1049,56 @@ export function PlayerBar() {
     const onKey = (e: KeyboardEvent) => {
       if (e.code !== "Space" || (e.target as HTMLElement).closest("input,textarea,button,a")) return;
       e.preventDefault();
-      const st = usePlayer.getState();
-      if (st.index >= 0) st.setPlaying(!st.playing);
+      if (usePlayer.getState().index >= 0) guestTogglePlay();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  // Listen Together: warm up the YouTube player inside the Start/Join tap so browsers allow unmuted audio,
+  // and recover immediately when a guest taps "Tap to start audio".
+  useEffect(() => {
+    const unlock = () => {
+      void ensurePlayer().then((p) => {
+        try {
+          p.unMute?.();
+          p.setVolume?.(Math.round(usePlayer.getState().volume * 100));
+        } catch {}
+      });
+    };
+    const retryAudio = () => {
+      setAudioBlocked(false);
+      void ensurePlayer().then((p) => {
+        try {
+          p.unMute?.();
+          p.setVolume?.(Math.round(usePlayer.getState().volume * 100));
+          const st = usePlayer.getState();
+          const t = st.queue[st.index];
+          const ps = t ? partyStartAt(t.id) : null;
+          if (ps && wantVideo.current) {
+            loaded.current = { key: keyRef.current, at: Date.now() };
+            p.loadVideoById({ videoId: wantVideo.current, startSeconds: ps.pos });
+            setTime(ps.pos);
+          } else {
+            p.playVideo?.();
+          }
+          if (!st.playing) usePlayer.setState({ playing: true });
+        } catch {}
+      });
+    };
+    window.addEventListener("mimo:unlock-audio", unlock);
+    window.addEventListener("mimo:retry-audio", retryAudio);
+    return () => {
+      window.removeEventListener("mimo:unlock-audio", unlock);
+      window.removeEventListener("mimo:retry-audio", retryAudio);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // no full version → show an empty time bar instead of the last song's position
   const unavailable = src?.key === curKey && !src.yt && !src.url && !src.stream;
   const sk: Seek = unavailable ? { k: null, dur: 0, seek } : { k: curKey, dur, seek };
-  const toggle = () => cur && s.setPlaying(!s.playing);
+  const toggle = () => cur && guestTogglePlay();
 
   return (
     <>
@@ -1130,7 +1254,7 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
       />
       <Btn label="Previous" icon="prev" onClick={prev} size={sz} />
       <button
-        onClick={() => cur && s.setPlaying(!s.playing)}
+        onClick={() => cur && guestTogglePlay()}
         aria-label={s.playing ? "Pause" : "Play"}
         disabled={!cur}
         className={`grid place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${big ? "size-16 border border-transparent bg-accent text-paper" : "size-10 rounded-full bg-ink text-paper"}`}
@@ -1182,23 +1306,58 @@ function MiniProgress({ k, dur }: { k: string | null; dur: number }) {
 }
 
 function Scrubber({ sk: raw, thin, apple }: { sk: Seek; thin?: boolean; apple?: boolean }) {
-  // the YouTube player returns undefined/NaN times before it's ready → keep the input controlled
+  // the YouTube player returns undefined/NaN times before it's ready → keep the input controlled.
+  // While dragging (`scrub !== null`), ignore the 250ms player poll so the thumb never snaps back under the finger.
   const time = useSongTime(raw.k);
-  const sk = { ...raw, time, dur: Number.isFinite(raw.dur) ? raw.dur : 0 };
+  const [scrub, setScrub] = useState<number | null>(null);
+  const dragging = useRef(false);
+  const scrubVal = useRef<number | null>(null);
+  const lockedGuest = useParty((p) => p.role === "guest" && p.status === "live" && !partyRules(p.members).open);
+  const dur = Number.isFinite(raw.dur) ? raw.dur : 0;
+  const shown = scrub ?? time;
+  const sk = { ...raw, time: shown, dur };
   const p = `${(sk.time / (sk.dur || 1)) * 100}%`;
   const total = useLibrary((s) => s.settings.totalTime);
   const idle = !sk.dur; // no playable song (no key / not found yet): a dim, untouchable bar, no fake 0:00
+  const startDrag = () => {
+    if (lockedGuest || idle) return;
+    dragging.current = true;
+  };
+  const onMove = (val: number) => {
+    if (lockedGuest || idle) return;
+    scrubVal.current = val;
+    setScrub(val);
+    if (!dragging.current) raw.seek(val);
+  };
+  const endDrag = () => {
+    if (!dragging.current) return;
+    dragging.current = false;
+    const target = scrubVal.current;
+    scrubVal.current = null;
+    setScrub(null);
+    if (target !== null && !lockedGuest) raw.seek(target);
+  };
+  const rangeProps = {
+    type: "range" as const,
+    min: 0,
+    max: sk.dur || 1,
+    step: 0.1,
+    value: sk.time,
+    disabled: idle || lockedGuest,
+    "aria-label": "Seek",
+    onPointerDown: startDrag,
+    onTouchStart: startDrag,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => onMove(Number(e.target.value)),
+    onPointerUp: endDrag,
+    onPointerCancel: endDrag,
+    onTouchEnd: endDrag,
+    onTouchCancel: endDrag,
+  };
   if (apple)
     return (
-      <div className={`tabular-nums transition-opacity ${idle ? "pointer-events-none opacity-35" : ""}`}>
+      <div className={`tabular-nums transition-opacity ${idle ? "pointer-events-none opacity-35" : lockedGuest ? "pointer-events-none" : ""}`}>
         <input
-          type="range"
-          min={0}
-          max={sk.dur || 1}
-          step={0.1}
-          value={sk.time}
-          aria-label="Seek"
-          onChange={(e) => sk.seek(Number(e.target.value))}
+          {...rangeProps}
           className="range range-apple w-full"
           style={{ "--p": p } as CSSProperties}
         />
@@ -1209,16 +1368,10 @@ function Scrubber({ sk: raw, thin, apple }: { sk: Seek; thin?: boolean; apple?: 
       </div>
     );
   return (
-    <div className={`flex items-center gap-2 tabular-nums text-ink/62 ${thin ? "text-[10px]" : "text-xs"}`}>
+    <div className={`flex items-center gap-2 tabular-nums text-ink/62 ${thin ? "text-[10px]" : "text-xs"} ${lockedGuest ? "pointer-events-none" : ""}`}>
       {!thin && <span className="w-9">{fmt(sk.time)}</span>}
       <input
-        type="range"
-        min={0}
-        max={sk.dur || 1}
-        step={0.1}
-        value={sk.time}
-        aria-label="Seek"
-        onChange={(e) => sk.seek(Number(e.target.value))}
+        {...rangeProps}
         className="range flex-1"
         style={{ "--p": p } as CSSProperties}
       />
@@ -1669,9 +1822,17 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                     {why}
                   </p>
                 ))}
+              {useParty.getState().audioBlocked && (
+                <button
+                  onClick={() => window.dispatchEvent(new Event("mimo:retry-audio"))}
+                  className="mx-auto mt-2 flex items-center gap-2 rounded-full bg-accent px-4 py-1.5 text-[13px] font-semibold text-white"
+                >
+                  <Icon name="play" className="size-4" /> Tap to hear music in sync
+                </button>
+              )}
               <div className="my-[3.4dvh] flex items-center justify-between px-5">
                 <SkipButton back label="Previous" onClick={prev} className="np-btn" icon="size-[52px]" />
-                <button onClick={() => (navigator.vibrate?.(8), s.setPlaying(!playing))} aria-label={playing ? "Pause" : "Play"} className="np-btn">
+                <button onClick={() => (navigator.vibrate?.(8), guestTogglePlay())} aria-label={playing ? "Pause" : "Play"} className="np-btn">
                   <PlayPause playing={playing} className="size-[64px]" />
                 </button>
                 <SkipButton label="Next" onClick={() => s.next()} className="np-btn" icon="size-[52px]" />

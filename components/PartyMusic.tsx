@@ -7,7 +7,7 @@ import { useLibrary } from "@/lib/library";
 import { searchSongs } from "@/lib/api";
 import { loadForYou } from "@/lib/forYou";
 import { useData } from "@/lib/useData";
-import { requestSong, useParty } from "@/lib/party";
+import { guestPlayTrack, partyRules, requestSong, useParty } from "@/lib/party";
 import { Icon } from "./Icon";
 import { Swipe, toast } from "./Swipe";
 import { PlayingBars } from "./playerMotion";
@@ -101,6 +101,8 @@ export function PartyAddSongs({ host }: { host: boolean }) {
   const [found, setFound] = useState<Track[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [added, setAdded] = useState<Set<string>>(new Set());
+  const members = useParty((p) => p.members);
+  const open = partyRules(members).open;
   // quick picks when the box is empty: today's For You (cached, so it costs nothing to show)
   const picks = useData("for-you", () => loadForYou(useLibrary.getState()));
 
@@ -130,6 +132,13 @@ export function PartyAddSongs({ host }: { host: boolean }) {
       toast(
         st.index < 0 ? `Playing “${t.title}”` : `“${t.title}” added to Up Next`,
       );
+    } else if (open) {
+      const st = usePlayer.getState();
+      if (st.index < 0) guestPlayTrack(t);
+      else {
+        requestSong(t);
+        toast(`Added “${t.title}” to Up Next`);
+      }
     } else {
       requestSong(t);
       toast(`Sent “${t.title}” to the host`);
@@ -148,7 +157,7 @@ export function PartyAddSongs({ host }: { host: boolean }) {
   return (
     <section className="mb-6">
       <h2 className="mb-2.5 text-[20px] font-bold tracking-tight">
-        {host ? "Add songs" : "Request songs"}
+        {host || open ? "Add songs" : "Request songs"}
       </h2>
       <label className="mb-3 flex items-center gap-3 rounded-2xl bg-card px-4 py-3">
         <Icon name="search" className="size-5 shrink-0 text-ink/50" />
@@ -181,7 +190,7 @@ export function PartyAddSongs({ host }: { host: boolean }) {
               key={t.id}
               t={t}
               action={() => add(t)}
-              label={host ? "Add" : "Request"}
+              label={host || open ? "Add" : "Request"}
               done={added.has(t.id)}
             />
           ))}
@@ -191,7 +200,7 @@ export function PartyAddSongs({ host }: { host: boolean }) {
         !busy &&
         found && <p className="text-[14px] text-ink/62 px-1">Nothing found for “{q.trim()}”</p>
       )}
-      {!host && (
+      {!host && !open && (
         <p className="mt-2 px-1 text-xs text-ink/62">
           The host approves requests; approved songs join Up Next.
         </p>

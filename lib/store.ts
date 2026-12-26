@@ -73,7 +73,10 @@ const shuffled = <T,>(a: T[]) => {
  *  picking a song anywhere (tap, Play, Play Next, Add to Queue, swipe) sends it to the host as a request instead
  *  of changing only your own queue (the host's next update used to wipe that out, so songs seemed to vanish),
  *  and skipping by hand is refused. Songs ending on their own still move on. */
-type GuestGuard = { request: (t: Track) => void; refuse: (what?: "next" | "prev") => void };
+type GuestGuard = {
+  request: (t: Track) => void;
+  refuse: (what?: "next" | "prev" | "seek", value?: number) => void;
+};
 let guest: GuestGuard | null = null;
 export const setGuestGuard = (g: GuestGuard | null) => void (guest = g);
 export const guestActive = () => guest !== null;

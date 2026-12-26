@@ -1,7 +1,7 @@
 // Run: npx tsx lib/party.check.ts — Listen Together timing maths
 import assert from "node:assert";
 import { codeOf, listener, newHost, sameHost, sign } from "./hostKey";
-import { partyRules, cleanCode, cleanState, cleanTrack, expectedPos, needsSeek, pickOffset, sample, type HostState } from "./party";
+import { partyRules, cleanCode, cleanState, cleanTrack, expectedPos, msUntilStart, needsSeek, pickOffset, sample, type HostState } from "./party";
 
 const s = (pos: number, playing: boolean, at: number): HostState => ({ track: null, videoId: null, pos, playing, at, upNext: [] });
 
@@ -11,6 +11,8 @@ assert.equal(expectedPos(s(10, false, 1000), 4000, 0), 10);
 // my clock 2 s behind the host (offset +2000): the host's 1000 is my -1000, so 5 s have passed by my 4000
 assert.equal(expectedPos(s(10, true, 1000), 4000, 2000), 15);
 assert.equal(expectedPos(s(10, true, 5000), 4000, 0), 10, "a state from the 'future' (clock noise) never goes backwards");
+assert.equal(msUntilStart(s(10, true, 5000), 4000, 0), 1000);
+assert.equal(msUntilStart(s(10, false, 5000), 4000, 0), 0);
 
 // small drift is left alone, real drift jumps
 assert.equal(needsSeek(20.4, 20), false);

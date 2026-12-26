@@ -15,15 +15,24 @@ import { toast } from "@/components/Swipe";
 
 export const MAX_MEMBERS = 10;
 const HEARTBEAT = 3000; // host re-sends its state this often (covers seeks, drift, late joiners)
-const TOLERANCE = 1.0; // seconds a guest may drift before it jumps to the right spot
+const TOLERANCE = 1.0; // pure helper default (tested in party.check.ts)
+const ALIGN_TOLERANCE = 0.8; // seconds: snap cleanly on a new control
+const DRIFT_TOLERANCE = 1.8; // seconds: tolerate normal decoder/network jitter between controls
+const DRIFT_STRIKES = 2; // consecutive over-limit checks before seeking (avoids rebuffer loops)
+const DRIFT_COOLDOWN = 6000; // ms between drift seeks so YouTube IFrame can settle
+const PAUSED_TOLERANCE = 0.8; // seconds: keep paused playhead aligned too
 
 // ── pure helpers (tested in party.check.ts) ────────────────────────────────────
 
-export type HostState = { track: Track | null; videoId: string | null; pos: number; playing: boolean; at: number; upNext: Track[] };
+export type HostState = { track: Track | null; videoId: string | null; pos: number; playing: boolean; at: number; upNext: Track[]; seq?: number };
 
 /** Where the host's song is right now, in seconds: its last reported position plus the time since. */
 export const expectedPos = (s: HostState, now: number, offset: number) =>
   s.playing ? s.pos + Math.max(0, now + offset - s.at) / 1000 : s.pos;
+
+/** ms until a scheduled playback start, or 0 if already under way. */
+export const msUntilStart = (s: HostState, now: number, offset: number) =>
+  s.playing ? Math.max(0, s.at - (now + offset)) : 0;
 
 /** Jump only for real drift (buffering, an ad, a late join); small differences are left alone (no stutter). */
 export const needsSeek = (actual: number, expected: number, tolerance = TOLERANCE) => Math.abs(actual - expected) > tolerance;
@@ -57,9 +66,11 @@ export function cleanState(v: unknown): HostState | null {
   if (typeof v !== "object" || !v) return null;
   const o = v as Record<string, unknown>;
   if (!Number.isFinite(o.pos) || !Number.isFinite(o.at)) return null;
+  const seq = typeof o.seq === "number" && Number.isFinite(o.seq) && o.seq >= 0 ? o.seq : undefined;
   return {
     track: cleanTrack(o.track), videoId: typeof o.videoId === "string" && /^[\w-]{11}$/.test(o.videoId) ? o.videoId : null, pos: Number(o.pos), at: Number(o.at), playing: o.playing === true,
     upNext: (Array.isArray(o.upNext) ? o.upNext : []).slice(0, 10).map(cleanTrack).filter((t): t is Track => !!t),
+    ...(seq !== undefined ? { seq } : {}),
   };
 }
 
@@ -80,11 +91,14 @@ type PartyState = {
   sent: Record<string, { track: Track; status: "pending" | "approved" | "declined" }>; // guest: my requests
   host: HostState | null; // guest: the latest state from the host
   rtt: number | null; // guest: how far away the host is (ms there and back); null until measured
+  clockSynced: boolean; // guest: at least one pong received so offset is measured
+  locallyPaused: boolean; // guest: user paused their own phone in host-only mode
+  audioBlocked: boolean; // guest: WebView/browser blocked autoplay; user tap needed to start sound
   log: { at: number; text: string }[]; // this session on this phone, newest first
   hostAway: boolean; // guest: the host dropped (reload, lost signal); waiting for them to come back
 };
 
-export const useParty = create<PartyState>(() => ({ code: "", role: null, status: "idle", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, log: [], hostAway: false }));
+export const useParty = create<PartyState>(() => ({ code: "", role: null, status: "idle", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, clockSynced: false, locallyPaused: false, audioBlocked: false, log: [], hostAway: false }));
 
 /** The rules of the party you're in. */
 export const partyRules = (members: Member[]) => {
@@ -106,10 +120,14 @@ let offset = 0; // host clock − my clock (ms), guests only
 const samples: { rtt: number; offset: number }[] = [];
 const pings = new Map<string, number>();
 const videos = new Map<string, string>(); // guest: track id → the host's video id
-let timers: ReturnType<typeof setInterval>[] = [];
+let timers: ReturnType<typeof setTimeout>[] = [];
 let unsub: (() => void) | null = null;
 let lastSeek = 0;
-let hostPlaying: boolean | null = null; // guest: the host's play state in its last update
+let stateSeq = 0; // host: monotonic sequence counter
+let lastHostSeq = -1; // guest: highest seq seen so far
+let alignedSeq = -1; // guest: last seq we snapped to cleanly
+let driftStrikes = 0; // guest: consecutive drift checks past threshold
+let stash: { queue: Track[]; index: number; manual: number } | null = null; // guest's personal queue
 
 /** Guest: songs you pick anywhere in the app go to the host as requests (lib/store.ts setGuestGuard). The toast
  *  waits a tick so it replaces the screen's own "Added to queue" message, which would be untrue in a party. */
@@ -118,11 +136,19 @@ const GUEST_GUARD = {
     requestSong(t);
     setTimeout(() => toast(`Sent “${t.title}” to the host`), 0);
   },
-  // "Everyone can control": skipping works for guests too, by asking the host's phone to do it
-  refuse: (what?: Control) => (what && partyRules(useParty.getState().members).open ? control(what) : void setTimeout(() => toast("The host picks the songs. Send a request instead"), 0)),
+  // "Everyone can control": skipping / seeking works for guests too, by asking the host's phone to do it
+  refuse: (what?: "next" | "prev" | "seek", value?: number) => {
+    if (what && partyRules(useParty.getState().members).open) {
+      if (what === "seek" && typeof value === "number") control("seek", { pos: value });
+      else if (what === "next" || what === "prev") control(what);
+    } else {
+      setTimeout(() => toast("The host controls playback. Send a song request instead"), 0);
+    }
+  },
 };
-export type Control = "next" | "prev" | "toggle";
-export const control = (what: Control) => void send("control", { from: me, name: myName(), what });
+export type Control = "next" | "prev" | "toggle" | "play" | "pause" | "seek" | "playTrack";
+export const control = (what: Control, extra: Record<string, unknown> = {}) =>
+  void send("control", { from: me, name: myName(), what, ...extra });
 let awayTimer: ReturnType<typeof setTimeout> | null = null;
 const HOST_GRACE = 45_000; // how long guests wait for a dropped host before the party ends
 
@@ -147,7 +173,7 @@ const saved = (): Saved | null => {
 };
 
 /** PlayerBar registers how to read / move the playhead and which video it's playing (host). */
-type Binding = { pos: () => number; seek: (t: number) => void; video: () => string | undefined };
+type Binding = { pos: () => number; seek: (t: number) => void; video: () => string | undefined; ready?: () => boolean };
 let player: Binding | null = null;
 export const bindPlayer = (b: Binding) => void (player = b);
 
@@ -155,6 +181,64 @@ export const isGuest = () => useParty.getState().role === "guest" && useParty.ge
 export const isHost = () => useParty.getState().role === "host" && useParty.getState().status === "live";
 /** Guests play the host's exact video (and need no YouTube key for it). */
 export const partyVideo = (trackId: string) => (isGuest() ? videos.get(trackId) : undefined);
+/** Guests start loading a track right at the host's live timestamp instead of 0:00. */
+export function partyStartAt(trackId: string): { pos: number; playing: boolean } | null {
+  if (!isGuest()) return null;
+  const p = useParty.getState();
+  const h = p.host;
+  if (!h?.track || h.track.id !== trackId) return null;
+  const pos = expectedPos(h, Date.now(), offset);
+  return { pos: h.track.duration ? Math.min(pos, Math.max(0, h.track.duration - 0.5)) : pos, playing: h.playing && !p.locallyPaused };
+}
+export const setAudioBlocked = (audioBlocked: boolean) => {
+  if (useParty.getState().audioBlocked !== audioBlocked) useParty.setState({ audioBlocked });
+};
+
+/** Guest Play/Pause tap: controls the room when open, or pauses/rejoins locally when host-only. */
+export function guestTogglePlay() {
+  if (!isGuest()) {
+    const st = usePlayer.getState();
+    st.setPlaying(!st.playing);
+    return;
+  }
+  const p = useParty.getState();
+  const rules = partyRules(p.members);
+  if (rules.open) {
+    const wantPlay = !(p.host?.playing ?? usePlayer.getState().playing);
+    control(wantPlay ? "play" : "pause");
+    return;
+  }
+  // Host-only mode: allow local mute/pause on your own device; resuming catches up to live host position
+  const nextLocalPause = !p.locallyPaused;
+  useParty.setState({ locallyPaused: nextLocalPause, audioBlocked: false });
+  if (nextLocalPause) {
+    usePlayer.setState({ playing: false });
+  } else if (p.host?.track) {
+    const playing = p.host.playing;
+    usePlayer.setState({ playing });
+    if (playing && player?.ready?.()) {
+      const want = expectedPos(p.host, Date.now(), offset);
+      player.seek(want);
+      lastSeek = Date.now();
+    }
+  }
+}
+
+export function guestSeek(t: number) {
+  if (!isGuest()) return;
+  if (partyRules(useParty.getState().members).open) control("seek", { pos: t });
+  else toast("Only the host can seek right now");
+}
+
+export function guestPlayTrack(track: Track) {
+  if (!isGuest()) return false;
+  if (partyRules(useParty.getState().members).open) {
+    control("playTrack", { track });
+    toast(`Playing “${track.title}” for everyone`);
+    return true;
+  }
+  return requestSong(track);
+}
 
 const send = (event: string, payload: Record<string, unknown>) => channel?.send({ type: "broadcast", event, payload });
 let hostKey: HostKey | null = null; // host: signs what I say
@@ -176,17 +260,26 @@ function tell(event: string, payload: Record<string, unknown>) {
 }
 const myName = () => useLibrary.getState().name.trim() || "Guest";
 
-function stateNow(): HostState {
+function stateNow(explicitPos?: number): HostState {
   const st = usePlayer.getState();
   const track = st.queue[st.index] ?? null;
-  return { track, videoId: player?.video() ?? null, pos: player?.pos() ?? 0, playing: st.playing, at: Date.now(), upNext: st.queue.slice(st.index + 1, st.index + 11) };
+  stateSeq++;
+  return {
+    track,
+    videoId: player?.video() ?? null,
+    pos: explicitPos !== undefined ? explicitPos : (player?.pos() ?? 0),
+    playing: st.playing,
+    at: Date.now(),
+    upNext: st.queue.slice(st.index + 1, st.index + 11),
+    seq: stateSeq,
+  };
 }
 
-/** Host: tell everyone what's playing (also called right after a seek). */
-export function broadcastNow() {
+/** Host: tell everyone what's playing (also called right after a seek or video resolve). */
+export function broadcastNow(explicitPos?: number) {
   if (!isHost()) return;
-  const s = stateNow();
-  if (s.track && s.videoId) void tell("state", s);
+  const s = stateNow(explicitPos);
+  if (s.track) void tell("state", s);
 }
 
 function readMembers() {
@@ -210,17 +303,27 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
   me = rejoinAs ?? crypto.randomUUID();
   samples.length = 0;
   offset = 0;
-  hostPlaying = null;
+  lastSeek = 0;
+  stateSeq = 0;
+  lastHostSeq = -1;
+  alignedSeq = -1;
+  driftStrikes = 0;
   videos.clear();
+  if (role === "guest" && !stash) {
+    const p = usePlayer.getState();
+    if (p.queue.length) stash = { queue: p.queue, index: p.index, manual: p.manual };
+  }
   hostPub = role === "host" ? hostKey!.pub : "";
   let heard: Awaited<ReturnType<typeof listener>> | null = null; // guest: tells the host's own words from others'
-  useParty.setState({ code, role, status: "connecting", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, log: [], hostAway: false });
+  useParty.setState({ code, role, status: "connecting", error: "", members: [], requests: [], sent: {}, host: null, rtt: null, clockSynced: false, locallyPaused: false, audioBlocked: false, log: [], hostAway: false });
   channel = client.channel(`mimo-party:${code}`, { config: { broadcast: { self: false }, presence: { key: me } } });
 
+  let onPresenceWait: (() => void) | null = null;
   channel.on("presence", { event: "sync" }, () => {
     const members = readMembers();
     const before = useParty.getState().members;
     useParty.setState({ members });
+    onPresenceWait?.();
     if (before.length) {
       for (const m of members) if (m.id !== me && !before.some((x) => x.id === m.id)) note(`${m.name} joined`);
       for (const m of before) if (m.id !== me && !members.some((x) => x.id === m.id)) note(`${m.name} left`);
@@ -246,8 +349,11 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
       if (!track || typeof payload.reqId !== "string" || useParty.getState().requests.length >= 50) return;
       const r: Request = { reqId: payload.reqId.slice(0, 60), from: String(payload.from).slice(0, 60), name: cleanName(payload.name), track };
       if (self?.open) {
-        usePlayer.getState().addToQueue(r.track);
+        const st = usePlayer.getState();
+        if (st.index < 0) st.playList([r.track], 0);
+        else st.addToQueue(r.track);
         void tell("decision", { reqId: r.reqId, ok: true });
+        setTimeout(() => broadcastNow(), 100);
         return note(`${r.name} added “${r.track.title}”`);
       }
       note(`${r.name} asked for “${r.track.title}”`);
@@ -256,11 +362,40 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
     channel.on("broadcast", { event: "control" }, ({ payload }) => {
       if (!self?.open) return; // my own rules, not what the room says they are
       const st = usePlayer.getState();
-      if (payload.what === "next") st.next();
-      else if (payload.what === "prev") st.prev();
-      else if (payload.what === "toggle") st.setPlaying(!st.playing);
-      else return;
-      note(`${cleanName(payload.name)} ${payload.what === "next" ? "skipped" : payload.what === "prev" ? "went back a song" : st.playing ? "paused" : "pressed play"}`);
+      const who = cleanName(payload.name);
+      if (payload.what === "next") {
+        st.next();
+        note(`${who} skipped`);
+        setTimeout(() => broadcastNow(), 100);
+      } else if (payload.what === "prev") {
+        st.prev();
+        note(`${who} went back a song`);
+        setTimeout(() => broadcastNow(), 100);
+      } else if (payload.what === "toggle") {
+        const next = !st.playing;
+        st.setPlaying(next);
+        note(`${who} ${next ? "pressed play" : "paused"}`);
+        setTimeout(() => broadcastNow(), 50);
+      } else if (payload.what === "play") {
+        st.setPlaying(true);
+        note(`${who} pressed play`);
+        setTimeout(() => broadcastNow(), 50);
+      } else if (payload.what === "pause") {
+        st.setPlaying(false);
+        note(`${who} paused`);
+        setTimeout(() => broadcastNow(), 50);
+      } else if (payload.what === "seek" && typeof payload.pos === "number" && Number.isFinite(payload.pos) && payload.pos >= 0) {
+        const to = Math.max(0, payload.pos);
+        player?.seek(to);
+        note(`${who} seeked`);
+        broadcastNow(to);
+      } else if (payload.what === "playTrack") {
+        const track = cleanTrack(payload.track);
+        if (!track) return;
+        st.playList([track], 0);
+        note(`${who} played “${track.title}”`);
+        setTimeout(() => broadcastNow(), 100);
+      }
     });
     channel.on("broadcast", { event: "hello" }, () => broadcastNow()); // a guest just joined: send the state now
   } else {
@@ -278,7 +413,7 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
       samples.push(sample(t0, payload.hostT, at));
       if (samples.length > 12) samples.shift();
       offset = pickOffset(samples);
-      useParty.setState({ rtt: Math.min(...samples.map((x) => x.rtt)) });
+      useParty.setState({ rtt: Math.min(...samples.map((x) => x.rtt)), clockSynced: true });
     });
     host("state", (payload) => {
       const s = cleanState(payload);
@@ -299,17 +434,29 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
     channel!.subscribe(async (st) => {
       if (st === "SUBSCRIBED") {
         clearTimeout(t);
-        // let presence settle, so a full room / missing host is known before we announce ourselves
-        await new Promise((r) => setTimeout(r, 900));
-        if (role === "guest") hostPub = await findHost(code);
-        let members = readMembers().filter((m) => m.id !== me); // my own old connection (rejoin) doesn't count
-        // rejoining as a guest: the host may be reconnecting too, so give them a few seconds
-        for (let i = 0; rejoinAs && role === "guest" && i < 10 && !members.some((m) => m.host); i++) {
-          await new Promise((r) => setTimeout(r, 1500));
-          hostPub = await findHost(code);
-          members = readMembers().filter((m) => m.id !== me);
+        if (role === "guest") {
+          // Wait for presence sync (up to 4.5s normally, 15s on rejoin) so a slightly slow sync never falsely fails
+          const deadline = Date.now() + (rejoinAs ? 15_000 : 4_500);
+          while (Date.now() < deadline) {
+            hostPub = await findHost(code);
+            const currentMembers = readMembers().filter((m) => m.id !== me);
+            if (hostPub && currentMembers.some((m) => m.host)) break;
+            await new Promise<void>((r) => {
+              const step = setTimeout(() => {
+                onPresenceWait = null;
+                r();
+              }, 350);
+              onPresenceWait = () => {
+                onPresenceWait = null;
+                clearTimeout(step);
+                r();
+              };
+            });
+          }
+          onPresenceWait = null;
         }
-        if (role === "guest" && !members.some((m) => m.host)) return reject(new Error(`No party with code ${code}. Check the code with the host.`));
+        const members = readMembers().filter((m) => m.id !== me); // my own old connection (rejoin) doesn't count
+        if (role === "guest" && (!hostPub || !members.some((m) => m.host))) return reject(new Error(`No party with code ${code}. Check the code with the host.`));
         if (role === "guest") heard = await listener(code, hostPub);
         const max = partyRules(members).max;
         if (role === "guest" && members.length >= max) return reject(new Error(`This party is full (${max} people).`));
@@ -324,15 +471,15 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
   useParty.setState({ status: "live" });
   save({ code, role, me, ...rules, ...(role === "host" ? { key: keyToKeep } : {}) });
   if (role === "host") {
-    // every change on the host goes out at once; the heartbeat covers seeks and late joiners
+    // every change on the host goes out at once; PlayerBar also calls broadcastNow() once video resolves/starts
     let last = "";
     unsub = usePlayer.subscribe((st) => {
       const k = `${st.turn}:${st.playing}:${st.queue.length}:${st.index}`;
       if (k === last) return;
       last = k;
-      setTimeout(broadcastNow, 400); // after PlayerBar has the new video
+      broadcastNow();
     });
-    timers.push(setInterval(broadcastNow, HEARTBEAT));
+    timers.push(setInterval(() => broadcastNow(), HEARTBEAT));
     broadcastNow();
   } else {
     const ping = () => {
@@ -340,56 +487,137 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
       pings.set(id, Date.now());
       send("ping", { id, from: me });
     };
-    for (let i = 0; i < 5; i++) setTimeout(ping, i * 300);
-    timers.push(setInterval(ping, 20_000)); // clocks drift and networks change: re-measure now and then
+    for (let i = 0; i < 4; i++) timers.push(setTimeout(ping, i * 250));
+    timers.push(setInterval(ping, 15_000)); // clocks drift and networks change: re-measure now and then
     timers.push(setInterval(correct, 1000));
     setGuestGuard(GUEST_GUARD);
     send("hello", { from: me });
+    timers.push(setTimeout(() => !useParty.getState().host && send("hello", { from: me }), 800));
+    timers.push(setTimeout(() => !useParty.getState().host && send("hello", { from: me }), 2000));
   }
 }
 
 /** Guest: make the local player match the host's song and play state. */
 function follow(s: HostState) {
-  useParty.setState({ host: s });
-  if (!s.track || !s.videoId) return;
-  videos.set(s.track.id, s.videoId);
+  if (s.seq !== undefined) {
+    if (s.seq < lastHostSeq) return;
+    lastHostSeq = s.seq;
+  }
+  const prevState = useParty.getState();
+  // Host paused or unlocked controls -> lift any local-only pause on guest
+  let locallyPaused = prevState.locallyPaused;
+  if (!s.playing || partyRules(prevState.members).open) locallyPaused = false;
+  useParty.setState({ host: s, locallyPaused });
+  if (!s.track) return;
+  if (s.videoId) videos.set(s.track.id, s.videoId);
   const st = usePlayer.getState();
   const cur = st.queue[st.index];
   const newSong = cur?.id !== s.track.id;
+  const wantPlaying = s.playing && !locallyPaused;
   if (newSong) {
-    // a new song: the host's, with its Up Next. Set directly: playList() is guarded for guests (lib/store.ts).
-    usePlayer.setState({ queue: [s.track, ...s.upNext], index: 0, playing: s.playing, manual: 0, turn: st.turn + 1 });
-    lastSeek = Date.now(); // the new song loads at the right spot via correct()
+    // a new song: the host's, with its Up Next. Inbound door (setState directly): never triggers outbound intent.
+    alignedSeq = -1;
+    driftStrikes = 0;
+    lastSeek = Date.now();
+    usePlayer.setState({ queue: [s.track, ...s.upNext], index: 0, playing: wantPlaying, manual: 0, turn: st.turn + 1 });
+    useParty.setState({ audioBlocked: false });
+    note(`Now playing “${s.track.title}”`);
   } else {
     // keep Up Next in step without restarting the song
     const ids = (q: Track[]) => q.map((t) => t.id).join();
-    if (ids(st.queue.slice(st.index + 1)) !== ids(s.upNext)) usePlayer.setState({ queue: [...st.queue.slice(0, st.index + 1), ...s.upNext], manual: 0 });
-    // follow the host's play / pause only when the host changes it. Comparing every 3 s update with your own
-    // state un-paused a guest who paused (a phone call) within 3 seconds.
-    if (hostPlaying !== null && s.playing !== hostPlaying) usePlayer.getState().setPlaying(s.playing);
+    if (ids(st.queue.slice(st.index + 1)) !== ids(s.upNext)) {
+      usePlayer.setState({ queue: [...st.queue.slice(0, st.index + 1), ...s.upNext], manual: 0 });
+    }
+    // Always sync against actual local player state unless the guest intentionally paused locally
+    if (!locallyPaused && st.playing !== wantPlaying) {
+      const wait = wantPlaying ? msUntilStart(s, Date.now(), offset) : 0;
+      if (wait > 20) {
+        timers.push(
+          setTimeout(() => {
+            const nowP = useParty.getState();
+            if (nowP.status === "live" && nowP.host?.playing && !nowP.locallyPaused) {
+              usePlayer.setState({ playing: true });
+            }
+          }, wait),
+        );
+      } else {
+        usePlayer.setState({ playing: wantPlaying });
+      }
+    }
   }
-  hostPlaying = s.playing;
-  if (newSong) note(`Now playing “${s.track.title}”`);
+  // If we received a new control (seq changed) and the same song is already ready, snap cleanly now
+  if (!newSong && !locallyPaused && s.seq !== undefined && s.seq !== alignedSeq && player?.ready?.()) {
+    const want = expectedPos(s, Date.now(), offset);
+    const have = player.pos();
+    if (Math.abs(have - want) > ALIGN_TOLERANCE && Date.now() - lastSeek > 1200) {
+      player.seek(want);
+      lastSeek = Date.now();
+    }
+    alignedSeq = s.seq;
+    driftStrikes = 0;
+  }
 }
 
-/** Guest, every second: jump to the host's position if we drifted (buffering, an ad, a late start). */
+/** Guest, every second: keep aligned cleanly without causing YouTube IFrame seek-rebuffer loops. */
 function correct() {
-  const s = useParty.getState().host;
-  if (!s?.track || !player || !usePlayer.getState().playing) return;
-  if (Date.now() - lastSeek < 2500) return; // give the last jump / load time to take effect
-  const cur = usePlayer.getState().queue[usePlayer.getState().index];
+  const p = useParty.getState();
+  const s = p.host;
+  if (!s?.track || !player || p.locallyPaused) return;
+  const st = usePlayer.getState();
+  const cur = st.queue[st.index];
   if (cur?.id !== s.track.id) return;
-  const want = expectedPos(s, Date.now(), offset);
-  if (want > (s.track.duration || Infinity) - 1) return; // the song is ending: the next state brings the next one
-  const have = player.pos();
-  if (needsSeek(have, want)) {
-    player.seek(want);
-    lastSeek = Date.now();
+  if (!player.ready?.()) return;
+
+  if (!s.playing) {
+    if (st.playing) usePlayer.setState({ playing: false });
+    if (Date.now() - lastSeek > 1500 && Math.abs(player.pos() - s.pos) > PAUSED_TOLERANCE) {
+      player.seek(s.pos);
+      lastSeek = Date.now();
+    }
+    return;
   }
+
+  if (!st.playing) {
+    usePlayer.setState({ playing: true });
+  }
+  // Wait for first pong unless we already fell well behind
+  if (!p.clockSynced && samples.length === 0) return;
+
+  const want = expectedPos(s, Date.now(), offset);
+  if (s.track.duration > 0 && want >= s.track.duration - 1) return; // song ending: host's next state moves together
+  const have = player.pos();
+  const diff = Math.abs(have - want);
+
+  // Stage 1: initial alignment for the latest control/track
+  if (s.seq !== undefined && s.seq !== alignedSeq) {
+    if (diff > ALIGN_TOLERANCE) {
+      if (Date.now() - lastSeek >= 1500) {
+        player.seek(want);
+        lastSeek = Date.now();
+        alignedSeq = s.seq;
+        driftStrikes = 0;
+      }
+    } else {
+      alignedSeq = s.seq;
+      driftStrikes = 0;
+    }
+    return;
+  }
+
+  // Stage 2: steady-state drift (2 strikes over 1.8s, 6s cooldown so IFrame buffers settle)
+  if (diff <= DRIFT_TOLERANCE) {
+    driftStrikes = 0;
+    return;
+  }
+  if (Date.now() - lastSeek < DRIFT_COOLDOWN) return;
+  if (++driftStrikes < DRIFT_STRIKES) return;
+  driftStrikes = 0;
+  lastSeek = Date.now();
+  player.seek(want);
 }
 
 function end(error = "") {
-  timers.forEach(clearInterval);
+  timers.forEach((t) => (clearInterval(t), clearTimeout(t)));
   timers = [];
   setGuestGuard(null); // out of the party: your picks play for you again
   if (awayTimer) clearTimeout(awayTimer);
@@ -397,21 +625,27 @@ function end(error = "") {
   save(null); // a party that ended (or that you left) isn't rejoined after a reload
   unsub?.();
   unsub = null;
+  const restored = stash;
+  stash = null;
+  if (restored) {
+    const st = usePlayer.getState();
+    usePlayer.setState({ queue: restored.queue, index: restored.index, manual: restored.manual, playing: false, turn: st.turn + 1 });
+  }
   const ch = channel;
   channel = null;
   if (ch) ch.untrack().finally(() => client?.removeChannel(ch));
-  useParty.setState({ status: error ? "ended" : "idle", error, role: null, members: [], requests: [], host: null, hostAway: false });
+  useParty.setState({ status: error ? "ended" : "idle", error, role: null, members: [], requests: [], host: null, clockSynced: false, locallyPaused: false, audioBlocked: false, hostAway: false });
 }
 
 // ── actions for the UI ─────────────────────────────────────────────────────────
 
-export async function startParty(max = MAX_MEMBERS) {
+export async function startParty(max = MAX_MEMBERS, openControl = true) {
   if (channel) end();
   try {
     if (!globalThis.crypto?.subtle) throw new Error("Parties need a secure (https) page.");
     const { key, saved: keep } = await newHost();
     [hostKey, keyToKeep] = [key, keep];
-    await open(key.code, "host", undefined, { max, open: false });
+    await open(key.code, "host", undefined, { max, open: openControl });
   } catch (e) {
     end();
     useParty.setState({ status: "error", error: (e as Error).message });
@@ -482,4 +716,5 @@ export function decide(reqId: string, ok: boolean) {
   if (ok) usePlayer.getState().addToQueue(r.track);
   useParty.setState((s) => ({ requests: s.requests.filter((x) => x.reqId !== reqId) }));
   void tell("decision", { reqId, ok });
+  if (ok) setTimeout(() => broadcastNow(), 100);
 }

@@ -14,16 +14,28 @@ const text = (s: string) => new TextEncoder().encode(s);
 
 export type HostKey = { code: string; pub: string; secret: CryptoKey };
 
-export async function codeOf(pub: string): Promise<string> {
-  const base = await crypto.subtle.importKey("raw", bytes(pub), "PBKDF2", false, ["deriveBits"]);
-  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: text("mimo-party"), iterations: WORK }, base, 64);
-  let n = new DataView(bits).getBigUint64(0);
-  let code = "";
-  for (let i = 0; i < LENGTH; i++) {
-    code += ALPHABET[Number(n % BigInt(ALPHABET.length))];
-    n /= BigInt(ALPHABET.length);
+const codeCache = new Map<string, Promise<string>>();
+
+export function codeOf(pub: string): Promise<string> {
+  let hit = codeCache.get(pub);
+  if (!hit) {
+    hit = (async () => {
+      const base = await crypto.subtle.importKey("raw", bytes(pub), "PBKDF2", false, ["deriveBits"]);
+      const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: text("mimo-party"), iterations: WORK }, base, 64);
+      let n = new DataView(bits).getBigUint64(0);
+      let code = "";
+      for (let i = 0; i < LENGTH; i++) {
+        code += ALPHABET[Number(n % BigInt(ALPHABET.length))];
+        n /= BigInt(ALPHABET.length);
+      }
+      return code;
+    })().catch((e) => {
+      codeCache.delete(pub);
+      throw e;
+    });
+    codeCache.set(pub, hit);
   }
-  return code;
+  return hit;
 }
 
 /** A new party's key, and the form of it that can be kept so a reload stays the same host. */
