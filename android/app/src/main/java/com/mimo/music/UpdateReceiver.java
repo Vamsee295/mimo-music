@@ -38,11 +38,16 @@ public class UpdateReceiver extends BroadcastReceiver {
         }
         if (!RESULT.equals(i.getAction())) return;
         int status = i.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) UpdatePlugin.ask(i.getParcelableExtra(Intent.EXTRA_INTENT));
-        else if (status != PackageInstaller.STATUS_SUCCESS) {
+        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+            Intent confirm = Build.VERSION.SDK_INT >= 33
+                ? i.getParcelableExtra(Intent.EXTRA_INTENT, Intent.class)
+                : i.getParcelableExtra(Intent.EXTRA_INTENT);
+            UpdatePlugin.ask(c, confirm);
+        } else if (status != PackageInstaller.STATUS_SUCCESS) {
             expect(c, false);
-            android.util.Log.w("Mimo", "update not installed: " + status + " " + i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE));
-            UpdatePlugin.failed(status == PackageInstaller.STATUS_FAILURE_ABORTED);
+            String msg = i.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            android.util.Log.w("Mimo", "update not installed: " + status + " " + msg);
+            UpdatePlugin.failed(status == PackageInstaller.STATUS_FAILURE_ABORTED, status, msg);
         }
     }
 

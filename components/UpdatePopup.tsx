@@ -31,14 +31,30 @@ export function UpdatePopup() {
             {release.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
         )}
-        <button onClick={installUpdate} disabled={busy} className="relative mt-5 h-[52px] w-full overflow-hidden rounded-full bg-ink text-[16px] font-semibold text-paper">
-          {/* the button fills up as it downloads */}
-          {busy && <span aria-hidden className="absolute inset-0 origin-left bg-[#30a852] transition-transform duration-200" style={{ transform: `scaleX(${done})` }} />}
-          <span className={`relative ${busy ? "text-white" : ""}`} role="status">{busy ? `Downloading… ${Math.round(done * 100)}%` : step === "installing" ? "Install" : "Update"}</span>
+        <button
+          onClick={installUpdate}
+          disabled={busy}
+          className={`relative mt-5 h-[52px] w-full overflow-hidden rounded-full text-[16px] font-semibold ${
+            busy ? "bg-[#223028] text-white" : "bg-ink text-paper active:opacity-90"
+          }`}
+        >
+          {/* the button fills up as it downloads; dark track keeps white text legible even at 0% */}
+          {busy && <span aria-hidden className="absolute inset-0 origin-left bg-[#30a852] transition-transform duration-200" style={{ transform: `scaleX(${Math.max(0, Math.min(1, done))})` }} />}
+          <span className="relative tabular-nums" role="status">{busy ? `Downloading… ${Math.round(done * 100)}%` : step === "installing" ? "Install" : "Update"}</span>
         </button>
         <p role="alert" className={`mt-3 text-center text-[13px] leading-snug ${problem ? "text-danger" : "text-ink/65"}`}>
-          {problem || (step === "installing" ? "If Android asks, allow Mimo to install apps, then come back. Mimo closes when it's done; open it again from the notification." : "Your songs and sign-in stay. Music stops while it installs.")}
+          {problem || (step === "installing" ? "If Android asks, allow Mimo to install apps, then tap Install again. Mimo closes when it's done; open it again from the notification." : "Your songs and sign-in stay. Music stops while it installs.")}
         </p>
+        {(problem || step === "installing") && (
+          <a
+            href={`https://github.com/Vamsee295/mimo-music/releases/download/v${release.version}/Mimo.apk`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 block text-center text-[13px] font-semibold text-ink underline underline-offset-2"
+          >
+            Download APK directly
+          </a>
+        )}
       </div>
       <button onClick={() => ref.current?.close()} className="h-[52px] w-full border-t border-[var(--line)] text-[16px] active:bg-ink/10">
         {busy ? "Hide" : "Later"}

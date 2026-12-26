@@ -11,10 +11,10 @@ export type Release = { version: string; notes: string[]; sha256: string; size: 
 
 const Update = registerPlugin<{
   latest(): Promise<{ json: string }>;
-  install(o: { version: string; sha256: string }): Promise<void>;
+  install(o: { version: string; sha256: string; size?: number }): Promise<void>;
   addListener(event: "progress", fn: (o: { done: number }) => void): Promise<PluginListenerHandle>;
   addListener(event: "open", fn: () => void): Promise<PluginListenerHandle>; // came from the notification
-  addListener(event: "failed", fn: (o: { cancelled: boolean }) => void): Promise<PluginListenerHandle>;
+  addListener(event: "failed", fn: (o: { cancelled: boolean; status?: number; message?: string }) => void): Promise<PluginListenerHandle>;
 }>("Update");
 
 /** Pure (tested in update.check.ts): is version `a` newer than `b`? */
@@ -71,7 +71,15 @@ const waiting = (v: string) => {
 export function watchUpdates() {
   if (!isNative()) return;
   void Update.addListener("progress", ({ done }) => useUpdate.setState({ done }));
-  void Update.addListener("failed", ({ cancelled }) => useUpdate.setState({ step: "ready", problem: cancelled ? "" : "Android couldn't install it. Check that your phone has free space, then try again." }));
+  void Update.addListener("failed", ({ cancelled, status, message }) => {
+    const conflict = status === 5 || /INCOMPATIBLE|signatures/i.test(message ?? "");
+    const problem = cancelled
+      ? ""
+      : conflict
+        ? "This update was signed with a different key. Uninstall Mimo and install the latest APK from GitHub."
+        : "Android couldn't install it. Check free space and allow Mimo to install apps, then try again.";
+    useUpdate.setState({ step: "ready", problem });
+  });
   void Update.addListener("open", async () => {
     await checkForUpdate();
     if (useUpdate.getState().release) useUpdate.setState({ open: true });
@@ -94,11 +102,17 @@ export async function installUpdate() {
   if (!release || step === "downloading") return;
   useUpdate.setState({ step: "downloading", done: 0, problem: "" });
   try {
-    await Update.install({ version: release.version, sha256: release.sha256 });
+    await Update.install({ version: release.version, sha256: release.sha256, size: release.size });
     // Android has it now: it asks, installs and closes Mimo. The button works again in case that was closed
     if (useUpdate.getState().step === "downloading") useUpdate.setState({ step: "installing" });
   } catch (e) {
-    const damaged = (e as Error).message === "damaged";
-    useUpdate.setState({ step: "ready", problem: damaged ? "The download wasn't right, so it wasn't installed. Try again." : "The download stopped. Check your connection and try again." });
+    const msg = (e as Error).message || "";
+    const problem =
+      msg === "permission"
+        ? "Allow 'Install unknown apps' for Mimo in Settings, then come back and tap Update."
+        : msg === "damaged"
+          ? "The download wasn't right, so it wasn't installed. Try again."
+          : "The download stopped. Check your connection and try again.";
+    useUpdate.setState({ step: "ready", problem });
   }
 }

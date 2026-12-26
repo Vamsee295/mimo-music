@@ -6,8 +6,10 @@ import android.content.Intent;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -69,10 +71,25 @@ public class UpdatePlugin extends Plugin {
     }
 
     private static HttpURLConnection open(String url) throws IOException {
+        return openFollow(url, 5);
+    }
+
+    private static HttpURLConnection openFollow(String url, int left) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        c.setInstanceFollowRedirects(false);
         c.setConnectTimeout(15_000);
-        c.setReadTimeout(20_000);
+        c.setReadTimeout(45_000);
         c.setUseCaches(false);
+        c.setRequestProperty("Accept-Encoding", "identity");
+        c.setRequestProperty("User-Agent", "Mimo-Android");
+        int code = c.getResponseCode();
+        if (left > 0 && (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)) {
+            String loc = c.getHeaderField("Location");
+            c.disconnect();
+            if (loc != null && !loc.isEmpty()) {
+                return openFollow(new URL(new URL(url), loc).toString(), left - 1);
+            }
+        }
         return c;
     }
 
@@ -118,25 +135,49 @@ public class UpdatePlugin extends Plugin {
     public void install(final PluginCall call) {
         final String version = call.getString("version", "");
         final String sha = call.getString("sha256", "");
+        final long expectedSize = Math.max(0L, Math.round(call.getDouble("size", 0.0)));
         if (!version.matches(VERSION) || !sha.matches("[0-9a-f]{64}")) {
             call.reject("bad request");
             return;
         }
         io.execute(() -> {
-            File apk = file(getContext());
+            Context ctx = getContext();
+            File apk = file(ctx);
+            File part = new File(ctx.getCacheDir(), "update.apk.part");
             try {
+                PackageManager pm = ctx.getPackageManager();
+                if (Build.VERSION.SDK_INT >= 26 && !pm.canRequestPackageInstalls()) {
+                    Intent settings = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + ctx.getPackageName()))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    if (getActivity() != null) getActivity().startActivity(settings);
+                    else ctx.startActivity(settings);
+                    call.reject("permission");
+                    return;
+                }
                 if (!apk.exists() || !sha.equals(sha256(apk))) {
-                    download(base(getContext()) + "/download/v" + version + "/Mimo.apk", apk);
-                    if (!sha.equals(sha256(apk))) {
-                        apk.delete();
+                    download(base(ctx) + "/download/v" + version + "/Mimo.apk", part, expectedSize);
+                    if (!sha.equals(sha256(part))) {
+                        part.delete();
                         call.reject("damaged");
                         return;
                     }
+                    if (apk.exists()) apk.delete();
+                    if (!part.renameTo(apk)) {
+                        try (InputStream in = new FileInputStream(part); OutputStream out = new FileOutputStream(apk)) {
+                            byte[] buf = new byte[65536];
+                            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+                        }
+                        part.delete();
+                    }
                 }
-                PackageManager pm = getContext().getPackageManager();
-                PackageInfo now = pm.getPackageInfo(getContext().getPackageName(), 0);
+                JSObject full = new JSObject();
+                full.put("done", 1.0);
+                notifyListeners("progress", full);
+                PackageInfo now = pm.getPackageInfo(ctx.getPackageName(), 0);
                 PackageInfo next = pm.getPackageArchiveInfo(apk.getPath(), 0);
-                if (next == null || !now.packageName.equals(next.packageName) || next.versionCode <= now.versionCode) {
+                long nowCode = Build.VERSION.SDK_INT >= 28 ? now.getLongVersionCode() : now.versionCode;
+                long nextCode = next == null ? -1 : (Build.VERSION.SDK_INT >= 28 ? next.getLongVersionCode() : next.versionCode);
+                if (next == null || !now.packageName.equals(next.packageName) || nextCode <= nowCode) {
                     apk.delete();
                     call.reject("damaged"); // not a newer Mimo
                     return;
@@ -144,26 +185,30 @@ public class UpdatePlugin extends Plugin {
                 handOver(apk);
                 call.resolve();
             } catch (Exception e) {
+                part.delete();
                 android.util.Log.w("Mimo", "update", e);
-                call.reject("offline");
+                call.reject(e.getMessage() == null || e.getMessage().isEmpty() ? "offline" : e.getMessage());
             }
         });
     }
 
-    private void download(String url, File to) throws IOException {
+    private void download(String url, File to, long expectedSize) throws IOException {
         HttpURLConnection c = open(url);
         try {
-            if (c.getResponseCode() != 200) throw new IOException("status " + c.getResponseCode());
-            long total = c.getContentLength(), done = 0, told = 0;
+            int code = c.getResponseCode();
+            if (code != 200) throw new IOException("status " + code);
+            long contentLen = Build.VERSION.SDK_INT >= 24 ? c.getContentLengthLong() : c.getContentLength();
+            long total = contentLen > 0 ? contentLen : expectedSize;
+            long done = 0, told = 0;
             byte[] buf = new byte[65536];
             try (InputStream in = c.getInputStream(); OutputStream out = new FileOutputStream(to)) {
                 for (int n; (n = in.read(buf)) > 0; ) {
                     out.write(buf, 0, n);
                     done += n;
-                    if (total > 0 && System.currentTimeMillis() - told > 200) {
+                    if (total > 0 && (told == 0 || System.currentTimeMillis() - told > 200)) {
                         told = System.currentTimeMillis();
                         JSObject p = new JSObject();
-                        p.put("done", (double) done / total);
+                        p.put("done", Math.min(1.0, (double) done / total));
                         notifyListeners("progress", p);
                     }
                 }
@@ -206,18 +251,32 @@ public class UpdatePlugin extends Plugin {
         }
     }
 
-    /** Android wants a yes first: show its question. */
-    static void ask(Intent question) {
-        UpdatePlugin p = instance;
-        if (p != null && p.getActivity() != null && question != null) p.getActivity().startActivity(question);
+    /** Android wants a yes first: show its question (or fall back to a notification if background launch is blocked). */
+    static void ask(Context ctx, Intent question) {
+        if (question == null) return;
+        try {
+            UpdatePlugin p = instance;
+            if (p != null && p.getActivity() != null && !p.getActivity().isFinishing()) {
+                p.getActivity().startActivity(question);
+                return;
+            }
+            ctx.startActivity(new Intent(question).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (Exception e) {
+            android.util.Log.w("Mimo", "update prompt", e);
+            PendingIntent pi = PendingIntent.getActivity(ctx, 4, new Intent(question).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            UpdateReceiver.notify(ctx, 4, "Update ready to install", "Tap to finish updating Mimo", pi);
+        }
     }
 
     /** It wasn't installed. `cancelled`: you said no. */
-    static void failed(boolean cancelled) {
+    static void failed(boolean cancelled, int status, String message) {
         UpdatePlugin p = instance;
         if (p == null) return;
         JSObject o = new JSObject();
         o.put("cancelled", cancelled);
+        o.put("status", status);
+        o.put("message", message == null ? "" : message);
         p.notifyListeners("failed", o);
     }
 }
