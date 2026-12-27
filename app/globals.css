@@ -99,6 +99,16 @@ a {
     inset 0 0 0 0.5px color-mix(in srgb, var(--ink) 16%, transparent),
     0 18px 60px rgb(0 0 0 / 0.45);
 }
+@media (hover: none) and (pointer: coarse) {
+  .glass {
+    -webkit-backdrop-filter: blur(14px) saturate(1.6);
+    backdrop-filter: blur(14px) saturate(1.6);
+  }
+  .glass-thick {
+    -webkit-backdrop-filter: blur(20px) saturate(1.6);
+    backdrop-filter: blur(20px) saturate(1.6);
+  }
+}
 /* the page melts away under the clock and behind the tab bar, in the page's own colour */
 .fade-top,
 .fade-bottom {

@@ -14,13 +14,13 @@ export type ReleaseInfo = {
 export const REPO_OWNER = process.env.NEXT_PUBLIC_GITHUB_OWNER || "Vamsee295";
 export const REPO_NAME = process.env.NEXT_PUBLIC_GITHUB_REPO || "mimo-music";
 export const REPO_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}`;
-export const FALLBACK_VERSION = "1.1.8";
+export const FALLBACK_VERSION = "1.1.9";
 export const FALLBACK_APK_URL = `${REPO_URL}/releases/download/v${FALLBACK_VERSION}/Mimo.apk`;
 export const RELEASES_PAGE_URL = `${REPO_URL}/releases`;
 
 const FALLBACK_NOTES = [
-  "Removed static Study Lofi and Sleep Sounds from Library",
-  "Added your playlists to the PC sidebar",
+  "Smoother player controls and reduced mobile glass blur lag",
+  "Fixed in-app update signing so updates install cleanly",
 ];
 
 function parseNotes(body: string): string[] {

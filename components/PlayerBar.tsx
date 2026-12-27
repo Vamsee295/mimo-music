@@ -1300,8 +1300,17 @@ export function PlayerBar() {
 }
 
 function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
-  const s = usePlayer();
-  const cur = s.queue[s.index];
+  const s = usePlayer(
+    useShallow((st) => ({
+      hasCur: !!st.queue[st.index],
+      shuffle: st.shuffle,
+      playing: st.playing,
+      repeat: st.repeat,
+      toggleShuffle: st.toggleShuffle,
+      next: st.next,
+      cycleRepeat: st.cycleRepeat,
+    })),
+  );
   const sz = big ? "size-9" : "size-5";
   return (
     <div className={`flex items-center ${big ? "w-full justify-between" : "gap-4"}`}>
@@ -1316,9 +1325,9 @@ function Controls({ prev, big }: { prev: () => void; big?: boolean }) {
       />
       <Btn label="Previous" icon="prev" onClick={prev} size={sz} />
       <button
-        onClick={() => cur && guestTogglePlay()}
+        onClick={() => s.hasCur && guestTogglePlay()}
         aria-label={s.playing ? "Pause" : "Play"}
-        disabled={!cur}
+        disabled={!s.hasCur}
         className={`grid place-items-center rounded-full transition active:scale-90 disabled:opacity-40 ${big ? "size-16 border border-transparent bg-accent text-paper" : "size-10 rounded-full bg-ink text-paper"}`}
       >
         <PlayPause playing={s.playing} className={big ? "size-9" : "size-5"} />
@@ -1539,7 +1548,22 @@ function LyricLine({ cur, sk, onOpen }: { cur: Track; sk: Seek; onOpen: () => vo
 }
 
 function QueueList() {
-  const s = usePlayer();
+  const s = usePlayer(
+    useShallow((st) => ({
+      queue: st.queue,
+      index: st.index,
+      turn: st.turn,
+      manual: st.manual,
+      shuffle: st.shuffle,
+      repeat: st.repeat,
+      toggleShuffle: st.toggleShuffle,
+      cycleRepeat: st.cycleRepeat,
+      clearUpcoming: st.clearUpcoming,
+      jumpTo: st.jumpTo,
+      removeAt: st.removeAt,
+      move: st.move,
+    })),
+  );
   // reorder by dragging the ⠿ handle (touch or mouse): the row follows the finger, the others slide aside
   const [drag, setDrag] = useState<{ from: number; y0: number; dy: number; h: number } | null>(null);
   const live = useRef(drag); // the drag as of the latest pointer event (state can lag a frame behind)
@@ -1756,8 +1780,7 @@ type Tab = "lyrics" | "queue" | "artist";
 function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: Seek; prev: () => void; mode: Mode; why?: string; onClose: () => void }) {
   const user = useAccount((a) => a.user);
   const hasKey = useLibrary((s) => !!(s.settings.ytKey || process.env.NEXT_PUBLIC_YT_KEY)) || (canSignIn && !!user);
-  const s = usePlayer();
-  const playing = s.playing;
+  const playing = usePlayer((st) => st.playing);
   const liked = useLibrary((st) => st.liked.some((t) => t.id === cur.id));
   const rgb = useArtColor(cur.art);
   const mesh = useArtMesh(cur.art);
@@ -1941,7 +1964,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                 <button onClick={() => (navigator.vibrate?.(8), guestTogglePlay())} aria-label={playing ? "Pause" : "Play"} className="np-btn">
                   <PlayPause playing={playing} className="size-[64px]" />
                 </button>
-                <SkipButton label="Next" onClick={() => s.next()} className="np-btn" icon="size-[52px]" />
+                <SkipButton label="Next" onClick={() => usePlayer.getState().next()} className="np-btn" icon="size-[52px]" />
               </div>
               {/* phones: these open in the cover's place */}
               <div className="pb-1 md:hidden">
@@ -2018,7 +2041,14 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
 
 /** The ⋯ menu in Now Playing: a frosted-glass sheet (Apple Music style). */
 function SongMenu({ cur, onClose, closePlayer, showArtist }: { cur: Track; onClose: () => void; closePlayer: () => void; showArtist: () => void }) {
-  const s = usePlayer();
+  const s = usePlayer(
+    useShallow((st) => ({
+      sleepAt: st.sleepAt,
+      sleepAfterTrack: st.sleepAfterTrack,
+      clearUpcoming: st.clearUpcoming,
+      setSleep: st.setSleep,
+    })),
+  );
   const saved = useLibrary((st) => st.songs.some((t) => t.id === cur.id));
   const [sleepOpen, setSleepOpen] = useState(false);
   const [picking, setPicking] = useState(false); // "Add to Library" → where?
