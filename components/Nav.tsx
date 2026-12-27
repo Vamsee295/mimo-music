@@ -27,8 +27,6 @@ const library: Item[] = [
   ["/library?tab=library", "Library", "library"],
   ["/library?tab=recent", "Recently Played", "clock"],
   ["/liked", "Liked Songs", "heart"],
-  ["/library?tab=study", "Study Lofi", "note"],
-  ["/library?tab=sleep", "Sleep Sounds", "moon"],
   ["/library?tab=artists", "Artists", "user"],
 ];
 const tabs: [string, string, TabIconName][] = [
@@ -174,8 +172,11 @@ export function Boot() {
 
 export function Sidebar() {
   const active = useActive();
+  const path = usePath();
+  const playlistId = useSearchParams().get("id");
   const playing = usePlayer((s) => s.playing && s.index >= 0); // the logo comes alive while music plays
   const name = useLibrary((s) => s.name);
+  const playlists = useLibrary((s) => s.playlists);
   const { sidebarCollapsed: collapsed, sidebarWidth: width } = useLibrary((s) => s.settings);
   const setSettings = useLibrary((s) => s.setSettings);
   const [dragging, setDragging] = useState(false);
@@ -255,6 +256,28 @@ export function Sidebar() {
 
         {collapsed ? <hr className="mx-2 my-3 border-t border-ink/20" /> : <p className="text-[13px] text-ink/62 mb-1.5 mt-7 px-3">Library</p>}
         {library.map(link)}
+
+        {!collapsed && playlists.length > 0 && (
+          <div className="mt-4 flex flex-col gap-0.5">
+            <p className="mb-1 px-3 text-[12px] font-medium text-ink/45">Playlists</p>
+            {playlists.map((p) => {
+              const isCurrent = path === "/playlist" && playlistId === p.id;
+              return (
+                <Link
+                  prefetch={false}
+                  key={p.id}
+                  href={`/playlist?id=${p.id}`}
+                  className={`flex h-9 items-center gap-3 rounded-xl px-3 text-[14px] font-medium transition-colors ${
+                    isCurrent ? "bg-ink text-paper" : "text-ink/68 hover:bg-ink/[0.06] hover:text-ink"
+                  }`}
+                >
+                  <Icon name="note" className={`size-4 shrink-0 ${isCurrent ? "text-paper" : "text-ink/45"}`} />
+                  <span className="truncate">{p.name}</span>
+                </Link>
+              );
+            })}
+          </div>
+        )}
 
         <div className="mt-auto flex flex-col gap-0.5 pt-6">
           {link(["/settings", "Settings", "settings"])}

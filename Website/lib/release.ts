@@ -14,15 +14,13 @@ export type ReleaseInfo = {
 export const REPO_OWNER = process.env.NEXT_PUBLIC_GITHUB_OWNER || "Vamsee295";
 export const REPO_NAME = process.env.NEXT_PUBLIC_GITHUB_REPO || "mimo-music";
 export const REPO_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}`;
-export const FALLBACK_VERSION = "1.1.7";
+export const FALLBACK_VERSION = "1.1.8";
 export const FALLBACK_APK_URL = `${REPO_URL}/releases/download/v${FALLBACK_VERSION}/Mimo.apk`;
 export const RELEASES_PAGE_URL = `${REPO_URL}/releases`;
 
 const FALLBACK_NOTES = [
-  "Fixed Library saved songs playback order and queue continuation",
-  "Fixed Loop All so Autoplay no longer overrides Library/playlist looping",
-  "Added Play and Shuffle controls to Library Songs view",
-  "Added long-press menu on profile icon to add or remove profile photo",
+  "Removed static Study Lofi and Sleep Sounds from Library",
+  "Added your playlists to the PC sidebar",
 ];
 
 function parseNotes(body: string): string[] {
