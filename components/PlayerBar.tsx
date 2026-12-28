@@ -155,7 +155,7 @@ export function PlayerBar() {
   const ytReady = useRef<Promise<YT.Player> | null>(null);
   const wantVideo = useRef<string | undefined>(undefined); // the YouTube video the CURRENT song should be playing
   const retry = useRef({ key: "", n: 0 }); // connection errors on this song so far
-  const blocked = useRef(""); // the song whose first video its owner blocks here; a second one was looked for
+  const tried = useRef({ key: "", ids: [] as string[] }); // blocked/broken YouTube video IDs already tried for this play
   const [retryTick, setRetryTick] = useState(0); // bumped when the network is back, to look the song up again
   const onScreen = useForeground(); // false while the Android app is in the background / screen off
 
@@ -291,12 +291,20 @@ export function PlayerBar() {
                     if (t) forgetVideo(t.id);
                     if (keyRef.current === key) setSrc({ key, why: "This song isn't available on YouTube — skipping.", fail: "skip" });
                   };
-                  // one upload is blocked, another usually isn't: look for a second one before giving the song up
+                  // one upload is blocked, another usually isn't: try up to 3 distinct uploads before giving up
                   const bad = wantVideo.current;
                   const k = ytKey();
-                  if (!t || !bad || !k || blocked.current === t.id) return giveUp();
-                  blocked.current = t.id;
-                  findVideo(t, k, { exclude: [bad], force: true }).then((id) => (id ? keyRef.current === key && setSrc({ key, yt: id }) : giveUp()), giveUp);
+                  const seen = tried.current.key === key ? tried.current : (tried.current = { key, ids: [] });
+                  if (bad && !seen.ids.includes(bad)) seen.ids.push(bad);
+                  if (!t || !bad || !k || seen.ids.length >= 3) return giveUp();
+                  findVideo(t, k, { exclude: seen.ids, force: true }).then(async (id) => {
+                    if (!id || keyRef.current !== key) return giveUp();
+                    if (isNative()) {
+                      const stream = await youtubeAudio(id).catch(() => null);
+                      if (keyRef.current === key && stream) return setSrc({ key, stream, yt: id });
+                    }
+                    if (keyRef.current === key) setSrc({ key, yt: id });
+                  }, giveUp);
                   return;
                 }
                 // 5 and anything else is almost always the connection (weak mobile data), not the song. Try again
@@ -540,7 +548,7 @@ export function PlayerBar() {
       else if (src.fail === "wait") {
         /* no connection or waiting for host's video */
       } else if (!isGuest()) {
-        const id = setTimeout(() => keyRef.current === curKey && advance(), 1800);
+        const id = setTimeout(() => keyRef.current === curKey && usePlayer.getState().playing && advance(), 1800);
         return () => clearTimeout(id);
       }
     }

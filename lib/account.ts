@@ -15,8 +15,8 @@ const CLIENT_ID = (process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID ?? "").trim(); // pu
 export const canSignIn = !!(URL_ && KEY && CLIENT_ID);
 
 // `user` is remembered here too, so a song started right after opening Mimo doesn't wait for the session to load
-export const useAccount = create<{ user: User | null; busy: boolean }>()(
-  persist((): { user: User | null; busy: boolean } => ({ user: null, busy: false }), { name: "mimo-account", skipHydration: true, partialize: (s) => ({ user: s.user }) }),
+export const useAccount = create<{ user: User | null; busy: boolean; authError: string }>()(
+  persist((): { user: User | null; busy: boolean; authError: string } => ({ user: null, busy: false, authError: "" }), { name: "mimo-account", skipHydration: true, partialize: (s) => ({ user: s.user }) }),
 );
 
 // Its own client: the party's (lib/party.ts) stays signed out, so a login that expires can't drop you from a party.
@@ -38,10 +38,21 @@ export const userFrom = (s: Pick<Session, "user"> | null): User | null => {
 /** Once, when Mimo opens: keeps `user` in step with the session (restored, renewed, ended). */
 export function watchAccount() {
   if (!canSignIn) return useAccount.setState({ user: null });
-  auth().auth.onAuthStateChange((event, session) => {
-    if (session) useAccount.setState({ user: userFrom(session) });
+  if (typeof window !== "undefined") {
+    const q = new URLSearchParams(location.search);
+    const h = new URLSearchParams(location.hash.replace(/^#/, ""));
+    const oauthErr = q.get("error_description") || h.get("error_description") || q.get("error") || h.get("error");
+    if (oauthErr) useAccount.setState({ authError: oauthErr });
+  }
+  const c = auth();
+  c.auth.onAuthStateChange((event, session) => {
+    if (session) useAccount.setState({ user: userFrom(session), authError: "" });
     // no session at the start can also mean it needed renewing while offline: the login is still saved, so you're still in
     else if (event === "SIGNED_OUT" || !localStorage.getItem("mimo-auth")) useAccount.setState({ user: null });
+  });
+  void c.auth.getSession().then(({ data, error }) => {
+    if (data.session) useAccount.setState({ user: userFrom(data.session), authError: "" });
+    else if (error) useAccount.setState({ authError: error.message });
   });
 }
 
@@ -77,10 +88,18 @@ export async function signOut() {
   void googleSignOut(); // the next sign-in asks which account again
 }
 
-/** Ask Mimo's server (supabase/functions/youtube). */
+/** Ask Mimo's server (supabase/functions/youtube). Refreshes expired background JWT once before reporting signin. */
 export async function askServer<T>(body: object): Promise<{ results?: T; error?: string }> {
-  const { data, error } = await auth().functions.invoke("youtube", { body });
+  const run = () => auth().functions.invoke("youtube", { body });
+  let { data, error } = await run();
   if (!error) return data;
-  if ((error as { context?: Response }).context?.status === 401) return { error: "signin" };
+  if ((error as { context?: Response }).context?.status === 401) {
+    const { data: refreshed } = await auth().auth.refreshSession().catch(() => ({ data: { session: null } }));
+    if (refreshed.session) {
+      ({ data, error } = await run());
+      if (!error) return data;
+    }
+    if ((error as { context?: Response }).context?.status === 401) return { error: "signin" };
+  }
   throw new Error("Couldn't reach Mimo's server");
 }

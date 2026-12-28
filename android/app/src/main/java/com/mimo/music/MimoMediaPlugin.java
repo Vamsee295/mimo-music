@@ -84,7 +84,8 @@ public class MimoMediaPlugin extends Plugin {
         if (shared == null) shared = new MediaSessionCompat(c.getApplicationContext(), "Mimo");
         return shared;
     }
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    // Bounded pool so background next-song preloads never stall foreground song lookups.
+    private final ExecutorService io = Executors.newFixedThreadPool(4);
     /** downloads, one at a time, apart from `io` so a song download never delays playback lookups */
     private final ExecutorService dl = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -1156,6 +1157,120 @@ public class MimoMediaPlugin extends Plugin {
             }
             call.reject(why == null ? "no audio" : why);
         });
+    }
+
+    /** Free unlimited YouTube Music search (WEB_REMIX) as a zero-quota fallback when Data API quota runs out. */
+    @PluginMethod
+    public void ytSearch(final PluginCall call) {
+        final String query = call.getString("query", "").trim();
+        final int max = Math.max(1, Math.min(20, call.getInt("max", 8)));
+        if (query.isEmpty()) {
+            call.reject("empty query");
+            return;
+        }
+        io.submit(() -> {
+            HttpURLConnection c = null;
+            try {
+                org.json.JSONObject client = new org.json.JSONObject()
+                    .put("clientName", "WEB_REMIX")
+                    .put("clientVersion", "1.20250101.01.00")
+                    .put("hl", "en")
+                    .put("gl", "IN");
+                String body = new org.json.JSONObject()
+                    .put("context", new org.json.JSONObject().put("client", client))
+                    .put("query", query)
+                    .put("params", "EgWKAQIIAWoMEAMQBBAJEAoQBRAV")
+                    .toString();
+                c = (HttpURLConnection) new URL("https://music.youtube.com/youtubei/v1/search?prettyPrint=false").openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(8000);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setRequestProperty("Origin", "https://music.youtube.com");
+                c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                try (java.io.OutputStream o = c.getOutputStream()) {
+                    o.write(body.getBytes("UTF-8"));
+                }
+                if (c.getResponseCode() != 200) throw new java.io.IOException("HTTP " + c.getResponseCode());
+                java.io.ByteArrayOutputStream raw = new java.io.ByteArrayOutputStream();
+                try (InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    for (int n; (n = in.read(buf)) > 0; ) raw.write(buf, 0, n);
+                }
+                org.json.JSONObject root = new org.json.JSONObject(raw.toString("UTF-8"));
+                org.json.JSONObject contents = root.optJSONObject("contents");
+                org.json.JSONObject tabbed = contents == null ? null : contents.optJSONObject("tabbedSearchResultsRenderer");
+                org.json.JSONArray tabs = tabbed == null ? null : tabbed.optJSONArray("tabs");
+                org.json.JSONObject firstTab = tabs == null ? null : tabs.optJSONObject(0);
+                org.json.JSONObject tabR = firstTab == null ? null : firstTab.optJSONObject("tabRenderer");
+                org.json.JSONObject tabContent = tabR == null ? null : tabR.optJSONObject("content");
+                org.json.JSONObject secList = tabContent == null ? null : tabContent.optJSONObject("sectionListRenderer");
+                org.json.JSONArray sections = secList == null ? null : secList.optJSONArray("contents");
+                com.getcapacitor.JSArray results = new com.getcapacitor.JSArray();
+                for (int s = 0; sections != null && s < sections.length() && results.length() < max; s++) {
+                    org.json.JSONObject sec = sections.optJSONObject(s);
+                    org.json.JSONObject shelf = sec == null ? null : sec.optJSONObject("musicShelfRenderer");
+                    org.json.JSONArray items = shelf == null ? null : shelf.optJSONArray("contents");
+                    for (int i = 0; items != null && i < items.length() && results.length() < max; i++) {
+                        org.json.JSONObject entry = items.optJSONObject(i);
+                        org.json.JSONObject m = entry == null ? null : entry.optJSONObject("musicResponsiveListItemRenderer");
+                        if (m == null) continue;
+                        org.json.JSONObject pData = m.optJSONObject("playlistItemData");
+                        String vid = pData == null ? "" : pData.optString("videoId", "");
+                        if (vid.length() != 11) continue;
+                        org.json.JSONArray cols = m.optJSONArray("flexColumns");
+                        if (cols == null || cols.length() < 2) continue;
+                        org.json.JSONObject c0 = cols.optJSONObject(0);
+                        org.json.JSONObject c1 = cols.optJSONObject(1);
+                        String title = joinRuns(c0 == null ? null : c0.optJSONObject("musicResponsiveListItemFlexColumnRenderer"));
+                        String sub = joinRuns(c1 == null ? null : c1.optJSONObject("musicResponsiveListItemFlexColumnRenderer"));
+                        String[] parts = sub.split(" \\u2022 ");
+                        int secs = parseClock(parts.length > 0 ? parts[parts.length - 1].trim() : "");
+                        String channel = parts.length > 0 ? parts[0].trim() + " - Topic" : "";
+                        JSObject item = new JSObject();
+                        item.put("id", vid);
+                        item.put("title", title);
+                        item.put("channel", channel);
+                        item.put("description", sub);
+                        item.put("seconds", secs);
+                        results.put(item);
+                    }
+                }
+                JSObject out = new JSObject();
+                out.put("results", results);
+                call.resolve(out);
+            } catch (Exception e) {
+                call.reject(e.getMessage() == null ? "search failed" : e.getMessage());
+            } finally {
+                if (c != null) c.disconnect();
+            }
+        });
+    }
+
+    private static String joinRuns(org.json.JSONObject col) {
+        if (col == null) return "";
+        org.json.JSONObject text = col.optJSONObject("text");
+        org.json.JSONArray runs = text == null ? null : text.optJSONArray("runs");
+        if (runs == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < runs.length(); i++) {
+            org.json.JSONObject r = runs.optJSONObject(i);
+            if (r != null) sb.append(r.optString("text", ""));
+        }
+        return sb.toString();
+    }
+
+    private static int parseClock(String s) {
+        String[] p = s.split(":");
+        if (p.length < 2 || p.length > 3) return 0;
+        int total = 0;
+        try {
+            for (String part : p) total = total * 60 + Integer.parseInt(part.trim());
+            return total;
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
     }
 
     // name, version, client-name id, device make, device model, user agent, os name, os version, android sdk

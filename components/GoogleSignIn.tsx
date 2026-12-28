@@ -18,9 +18,11 @@ const G = () => (
 
 export function GoogleButton({ onDone, className = "" }: { onDone?: () => void; className?: string }) {
   const busy = useAccount((s) => s.busy);
+  const authError = useAccount((s) => s.authError);
   const [problem, setProblem] = useState(""); // shown here: a toast would be hidden under the popup
   const go = async () => {
     setProblem("");
+    useAccount.setState({ authError: "" });
     try {
       if (!(await signIn())) return;
       const { user } = useAccount.getState();
@@ -32,6 +34,7 @@ export function GoogleButton({ onDone, className = "" }: { onDone?: () => void; 
       setProblem((e as Error).message);
     }
   };
+  const msg = problem || authError;
   return (
     <>
     <button
@@ -42,7 +45,7 @@ export function GoogleButton({ onDone, className = "" }: { onDone?: () => void; 
       <G />
       {busy ? "Signing in…" : "Continue with Google"}
     </button>
-    <p role="status" className="text-center text-[13px] font-medium text-danger not-empty:mt-2">{problem}</p>
+    <p role="status" className="text-center text-[13px] font-medium text-danger not-empty:mt-2">{msg}</p>
     </>
   );
 }

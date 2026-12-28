@@ -93,7 +93,7 @@ assert.equal(choose(song, []), null);
 console.log("match checks ok");
 
 // ── the right RECORDING (real wrong picks found on a phone, December 2026) ─────────────────────────────────
-import { findVideo, fits } from "./youtube";
+import { findVideo, fits, forgetVideo } from "./youtube";
 const vikram = { title: "Vikram (Title Track)", artist: "Anirudh Ravichander", album: "Vikram (Original Motion Picture Soundtrack)", genre: "Tamil", duration: 219 };
 const topic = "Anirudh Ravichander - Topic";
 assert.equal(fits(vikram, cand("hi", "Vikram Title Track (Hindi)", 219, topic)), false, "another language's version");
@@ -133,6 +133,9 @@ void (async () => {
   assert.deepEqual(calls, [], "and then it's settled");
   assert.equal(await findVideo({ ...full, id: "v2" }, "k"), "tamil");
   assert.deepEqual(calls, ["videos"], "a right match costs one cheap look, no search");
+  forgetVideo("v2");
+  assert.equal(JSON.parse(store.get("yt-ids-v3")!).v2, undefined, "forgetVideo clears bad pick instead of poisoning with null");
+  assert.equal(await findVideo({ ...full, id: "v2" }, "k"), "tamil", "cleared song re-searches and recovers");
   console.log("right recording ok");
 })();
 

@@ -114,6 +114,7 @@ type MimoMediaPlugin = {
   update(info: MediaInfo): Promise<void>;
   stop(): Promise<void>;
   audioUrl(o: { videoId: string; best?: boolean }): Promise<Stream>;
+  ytSearch(o: { query: string; max?: number }): Promise<{ results: { id: string; title: string; channel: string; seconds: number }[] }>;
   download(o: { url: string; trackId: string }): Promise<{ url: string; bytes: number }>;
   downloaded(o: { trackId: string }): Promise<{ url?: string }>;
   deleteDownload(o: { trackId: string }): Promise<void>;
@@ -250,6 +251,12 @@ export async function offlineStream(trackId: string): Promise<Stream | null> {
 export async function downloadAudio(videoId: string, trackId: string): Promise<number> {
   const { url } = await MimoMedia.audioUrl({ videoId, best: true });
   return (await MimoMedia.download({ url, trackId })).bytes;
+}
+
+/** Free unlimited YouTube Music search on Android (no Data API key or daily quota). */
+export async function nativeYtSearch(query: string, max = 8) {
+  if (!isNative()) return [];
+  return (await MimoMedia.ytSearch({ query, max })).results ?? [];
 }
 
 export const deleteDownload = (trackId: string) => isNative() && void MimoMedia.deleteDownload({ trackId }).catch(() => {});

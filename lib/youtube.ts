@@ -4,6 +4,7 @@ import type { Video } from "./api";
 import type { Track } from "./store";
 import { cleanTitle } from "./extras";
 import { askServer, useAccount } from "./account";
+import { isNative, nativeYtSearch } from "./native";
 import * as google from "../supabase/functions/youtube/google";
 import type { Candidate, GoogleError } from "../supabase/functions/youtube/google";
 
@@ -55,8 +56,10 @@ const write = (c: Record<string, string | null>) => {
 };
 
 export const forgetVideo = (trackId: string) => {
-  write({ ...read(), [trackId]: null });
-  mark(FIT, trackId); // final: don't look it up again
+  const c = read();
+  delete c[trackId];
+  write(c);
+  unmark(FIT, trackId); // clear bad pick so next play searches fresh instead of permanently skipping
 };
 
 /** YouTube (or Mimo's server) said no and trying again won't help. `plain`: the message is ready to show as it is. */
@@ -221,6 +224,13 @@ const mark = (list: string, trackId: string) => {
     /* storage full: it may be checked again */
   }
 };
+const unmark = (list: string, trackId: string) => {
+  try {
+    localStorage.setItem(list, JSON.stringify(marked(list).filter((id) => id !== trackId)));
+  } catch {
+    /* storage full */
+  }
+};
 export const wasChecked = (trackId: string) => marked(CHECKED).includes(trackId);
 export const markChecked = (trackId: string) => mark(CHECKED, trackId);
 
@@ -249,12 +259,20 @@ const direct = (p: Promise<Candidate[]>) =>
 /** What these videos are (cheap). */
 const details = (ids: string[], key: string) => (key === SERVER ? fromServer({ op: "details", ids }) : direct(google.details(ids, key)));
 
-/** A search (100 a day), with each video's length and views. */
+/** A search (100 a day via Data API, with free unlimited YouTube Music fallback on Android). */
 async function searchVideos(q: string, key: string, o: { anyCategory?: boolean; skip?: Set<string>; max?: number } = {}): Promise<Candidate[]> {
   const any = !!o.anyCategory;
   const max = o.max ?? 8;
-  const found = await (key === SERVER ? fromServer({ op: "search", q: q.slice(0, 200), any, max }) : direct(google.search(q, any, max, key)));
-  return found.filter((c) => !o.skip?.has(c.id));
+  try {
+    const found = await (key === SERVER ? fromServer({ op: "search", q: q.slice(0, 200), any, max }) : direct(google.search(q, any, max, key)));
+    return found.filter((c) => !o.skip?.has(c.id));
+  } catch (e) {
+    if (isNative()) {
+      const free = await nativeYtSearch(q.slice(0, 200), max).catch(() => []);
+      if (free.length) return free.filter((c) => !o.skip?.has(c.id));
+    }
+    throw e;
+  }
 }
 
 /** A YouTube video as a song you can play, queue, love and add to playlists like any other. */
@@ -293,15 +311,15 @@ export const pickVersion = (trackId: string, videoId: string) => {
  *  `exclude` + `force`: look again for a song whose current match turned out wrong. */
 export async function findVideo(t: Track, key: string, opts: { exclude?: string[]; force?: boolean } = {}): Promise<string | null> {
   if (t.id.startsWith("yt:")) return t.id.slice(3); // picked from YouTube itself: that very video
-  const had = read()[t.id]; // undefined = never looked up · null = nothing found
-  if (!opts.force && had !== undefined && marked(FIT).includes(t.id)) return had;
+  const had = read()[t.id]; // undefined = never looked up · null = stale miss from older app
+  if (!opts.force && had && !opts.exclude?.includes(had) && marked(FIT).includes(t.id)) return had;
   const skip = new Set(opts.exclude ?? []);
   const [first, second] = queries(t);
   const search = (q: string, anyCategory = false) => searchVideos(q, key, { anyCategory, skip });
   // A match saved before `fits` existed may be another version of the song: one cheap look (1 unit) at what it really
   // is. If it's wrong, search again; if that fails or finds nothing, keep it as long as it's at least the same song.
   let keep: string | null = null;
-  if (!opts.force && had) {
+  if (!opts.force && had && !skip.has(had)) {
     let v: Candidate | undefined;
     try {
       [v] = await details([had], key);
@@ -332,7 +350,7 @@ export async function findVideo(t: Track, key: string, opts: { exclude?: string[
   // and finding nothing must never erase the match that is working
   if (opts.force && pick && !lengthClose(pick.seconds, t.duration)) pick = null;
   const id = pick?.id ?? keep;
-  if (id || !opts.force) {
+  if (id) {
     write({ ...read(), [t.id]: id }); // read again: another song may have been saved while this one was looked up
     mark(FIT, t.id);
   }

@@ -42,13 +42,55 @@ async function shared(uid: string, key: string, days: number, ask: () => Promise
   return results;
 }
 
+/** Free unlimited YouTube Music search (WEB_REMIX) when Data API quota/daily cap is exhausted. */
+async function ytMusicSearch(q: string, max: number): Promise<Candidate[]> {
+  const r = await fetch("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: "https://music.youtube.com", "User-Agent": "Mozilla/5.0" },
+    body: JSON.stringify({
+      context: { client: { clientName: "WEB_REMIX", clientVersion: "1.20250101.01.00", hl: "en", gl: "IN" } },
+      query: q,
+      params: "EgWKAQIIAWoMEAMQBBAJEAoQBRAV",
+    }),
+  });
+  if (!r.ok) return [];
+  const j = await r.json();
+  const sections = j.contents?.tabbedSearchResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer?.contents ?? [];
+  const out: Candidate[] = [];
+  const runs = (col: { musicResponsiveListItemFlexColumnRenderer?: { text?: { runs?: { text?: string }[] } } }) =>
+    (col?.musicResponsiveListItemFlexColumnRenderer?.text?.runs ?? []).map((x) => x.text ?? "").join("");
+  const secs = (s: string) => {
+    const p = s.trim().split(":").map(Number);
+    return p.length >= 2 && p.every((n) => Number.isFinite(n)) ? p.reduce((a, b) => a * 60 + b, 0) : 0;
+  };
+  for (const sec of sections) {
+    for (const item of sec.musicShelfRenderer?.contents ?? []) {
+      const m = item.musicResponsiveListItemRenderer;
+      const id = m?.playlistItemData?.videoId;
+      if (!id || id.length !== 11) continue;
+      const cols = m.flexColumns ?? [];
+      const sub = runs(cols[1]);
+      const parts = sub.split(" • ");
+      out.push({ id, title: runs(cols[0]), channel: parts[0] ? `${parts[0].trim()} - Topic` : "", description: sub, seconds: secs(parts[parts.length - 1] ?? "") });
+      if (out.length >= max) return out;
+    }
+  }
+  return out;
+}
+
 async function answer(uid: string, b: Record<string, unknown>): Promise<Candidate[]> {
   if (b.op === "search") {
     const q = typeof b.q === "string" ? b.q.replace(/\s+/g, " ").trim().toLowerCase() : "";
     const max = Number(b.max);
     if (!q || q.length > 200 || !Number.isInteger(max) || max < 1 || max > 20) throw new Refused("bad");
     const any = b.any === true;
-    return shared(uid, `s|${max}|${any ? 1 : 0}|${q}`, 20, () => search(q, any, max, KEY), (old) => details(old.map((c) => c.id), KEY));
+    try {
+      return await shared(uid, `s|${max}|${any ? 1 : 0}|${q}`, 20, () => search(q, any, max, KEY), (old) => details(old.map((c) => c.id), KEY));
+    } catch (e) {
+      const free = await ytMusicSearch(q, max).catch(() => []);
+      if (free.length) return free;
+      throw e;
+    }
   }
   if (b.op === "details") {
     const ids = b.ids;
