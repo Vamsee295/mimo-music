@@ -93,7 +93,7 @@ export function SignInCard() {
   const ownKey = useLibrary((s) => !!s.settings.ytKey);
   if (!ready || !canSignIn || signedIn || ownKey || process.env.NEXT_PUBLIC_YT_KEY) return null;
   return (
-    <section className="mb-8 rounded-[28px] bg-[#b9f2d8] bg-[radial-gradient(120%_160%_at_100%_0%,#86e6dc,transparent_60%),radial-gradient(110%_150%_at_0%_100%,#a9f4bf,transparent_60%)] p-5 text-[#06352f] md:max-w-xl">
+    <section className="mb-8 rounded-[28px] bg-[#b9f2d8] bg-[radial-gradient(120%_160%_at_100%_0%,#86e6dc,transparent_60%),radial-gradient(110%_150%_at_0%_100%,#a9f4bf,transparent_60%)] p-5 text-[#06352f] md:max-w-2xl">
       <h2 className="text-[22px] font-bold tracking-tight">Sign in to Mimo</h2>
       <p className="mb-4 mt-0.5 text-[15px] text-[#0b4d45]">Every song plays in full.</p>
       <div className="w-fit">

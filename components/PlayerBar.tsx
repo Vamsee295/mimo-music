@@ -1470,13 +1470,13 @@ function Scrubber({ sk: raw, thin, apple }: { sk: Seek; thin?: boolean; apple?: 
   };
   if (apple)
     return (
-      <div className={`tabular-nums transition-opacity ${idle ? "pointer-events-none opacity-35" : lockedGuest ? "pointer-events-none" : ""}`}>
+      <div className={`tabular-nums transition-opacity ${idle ? "pointer-events-none" : lockedGuest ? "pointer-events-none" : ""}`}>
         <input
           {...rangeProps}
-          className="range range-apple w-full"
+          className={`range range-apple w-full ${idle ? "opacity-35" : ""}`}
           style={{ "--p": p } as CSSProperties}
         />
-        <div className="-mt-1 flex justify-between text-[12px] opacity-65">
+        <div className={`-mt-1 flex justify-between text-[12px] font-medium ${idle ? "text-white/70" : "text-white/90"}`}>
           <span>{idle ? "--:--" : fmt(sk.time)}</span>
           <span>{idle ? "--:--" : total ? fmt(sk.dur) : `-${fmt(Math.max(0, sk.dur - sk.time))}`}</span>
         </div>
@@ -1869,6 +1869,19 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
   useEffect(() => output.watch(setSpeaker), []);
   const { root, close, handlers } = useMorph(panelOpen, !panelOpen && !menu, onClose);
   useBack(BACK_EVENT, () => (menu ? setMenu(false) : panelOpen ? setPanelOpen(false) : close()));
+  const escRef = useRef(() => {});
+  useEffect(() => {
+    escRef.current = () => (menu ? setMenu(false) : close());
+  });
+  useEffect(() => {
+    document.documentElement.setAttribute("data-np-open", "1");
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && escRef.current();
+    addEventListener("keydown", onKey);
+    return () => {
+      document.documentElement.removeAttribute("data-np-open");
+      removeEventListener("keydown", onKey);
+    };
+  }, []);
   // Lyrics on a phone: a few seconds without a touch and the buttons fade away, so the words get the whole screen
   const [still, setStill] = useState(false);
   const singing = focus && panelOpen && tab === "lyrics" && playing && !menu;
@@ -1958,24 +1971,34 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
         <img key={`s${cur.art}`} src={cur.art} alt="" className={`${fade} absolute inset-0 size-full rounded-[14%] object-cover`} />
       </div>
 
-      <div data-np="ui" className="absolute inset-0 mx-auto flex max-w-6xl flex-col px-7 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.25rem,env(safe-area-inset-top))] md:px-10">
-        {/* grabber: press and pull down to close (a mouse/finger tap does nothing; Enter/Space still closes) */}
+      <div data-np="ui" className="absolute inset-0 mx-auto flex max-w-6xl flex-col px-7 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-[max(0.25rem,env(safe-area-inset-top))] md:px-10 md:pt-5">
+        {/* phones: press and pull down to close (a mouse/finger tap does nothing; Enter/Space still closes) */}
         <button
           data-grab
           onClick={(e) => e.detail === 0 && close()}
           aria-label="Close Now Playing (pull down)"
-          className="mx-auto flex h-7 w-32 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+          className="mx-auto flex h-7 w-32 shrink-0 cursor-grab touch-none items-center justify-center active:cursor-grabbing md:hidden"
         >
           <span className="h-[5px] w-11 rounded-full bg-white/60" />
         </button>
-        <Link
-          prefetch={false}
-          href={cur.albumId ? `/album?id=${cur.albumId}` : "#"}
-          onClick={(e) => (cur.albumId ? onClose() : e.preventDefault())}
-          className={`${showFrom ? "" : "invisible"} block shrink-0 truncate text-center text-[13px] font-medium text-white/85 [text-shadow:0_1px_8px_rgb(0_0_0/0.5)] md:mb-6 ${panelOpen ? "max-md:hidden" : ""} ${cur.albumId ? "hover:underline" : "cursor-default"}`}
-        >
-          Playing from {from}
-        </Link>
+        <div className={`relative flex shrink-0 items-center justify-center md:mb-4 ${panelOpen ? "max-md:hidden" : ""}`}>
+          <Link
+            prefetch={false}
+            href={cur.albumId ? `/album?id=${cur.albumId}` : "#"}
+            onClick={(e) => (cur.albumId ? onClose() : e.preventDefault())}
+            className={`${showFrom ? "" : "invisible"} block max-w-[75%] truncate text-center text-[13px] font-medium text-white/85 [text-shadow:0_1px_8px_rgb(0_0_0/0.5)] ${cur.albumId ? "hover:underline" : "cursor-default"}`}
+          >
+            Playing from {from}
+          </Link>
+          <button
+            onClick={() => close()}
+            aria-label="Close Now Playing"
+            title="Close (Esc)"
+            className="hidden md:grid absolute right-0 size-9 place-items-center rounded-full bg-white/10 text-white/80 transition hover:bg-white/20 hover:text-white"
+          >
+            <Icon name="close" className="size-4" />
+          </button>
+        </div>
 
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] md:gap-14">
           <div className="flex min-h-0 flex-col">
@@ -2072,7 +2095,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
           </div>
 
           {/* right (desktop): lyrics / up next / artist */}
-          <div className="hidden min-h-0 flex-col md:flex md:max-h-[80vh] md:self-center">
+          <div className="hidden min-h-0 flex-col md:flex md:h-[min(80vh,44rem)] md:self-center">
             <div className="mb-4 flex items-center gap-2">
               {(
                 [

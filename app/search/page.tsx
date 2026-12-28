@@ -85,7 +85,7 @@ export default function SearchPage() {
       </label>
       {/* filter chips, once you search */}
       {debounced && (
-        <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4 max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_88%,transparent)] md:mx-0 md:px-0">
           {FILTERS.filter(([id]) => id !== "youtube" || key).map(([id, label]) => (
             <button
               key={id}
@@ -156,7 +156,7 @@ export default function SearchPage() {
           )}
           {(all || filter === "songs") && res.data.songs.length > 0 && (
             <Section title="Songs">
-              <p className="-mt-2 mb-2 text-[13px] text-ink/62">{playNextOnSwipe ? "Swipe a song right to play it next →" : "Swipe a song right to add it to your queue →"}</p>
+              <p className="-mt-2 mb-2 text-[13px] text-ink/62 md:hidden">{playNextOnSwipe ? "Swipe a song right to play it next →" : "Swipe a song right to add it to your queue →"}</p>
               {/* All: the first few, like Spotify; the Songs chip shows every one */}
               <TrackList tracks={all ? res.data.songs.slice(0, 5) : res.data.songs} single onPick={(track) => remember({ kind: "song", track })} />
               {all && res.data.songs.length > 5 && (

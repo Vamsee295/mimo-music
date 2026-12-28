@@ -65,7 +65,7 @@ export function YourMusic() {
       <div className={`mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 transition-colors ${drag ? "bg-accent text-paper" : "bg-card"}`}>
         <div className="min-w-0">
           <p className="text-[13px] text-ink/62 flex items-center gap-1.5">
-            <Icon name="device" className="size-3.5" /> From your phone · offline
+            <Icon name="device" className="size-3.5" /> On this device · offline
           </p>
           <p className="text-[15px]">
             {has ? (

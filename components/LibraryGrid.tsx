@@ -239,7 +239,10 @@ export function LibraryGrid() {
 
   return (
     <>
-      <div className="no-scrollbar -mx-4 mb-3 flex items-center gap-2 overflow-x-auto px-4 md:mx-0 md:px-0">
+      <div className="no-scrollbar -mx-4 mb-3 flex items-center gap-2 overflow-x-auto px-4 max-md:pr-8 max-md:[mask-image:linear-gradient(to_right,#000_88%,transparent)] md:mx-0 md:px-0">
+        <button aria-pressed={filter === null} onClick={() => setFilter(null)} className={chip(filter === null)}>
+          All
+        </button>
         {FILTERS.map(([k, label]) => (
           <button key={k} aria-pressed={filter === k} onClick={() => setFilter(filter === k ? null : k)} className={chip(filter === k)}>
             {label}

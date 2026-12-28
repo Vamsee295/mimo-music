@@ -117,10 +117,17 @@ a {
 }
 .fade-top {
   background-color: var(--page-top, var(--page));
-  mask-image: linear-gradient(#000 20%, transparent);
+  mask-image: linear-gradient(#000 60%, rgb(0 0 0 / 0.85) 80%, transparent);
 }
 .fade-bottom {
-  mask-image: linear-gradient(to top, #000, rgb(0 0 0 / 0.8) 30%, transparent);
+  mask-image: linear-gradient(to top, #000 58%, rgb(0 0 0 / 0.88) 76%, transparent);
+}
+/* When Now Playing is open on phones, float toasts at the top so they never cover controls or sign-in pills */
+@media (max-width: 767px) {
+  html[data-np-open] .toast {
+    top: max(0.75rem, env(safe-area-inset-top));
+    bottom: auto;
+  }
 }
 /* lists: a hairline between rows that starts where the text does (--inset) */
 .rows > * {
@@ -141,11 +148,11 @@ a {
   outline: 0.5px solid color-mix(in srgb, var(--ink) 16%, transparent);
   outline-offset: -0.5px;
 }
-.no-scrollbar {
+@utility no-scrollbar {
   scrollbar-width: none;
-}
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* slim filled range slider for seek + volume */

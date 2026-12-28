@@ -352,7 +352,7 @@ export function TabBar() {
   const at = tapped?.from === path ? tapped.to : here < 0 ? last : here;
   return (
     <>
-      <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] md:hidden" />
+      <div aria-hidden className="fade-bottom pointer-events-none fixed inset-x-0 bottom-0 z-[39] h-[calc(var(--toast-b)+0.5rem)] md:left-[var(--sb)] md:z-[25] md:h-24" />
       <nav aria-label="Tabs" className="tab-bar glass fixed inset-x-[19px] bottom-[var(--tab-b)] z-40 h-[62px] rounded-full p-1 md:hidden">
         <div className="relative grid h-full grid-cols-5">
           <span
