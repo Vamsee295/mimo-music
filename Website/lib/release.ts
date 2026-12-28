@@ -14,13 +14,14 @@ export type ReleaseInfo = {
 export const REPO_OWNER = process.env.NEXT_PUBLIC_GITHUB_OWNER || "Vamsee295";
 export const REPO_NAME = process.env.NEXT_PUBLIC_GITHUB_REPO || "mimo-music";
 export const REPO_URL = `https://github.com/${REPO_OWNER}/${REPO_NAME}`;
-export const FALLBACK_VERSION = "1.1.9";
+export const FALLBACK_VERSION = "1.2.0";
 export const FALLBACK_APK_URL = `${REPO_URL}/releases/download/v${FALLBACK_VERSION}/Mimo.apk`;
 export const RELEASES_PAGE_URL = `${REPO_URL}/releases`;
 
 const FALLBACK_NOTES = [
-  "Smoother player controls and reduced mobile glass blur lag",
-  "Fixed in-app update signing so updates install cleanly",
+  "Spotify-style Queue with separate Play Next, Next in Queue, and Shuffle sections",
+  "Slide right in Queue to remove a song with popup confirmation",
+  "Smoother player controls, cleaner mobile fades, and desktop Now Playing polish",
 ];
 
 function parseNotes(body: string): string[] {
