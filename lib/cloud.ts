@@ -39,12 +39,12 @@ function show(p: Portable) {
   const now = usePlayer.getState();
   if (now.playing || useParty.getState().status === "live" || same([now.queue, now.index], [player.queue, player.index])) return;
   if (player.pos) put(POSITION, player.pos);
-  usePlayer.setState({ queue: player.queue, index: player.index, manual: player.manual, shuffle: player.shuffle, repeat: player.repeat as typeof now.repeat, turn: now.turn + 1 });
+  usePlayer.setState({ queue: player.queue, index: player.index, manual: player.manual, playNextCount: 0, queuedCount: player.manual, autoCount: 0, originalOrder: [], shuffle: player.shuffle, repeat: player.repeat as typeof now.repeat, turn: now.turn + 1 });
 }
 
 /** An empty Mimo that still looks like this phone's (theme, region): for a new account, or nobody. */
 function empty() {
-  usePlayer.setState({ queue: [], index: -1, manual: 0, playing: false, turn: usePlayer.getState().turn + 1 });
+  usePlayer.setState({ queue: [], index: -1, manual: 0, playNextCount: 0, queuedCount: 0, autoCount: 0, originalOrder: [], playing: false, turn: usePlayer.getState().turn + 1 });
   useLibrary.setState((s) => ({ ...useLibrary.getInitialState(), settings: { ...s.settings, ytKey: "", listenBrainzToken: "" } }));
 }
 

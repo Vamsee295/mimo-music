@@ -1553,15 +1553,22 @@ function QueueList() {
       queue: st.queue,
       index: st.index,
       turn: st.turn,
-      manual: st.manual,
+      playNextCount: st.playNextCount,
+      queuedCount: st.queuedCount,
+      autoCount: st.autoCount,
       shuffle: st.shuffle,
       repeat: st.repeat,
       toggleShuffle: st.toggleShuffle,
       cycleRepeat: st.cycleRepeat,
+      clearPlayNext: st.clearPlayNext,
+      clearQueued: st.clearQueued,
+      clearContext: st.clearContext,
+      clearAutoplay: st.clearAutoplay,
       clearUpcoming: st.clearUpcoming,
       jumpTo: st.jumpTo,
       removeAt: st.removeAt,
       move: st.move,
+      promoteNext: st.promoteNext,
     })),
   );
   // reorder by dragging the ⠿ handle (touch or mouse): the row follows the finger, the others slide aside
@@ -1589,6 +1596,9 @@ function QueueList() {
   // queue history: the last songs played (they stay in the queue before the current one), oldest first
   const showHistory = useLibrary((st) => st.settings.queueHistory);
   const autoplay = useLibrary((st) => st.settings.autoplay);
+  const partyGuest = useParty((p) => p.role === "guest" && p.status === "live");
+  const partyOpen = useParty((p) => partyRules(p.members).open);
+  const canEditQueue = !partyGuest || partyOpen;
   const played = showHistory ? s.queue.map((t, i) => ({ t, i })).slice(Math.max(0, s.index - 25), Math.max(0, s.index)) : [];
   const cur = s.queue[s.index];
   const nowRow = useRef<HTMLLIElement>(null);
@@ -1605,24 +1615,141 @@ function QueueList() {
     if (target <= i && i < drag.from) return drag.h; // …or down
     return 0;
   };
+  const pnEnd = Math.min(s.playNextCount, upcoming.length);
+  const qcEnd = Math.min(pnEnd + s.queuedCount, upcoming.length);
+  const autoStart = Math.max(qcEnd, upcoming.length - s.autoCount);
+  const playNextRows = upcoming.slice(0, pnEnd);
+  const queuedRows = upcoming.slice(pnEnd, qcEnd);
+  const contextRows = upcoming.slice(qcEnd, autoStart);
+  const autoRows = upcoming.slice(autoStart);
+
+  const contextAlbum = cur?.album && contextRows.every(({ t }) => t.album === cur.album) ? cleanTitle(cur.album) : "";
+  const contextHeading = s.shuffle
+    ? contextAlbum
+      ? `Shuffled · ${contextAlbum}`
+      : "Shuffled Playlist"
+    : contextAlbum
+      ? `Next from ${contextAlbum}`
+      : "Continue Playing";
+
+  const renderSectionHeader = (key: string, title: string, countN: number, onClear?: () => void, icon?: IconName) => (
+    <li key={key} className="mt-3 flex items-center gap-2 px-2 pb-1 pt-1 first:mt-1">
+      {icon && <Icon name={icon} className="size-3.5 shrink-0 text-accent" />}
+      <span className="min-w-0 flex-1 truncate text-[12px] font-semibold uppercase tracking-wider text-ink/65">
+        {title} · {countN}
+      </span>
+      {canEditQueue && !picking && onClear && (
+        <button onClick={onClear} className="tap shrink-0 text-[12px] font-medium text-ink/65 hover:text-ink">
+          Clear
+        </button>
+      )}
+    </li>
+  );
+
+  const renderRow = ({ t, i }: { t: Track; i: number }, badge?: string) => {
+    const dragging = drag?.from === i;
+    const rowContent = (
+      <div className="group flex items-center gap-1 rounded-lg px-2 hover:bg-ink/5">
+        <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" aria-pressed={picking ? picking.at.includes(i) : undefined} onClick={() => (picking ? tick(i) : s.jumpTo(i))}>
+          {picking && (
+            <span aria-hidden className={`pop-in !origin-center grid size-6 shrink-0 place-items-center rounded-full ${picking.at.includes(i) ? "bg-ink text-paper" : "border-2 border-ink/35"}`}>
+              {picking.at.includes(i) && <Icon name="check" className="size-4" />}
+            </span>
+          )}
+          <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="cover size-12 rounded-lg object-cover" />
+          <span className="min-w-0">
+            <span className="block truncate text-[16px]">{t.title}</span>
+            <span className="block truncate text-[14px] text-ink/60">
+              {badge && <span className="font-semibold mr-1.5 text-[11px] text-accent">{badge} ·</span>}
+              {t.artist}
+            </span>
+          </span>
+        </button>
+        {canEditQueue && (
+          <span
+            aria-label="Drag to reorder"
+            title="Drag to reorder"
+            className={`${picking ? "invisible" : ""} grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center text-ink/62 hover:text-ink active:cursor-grabbing`}
+            onPointerDown={(e) => {
+              e.stopPropagation(); // the handle drags vertically; don't start the row's sideways swipe
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId); // keep the moves if the finger leaves the handle
+              } catch {}
+              const h = e.currentTarget.closest("li")?.getBoundingClientRect().height ?? 56;
+              update({ from: i, y0: e.clientY, dy: 0, h });
+            }}
+            onPointerMove={(e) => {
+              const d = live.current;
+              if (d?.from === i) update({ ...d, dy: e.clientY - d.y0 });
+            }}
+            onPointerUp={() => {
+              const d = live.current;
+              if (d) {
+                const to = Math.min(last, Math.max(first, d.from + Math.round(d.dy / d.h)));
+                if (to !== d.from) s.move(d.from, to);
+              }
+              update(null);
+            }}
+            onPointerCancel={() => update(null)}
+          >
+            <Icon name="drag" className="size-6" />
+          </span>
+        )}
+      </div>
+    );
+    return (
+      <li
+        key={`${i}:${t.id}`}
+        className={`relative ${dragging ? "z-10 scale-[1.03] rounded-xl bg-[var(--row,var(--page))] shadow-[0_8px_24px_rgba(0,0,0,0.35)]" : "transition-transform duration-200"}`}
+        style={{ transform: `translateY(${dragging ? drag.dy : shift(i)}px)` }}
+      >
+        {canEditQueue ? (
+          <Swipe
+            dir="right"
+            label="Remove"
+            icon="trash"
+            tone="ink"
+            onSwipe={() => {
+              if (s.removeAt(i)) toast(`“${t.title}” removed`, { art: t.art });
+            }}
+            alt={{
+              label: "Play next",
+              icon: "queue",
+              tone: "accent",
+              onSwipe: () => {
+                s.promoteNext(i);
+                toast(`“${t.title}” plays next`);
+              },
+            }}
+          >
+            {rowContent}
+          </Swipe>
+        ) : (
+          rowContent
+        )}
+      </li>
+    );
+  };
+
   return (
     <>
-      <div className="mb-4 flex gap-2.5">
-        <QueuePill icon="shuffle" label="Shuffle" on={s.shuffle} onClick={() => (s.toggleShuffle(), toast(s.shuffle ? "Shuffle off" : "Shuffle on — up next is mixed"))} />
-        <QueuePill icon="repeat" label={s.repeat === "off" ? "Repeat off" : s.repeat === "one" ? "Repeat this song" : "Repeat all"} on={s.repeat !== "off"} badge={s.repeat === "one"} onClick={() => (s.cycleRepeat(), toast(REPEAT_NEXT[s.repeat]))} />
-        <QueuePill icon="infinity" label="Autoplay similar songs" on={autoplay} onClick={() => (useLibrary.getState().setSettings({ autoplay: !autoplay }), toast(autoplay ? "Autoplay off" : "Autoplay on — similar songs follow your queue"))} />
-      </div>
+      {!partyGuest && (
+        <div className="mb-4 flex gap-2.5">
+          <QueuePill icon="shuffle" label="Shuffle" on={s.shuffle} onClick={() => (s.toggleShuffle(), toast(s.shuffle ? "Shuffle off — original order restored" : "Shuffle on — playlist shuffled"))} />
+          <QueuePill icon="repeat" label={s.repeat === "off" ? "Repeat off" : s.repeat === "one" ? "Repeat this song" : "Repeat all"} on={s.repeat !== "off"} badge={s.repeat === "one"} onClick={() => (s.cycleRepeat(), toast(REPEAT_NEXT[s.repeat]))} />
+          <QueuePill icon="infinity" label="Autoplay similar songs" on={autoplay} onClick={() => (useLibrary.getState().setSettings({ autoplay: !autoplay }), toast(autoplay ? "Autoplay off" : "Autoplay on — similar songs follow your queue"))} />
+        </div>
+      )}
       <div className="mb-1 flex items-center gap-4">
         <span className="min-w-0 flex-1">
-          <span className="block text-[16px] font-semibold leading-tight">{picking ? (songs.length ? `${count} selected` : "Select songs") : "Continue Playing"}</span>
+          <span className="block text-[16px] font-semibold leading-tight">{picking ? (songs.length ? `${count} selected` : "Select songs") : "Up Next"}</span>
           {!picking && upcoming.length > 0 && (
             <span className="block truncate text-[14px] text-ink/60">
               {upcoming.length} {upcoming.length === 1 ? "song" : "songs"}
-              {cur?.album && upcoming.every(({ t }) => t.album === cur.album) && ` from ${cleanTitle(cur.album)}`}
             </span>
           )}
         </span>
-        {upcoming.length > 0 && (
+        {upcoming.length > 0 && canEditQueue && (
           <>
             {picking ? (
               <button onClick={() => setSel({ ...picking, at: songs.length === upcoming.length ? [] : upcoming.map(({ i }) => i) })} className="tap shrink-0 text-[15px] text-ink/75">
@@ -1630,7 +1757,7 @@ function QueueList() {
               </button>
             ) : (
               <button onClick={s.clearUpcoming} className="tap shrink-0 text-[15px] text-ink/75">
-                Clear
+                Clear All
               </button>
             )}
             <button onClick={() => setSel(picking ? null : { turn: s.turn, at: [] })} className="tap shrink-0 text-[15px] font-medium">
@@ -1663,87 +1790,33 @@ function QueueList() {
                 <span className="block truncate text-[14px] text-ink/60">{cur.artist}</span>
               </span>
             </span>
-            {upcoming.length > 0 && <span className="font-semibold mt-3 hidden md:block text-[12px] text-ink/62">Up next</span>}
           </li>
         )}
         {!upcoming.length && <li className="py-8 text-center text-sm text-ink/62">Nothing up next. Use “Play Next” on any song.</li>}
-        {upcoming.map(({ t, i }) => {
-          const dragging = drag?.from === i;
-          return (
-            <li
-              key={`${i}:${t.id}`}
-              className={`relative ${dragging ? "z-10 scale-[1.03] rounded-xl bg-[var(--row,var(--page))] shadow-[0_8px_24px_rgba(0,0,0,0.35)]" : "transition-transform duration-200"}`}
-              style={{ transform: `translateY(${dragging ? drag.dy : shift(i)}px)` }}
-            >
-              <Swipe
-                dir="left"
-                label="Remove"
-                icon="trash"
-                tone="ink"
-                onSwipe={() => (s.removeAt(i), toast(`Removed “${t.title}”`))}
-                alt={{
-                  label: "Play next",
-                  icon: "queue",
-                  tone: "accent",
-                  onSwipe: () => {
-                    if (i !== first) s.move(i, first);
-                    toast(`“${t.title}” plays next`);
-                  },
-                }}
-              >
-                <div className="group flex items-center gap-1 rounded-lg px-2 hover:bg-ink/5">
-                  <button className="flex min-w-0 flex-1 items-center gap-3 py-2 text-left" aria-pressed={picking ? picking.at.includes(i) : undefined} onClick={() => (picking ? tick(i) : s.jumpTo(i))}>
-                    {picking && (
-                      <span aria-hidden className={`pop-in !origin-center grid size-6 shrink-0 place-items-center rounded-full ${picking.at.includes(i) ? "bg-ink text-paper" : "border-2 border-ink/35"}`}>
-                        {picking.at.includes(i) && <Icon name="check" className="size-4" />}
-                      </span>
-                    )}
-                    <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="cover size-12 rounded-lg object-cover" />
-                    <span className="min-w-0">
-                      <span className="block truncate text-[16px]">{t.title}</span>
-                      <span className="block truncate text-[14px] text-ink/60">
-                        {/* songs you queued yourself play first, in the order you added them */}
-                        {i <= s.index + s.manual && <span className="font-semibold mr-1.5 text-[11px] text-accent">Queued ·</span>}
-                        {t.artist}
-                      </span>
-                    </span>
-                  </button>
-                  <button onClick={() => s.removeAt(i)} aria-label="Remove" className="tap hidden p-1 text-ink/62 hover:text-ink md:block md:opacity-0 md:group-focus-within:opacity-100 md:group-hover:opacity-100">
-                    <Icon name="close" className="size-4" />
-                  </button>
-                  <span
-                    aria-label="Drag to reorder"
-                    title="Drag to reorder"
-                    className={`${picking ? "invisible" : ""} grid size-10 shrink-0 cursor-grab touch-none select-none place-items-center text-ink/62 hover:text-ink active:cursor-grabbing`}
-                    onPointerDown={(e) => {
-                      e.stopPropagation(); // the handle drags vertically; don't start the row's sideways swipe
-                      try {
-                        e.currentTarget.setPointerCapture(e.pointerId); // keep the moves if the finger leaves the handle
-                      } catch {}
-                      const h = e.currentTarget.closest("li")?.getBoundingClientRect().height ?? 56;
-                      update({ from: i, y0: e.clientY, dy: 0, h });
-                    }}
-                    onPointerMove={(e) => {
-                      const d = live.current;
-                      if (d?.from === i) update({ ...d, dy: e.clientY - d.y0 });
-                    }}
-                    onPointerUp={() => {
-                      const d = live.current;
-                      if (d) {
-                        const to = Math.min(last, Math.max(first, d.from + Math.round(d.dy / d.h)));
-                        if (to !== d.from) s.move(d.from, to);
-                      }
-                      update(null);
-                    }}
-                    onPointerCancel={() => update(null)}
-                  >
-                    <Icon name="drag" className="size-6" />
-                  </span>
-                </div>
-              </Swipe>
-            </li>
-          );
-        })}
+        {playNextRows.length > 0 && (
+          <>
+            {renderSectionHeader("sec-next", "Play Next", playNextRows.length, s.clearPlayNext, "queue")}
+            {playNextRows.map((row) => renderRow(row, "Next"))}
+          </>
+        )}
+        {queuedRows.length > 0 && (
+          <>
+            {renderSectionHeader("sec-queue", "Next in Queue", queuedRows.length, s.clearQueued, "queueLast")}
+            {queuedRows.map((row) => renderRow(row, "Queued"))}
+          </>
+        )}
+        {contextRows.length > 0 && (
+          <>
+            {renderSectionHeader("sec-ctx", contextHeading, contextRows.length, s.clearContext, s.shuffle ? "shuffle" : undefined)}
+            {contextRows.map((row) => renderRow(row))}
+          </>
+        )}
+        {autoRows.length > 0 && (
+          <>
+            {renderSectionHeader("sec-auto", "Autoplay · Similar Songs", autoRows.length, s.clearAutoplay, "infinity")}
+            {autoRows.map((row) => renderRow(row))}
+          </>
+        )}
       </ol>
       {picking && (
         <div className="mini-in flex shrink-0 gap-2 pb-2 pt-1">

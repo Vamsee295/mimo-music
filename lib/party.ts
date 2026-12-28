@@ -138,17 +138,21 @@ const GUEST_GUARD = {
     requestSong(t);
     setTimeout(() => toast(`Sent “${t.title}” to the host`), 0);
   },
-  // "Everyone can control": skipping / seeking works for guests too, by asking the host's phone to do it
-  refuse: (what?: "next" | "prev" | "seek", value?: number) => {
+  // "Everyone can control": skipping / seeking / queue edits work for guests too, by asking the host's phone to do it
+  refuse: (what?: "next" | "prev" | "seek" | "remove" | "clear" | "move" | "shuffle", value?: number, extra?: { to?: number; id?: string }) => {
     if (what && partyRules(useParty.getState().members).open) {
-      if (what === "seek" && typeof value === "number") control("seek", { pos: value });
-      else if (what === "next" || what === "prev") control(what);
-    } else {
-      setTimeout(() => toast("The host controls playback. Send a song request instead"), 0);
+      if (what === "seek" && typeof value === "number") return (control("seek", { pos: value }), true);
+      if (what === "next" || what === "prev" || what === "clear") return (control(what), true);
+      if (what === "remove" && typeof value === "number" && value >= 0) return (control("remove", { pos: value, id: extra?.id }), true);
+      if (what === "move" && typeof value === "number" && value >= 0 && typeof extra?.to === "number" && extra.to >= 0) {
+        return (control("move", { pos: value, to: extra.to, id: extra.id }), true);
+      }
     }
+    setTimeout(() => toast("The host controls playback. Send a song request instead"), 0);
+    return false;
   },
 };
-export type Control = "next" | "prev" | "toggle" | "play" | "pause" | "seek" | "playTrack";
+export type Control = "next" | "prev" | "toggle" | "play" | "pause" | "seek" | "playTrack" | "remove" | "clear" | "move";
 export const control = (what: Control, extra: Record<string, unknown> = {}) =>
   void send("control", { from: me, name: myName(), what, ...extra });
 let awayTimer: ReturnType<typeof setTimeout> | null = null;
@@ -397,6 +401,36 @@ async function open(code: string, role: "host" | "guest", rejoinAs?: string, rul
         st.playList([track], 0);
         note(`${who} played “${track.title}”`);
         setTimeout(() => broadcastNow(), 100);
+      } else if (payload.what === "remove" && typeof payload.pos === "number" && Number.isInteger(payload.pos) && payload.pos >= 0) {
+        let target = st.index + 1 + payload.pos;
+        if (typeof payload.id === "string" && st.queue[target]?.id !== payload.id) {
+          const found = st.queue.findIndex((t, idx) => idx > st.index && t.id === payload.id);
+          if (found < 0) return;
+          target = found;
+        }
+        const removed = st.queue[target];
+        if (removed && st.removeAt(target)) {
+          note(`${who} removed “${removed.title}”`);
+          setTimeout(() => broadcastNow(), 100);
+        }
+      } else if (payload.what === "clear") {
+        st.clearUpcoming();
+        note(`${who} cleared the queue`);
+        setTimeout(() => broadcastNow(), 100);
+      } else if (
+        payload.what === "move" &&
+        typeof payload.pos === "number" &&
+        Number.isInteger(payload.pos) &&
+        payload.pos >= 0 &&
+        typeof payload.to === "number" &&
+        Number.isInteger(payload.to) &&
+        payload.to >= 0
+      ) {
+        const from = st.index + 1 + payload.pos;
+        const to = st.index + 1 + payload.to;
+        if (typeof payload.id === "string" && st.queue[from]?.id !== payload.id) return;
+        st.move(from, to);
+        setTimeout(() => broadcastNow(), 100);
       }
     });
     channel.on("broadcast", { event: "hello" }, () => broadcastNow()); // a guest just joined: send the state now
@@ -521,14 +555,14 @@ function follow(s: HostState) {
     alignedSeq = -1;
     driftStrikes = 0;
     lastSeek = Date.now();
-    usePlayer.setState({ queue: [s.track, ...s.upNext], index: 0, playing: wantPlaying, manual: 0, turn: st.turn + 1 });
+    usePlayer.setState({ queue: [s.track, ...s.upNext], index: 0, playing: wantPlaying, manual: 0, playNextCount: 0, queuedCount: 0, autoCount: 0, originalOrder: [], turn: st.turn + 1 });
     useParty.setState({ audioBlocked: false });
     note(`Now playing “${s.track.title}”`);
   } else {
     // keep Up Next in step without restarting the song
     const ids = (q: Track[]) => q.map((t) => t.id).join();
     if (ids(st.queue.slice(st.index + 1)) !== ids(s.upNext)) {
-      usePlayer.setState({ queue: [...st.queue.slice(0, st.index + 1), ...s.upNext], manual: 0 });
+      usePlayer.setState({ queue: [...st.queue.slice(0, st.index + 1), ...s.upNext], manual: 0, playNextCount: 0, queuedCount: 0, autoCount: 0, originalOrder: [] });
     }
     // Always sync against actual local player state unless the guest intentionally paused locally
     if (!locallyPaused && st.playing !== wantPlaying) {
@@ -632,11 +666,11 @@ function end(error = "", reason?: "host-left" | "removed" | "error") {
   stash = null;
   if (restored) {
     const st = usePlayer.getState();
-    usePlayer.setState({ queue: restored.queue, index: restored.index, manual: restored.manual, playing: false, turn: st.turn + 1 });
+    usePlayer.setState({ queue: restored.queue, index: restored.index, manual: restored.manual, playNextCount: 0, queuedCount: restored.manual, autoCount: 0, originalOrder: [], playing: false, turn: st.turn + 1 });
   } else if (wasGuest) {
     // Guest had no personal queue before joining: stop and clear the party queue so host's songs don't keep playing
     const st = usePlayer.getState();
-    usePlayer.setState({ queue: [], index: -1, manual: 0, playing: false, turn: st.turn + 1 });
+    usePlayer.setState({ queue: [], index: -1, manual: 0, playNextCount: 0, queuedCount: 0, autoCount: 0, originalOrder: [], playing: false, turn: st.turn + 1 });
   }
   const ch = channel;
   channel = null;

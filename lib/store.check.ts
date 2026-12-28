@@ -102,7 +102,7 @@ console.log("sleep timer ok");
 const asked: string[] = [];
 let refused = 0;
 p().playList([t("g1"), t("g2"), t("g3")], 0);
-setGuestGuard({ request: (x) => asked.push(x.id), refuse: () => refused++ });
+setGuestGuard({ request: (x) => asked.push(x.id), refuse: () => { refused++; } });
 p().playList([t("h1"), t("h2")], 1);
 p().addToQueue(t("h3"));
 p().playNext(t("h4"));
@@ -111,7 +111,12 @@ assert.equal(ids(), "g1g2g3", "guest's queue untouched");
 p().next();
 p().prev();
 p().jumpTo(2);
-assert.equal(refused, 3);
+assert.equal(p().removeAt(1), false, "guest cannot silently remove from queue");
+p().move(1, 2);
+p().clearUpcoming();
+p().toggleShuffle();
+assert.equal(refused, 7);
+assert.equal(ids(), "g1g2g3", "guest's queue untouched after remove/move/clear/shuffle");
 assert.equal(p().index, 0);
 p().next(true);
 assert.equal(p().index, 1, "the song ending still moves on");
@@ -149,4 +154,48 @@ p().jumpTo(29);
 p().next(true);
 assert.equal(p().index, 0);
 console.log("library order/shuffle/loop ok");
+
+// 5. Spotify/BitChord tiered priority: Play Next → Next in Queue → Playlist/Shuffle → Autoplay
+p().setRepeat("off");
+p().playList([t("p1"), t("p2"), t("p3"), t("p4")], 0); // p1 playing, p2 p3 p4 in context
+p().addToQueue(t("q1"));
+p().addToQueue(t("q2"));
+p().playNext(t("n1"));
+p().appendMany([t("a1"), t("a2")]);
+assert.equal(ids(), "p1n1q1q2p2p3p4a1a2");
+assert.equal(p().playNextCount, 1);
+assert.equal(p().queuedCount, 2);
+assert.equal(p().autoCount, 2);
+
+// Shuffle ON keeps Play Next + Queue pinned at the front and shuffles only playlist/autoplay
+p().toggleShuffle();
+assert.equal(p().shuffle, true);
+assert.deepEqual(
+  p().queue.slice(0, 4).map((x) => x.id),
+  ["p1", "n1", "q1", "q2"],
+  "Play Next and Queue stay pinned at the front during shuffle",
+);
+// Remove p3 while shuffled, then turn Shuffle OFF → original order restores without p3
+const p3Idx = p().queue.findIndex((x) => x.id === "p3");
+assert.equal(p().removeAt(p3Idx), true);
+p().toggleShuffle();
+assert.equal(p().shuffle, false);
+assert.equal(ids(), "p1n1q1q2p2p4a1a2", "Shuffle OFF restores unplayed context in original order");
+
+// Left-swipe promoteNext puts a playlist track into Play Next
+p().promoteNext(5); // p4 -> Play Next
+assert.equal(ids(), "p1p4n1q1q2p2a1a2");
+assert.equal(p().playNextCount, 2);
+
+// Targeted clearQueued removes only Next in Queue without touching Play Next, Playlist, or Autoplay
+p().clearQueued();
+assert.equal(ids(), "p1p4n1p2a1a2");
+assert.equal(p().queuedCount, 0);
+p().clearPlayNext();
+assert.equal(ids(), "p1p2a1a2");
+assert.equal(p().playNextCount, 0);
+p().clearAutoplay();
+assert.equal(ids(), "p1p2");
+assert.equal(p().autoCount, 0);
+console.log("tiered queue & reversible shuffle ok");
 console.log("party guest guard ok");
