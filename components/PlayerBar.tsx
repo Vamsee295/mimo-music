@@ -1960,8 +1960,8 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
     <div
       ref={root}
       // phones: the sheet owns vertical touches while it can be pulled (nothing scrolls in it then)
-      // --drop: tall phones have room to start the cover below the clock and the "Playing from" line; short ones don't
-      style={{ "--drop": "clamp(0px, 100dvh - 100vw - 405px, env(safe-area-inset-top) + 56px)", "--tone": rgb ? `rgb(${inkTone(richer(rgb)).join(" ")})` : "#fff" } as CSSProperties}
+      // --cover / --drop: framed Spotify-style square artwork centered below "Playing from …" and above the title
+      style={{ "--cover": "min(calc(100vw - 3.5rem), 44dvh)", "--drop": "clamp(calc(env(safe-area-inset-top) + 48px), calc(50dvh - var(--cover) * 0.5 - 125px), calc(env(safe-area-inset-top) + 88px))", "--tone": rgb ? `rgb(${inkTone(richer(rgb)).join(" ")})` : "#fff" } as CSSProperties}
       className={`theme-dark fixed inset-0 z-50 select-none overflow-clip text-white [--row:rgb(58_58_62)] ${!panelOpen && !menu ? "max-md:touch-none" : ""}`}
       {...handlers}
     >
@@ -1971,10 +1971,9 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
         <div className={`absolute inset-0 bg-gradient-to-b from-black/10 via-black/15 to-black/40 transition-opacity duration-500 ${panelOpen ? "opacity-100" : "opacity-40"}`} />
       </div>
 
-      <div data-np="cover" aria-hidden className="pointer-events-none absolute left-0 top-[var(--drop)] aspect-square w-full origin-top-left will-change-transform md:hidden">
-        <div className="np-melt absolute inset-0">
+      <div data-np="cover" aria-hidden className="pointer-events-none absolute inset-x-0 top-[var(--drop)] mx-auto aspect-square w-[var(--cover)] origin-top-left will-change-transform md:hidden">
+        <div className="absolute inset-0 overflow-hidden rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
           <img key={cur.art} src={big} alt="" className={`${fade} size-full bg-cover object-cover`} style={{ backgroundImage: `url("${cur.art}")` }} />
-          <span className="absolute inset-x-0 top-0 h-[max(0px,33%-var(--drop))] bg-gradient-to-b from-black/45 to-transparent" />
         </div>
         <img key={`s${cur.art}`} src={cur.art} alt="" className={`${fade} absolute inset-0 size-full rounded-[14%] object-cover`} />
       </div>
@@ -2021,7 +2020,7 @@ function NowPlaying({ cur, sk, prev, mode, why, onClose }: { cur: Track; sk: See
                 </div>
               </div>
             )}
-            <div className={`flex min-h-0 flex-col justify-end max-md:max-h-[calc(100vw_+_28px_+_var(--drop)_-_env(safe-area-inset-top))] max-md:grow-[9999] max-md:basis-0 md:flex-1 md:justify-center ${panelOpen ? "max-md:hidden" : ""}`}>
+            <div className={`flex min-h-0 flex-col justify-end max-md:max-h-[calc(var(--drop)_+_var(--cover)_+_4.5rem_-_env(safe-area-inset-top))] max-md:grow-[9999] max-md:basis-0 md:flex-1 md:justify-center ${panelOpen ? "max-md:hidden" : ""}`}>
               {/* computers: the cover sits in the page */}
               <img
                 src={big}

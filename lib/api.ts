@@ -2,6 +2,8 @@
 import type { Track } from "./store";
 import { useLibrary } from "./library";
 import { hasIndic, romanize } from "./romanize";
+import { expandPhoneticQueries, phonetic, rankByQuery, scoreMatch } from "./fuzzySearch";
+import { isNative, nativeYtSearch } from "./native";
 import { Capacitor, CapacitorHttp } from "@capacitor/core";
 
 export type Album = {
@@ -159,19 +161,85 @@ const allowed = (as: Album[]) => as.filter((a) => settings().explicit || !a.expl
 const songs = (rs: Raw[]) => playable(rs.filter((r) => r.kind === "song").map(toTrack));
 const albums = (rs: Raw[]) => allowed(rs.filter((r) => r.wrapperType === "collection").map(toAlbum));
 
-/** One request for songs + albums (Apple allows only ~20 searches a minute, so this used to be three calls:
- *  songs, albums and artists). Artists come from the songs' main artists, most-matched first. */
+/** Spotify/Apple/YouTube-grade fuzzy & phonetic search: runs primary catalog lookup (plus YouTube Music
+ *  catalog assist on Android), falls back to phonetic variants when typos break strict iTunes matching,
+ *  and re-ranks results so original studio tracks outrank Unplugged / Instrumental / Cover versions. */
 export async function search(typed: string) {
   const q = hasIndic(typed) ? romanize(typed) : typed; // the catalogue writes "బుట్ట బొమ్మ" as "Butta Bomma"
-  const { results } = await get<{ results: Raw[] }>(
-    `${IT}/search?term=${encodeURIComponent(q)}&country=${settings().country}&media=music&entity=song,album&limit=60`,
-  );
-  const found = songs(results);
+  const country = settings().country;
+  const fetchItunes = (term: string, limit = 60) =>
+    get<{ results: Raw[] }>(`${IT}/search?term=${encodeURIComponent(term)}&country=${country}&media=music&entity=song,album&limit=${limit}`);
+
+  const [primary, nativeCands] = await Promise.all([
+    fetchItunes(q, 60),
+    isNative() ? nativeYtSearch(q, 8).catch(() => []) : Promise.resolve([]),
+  ]);
+  const allRaw = [...primary.results];
+  const initialSongs = songs(allRaw);
+  const bestInitial = initialSongs.reduce((m, t) => Math.max(m, scoreMatch(q, t.title, t.artist, t.album)), 0);
+
+  // Strict iTunes search misses typos like "radhima" -> "Radhimaa"; resolve via YouTube Music title hints + phonetic variants.
+  if (bestInitial < 68) {
+    const hints: string[] = [];
+    for (const c of nativeCands) {
+      if (scoreMatch(q, c.title, c.channel) >= 55) {
+        const clean = c.title.replace(/\s*[([].*?[)\]]/g, "").trim();
+        if (clean && clean.toLowerCase() !== q.toLowerCase()) hints.push(clean);
+      }
+    }
+    for (const v of expandPhoneticQueries(q)) {
+      if (!hints.some((h) => h.toLowerCase() === v.toLowerCase())) hints.push(v);
+    }
+    const extra = await Promise.all(hints.slice(0, 3).map((term) => fetchItunes(term, 25).catch(() => ({ results: [] as Raw[] }))));
+    for (const e of extra) allRaw.push(...e.results);
+  }
+
+  const dedupeTracks = (list: Track[]) => {
+    const seen = new Set<string>();
+    const seenName = new Set<string>();
+    return list.filter((t) => {
+      if (seen.has(t.id)) return false;
+      seen.add(t.id);
+      const sig = `${phonetic(t.title)}|${phonetic(t.artist.split(/[,&]/)[0] ?? "")}`;
+      if (sig.length > 2 && seenName.has(sig)) return false;
+      seenName.add(sig);
+      return true;
+    });
+  };
+  const dedupeAlbums = (list: Album[]) => {
+    const seen = new Set<string>();
+    return list.filter((a) => !seen.has(a.id) && (seen.add(a.id), true));
+  };
+
+  let rankedSongs = rankByQuery(q, dedupeTracks(songs(allRaw)), (t) => ({ title: t.title, artist: t.artist, album: t.album }));
+  const bestAfter = rankedSongs.reduce((m, t) => Math.max(m, scoreMatch(q, t.title, t.artist, t.album)), 0);
+  // If iTunes still has no strong hit on Android, surface matching YouTube Music studio tracks directly.
+  if (bestAfter < 55 && nativeCands.length) {
+    const ytFallback: Track[] = nativeCands
+      .filter((c) => scoreMatch(q, c.title, c.channel) >= 55)
+      .map((c) => ({
+        id: `yt:${c.id}`,
+        title: c.title,
+        artist: c.channel.replace(/ - Topic$/, ""),
+        artistId: "",
+        album: "YouTube Music",
+        albumId: "",
+        art: `https://i.ytimg.com/vi/${c.id}/mqdefault.jpg`,
+        src: "",
+        duration: c.seconds,
+        explicit: false,
+      }));
+    rankedSongs = rankByQuery(q, dedupeTracks([...rankedSongs, ...ytFallback]), (t) => ({ title: t.title, artist: t.artist, album: t.album }));
+  }
+
+  const rankedAlbums = rankByQuery(q, dedupeAlbums(albums(allRaw)), (a) => ({ title: a.title, artist: a.artist }));
   const artists = new Map<string, Artist>();
-  for (const r of results)
+  for (const r of allRaw)
     if (r.kind === "song" && r.artistId && !artists.has(String(r.artistId)))
       artists.set(String(r.artistId), { id: String(r.artistId), name: (r.artistName ?? "").split(/\s*(?:,|&)\s*/)[0], genre: r.primaryGenreName ?? "" });
-  return { songs: found.slice(0, 40), albums: albums(results).slice(0, 20), artists: [...artists.values()].slice(0, 10) };
+  const rankedArtists = rankByQuery(q, [...artists.values()], (a) => ({ title: a.name }));
+
+  return { songs: rankedSongs.slice(0, 40), albums: rankedAlbums.slice(0, 20), artists: rankedArtists.slice(0, 10) };
 }
 
 /** Songs only, one request (Autoplay uses this; search() makes three) */

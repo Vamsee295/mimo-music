@@ -31,4 +31,6 @@ const sri = [{ ...song("hi", "Srivalli"), album: "Pushpa (Hindi)", genre: "Bolly
 const only = { songs: sri, artists: [], albums: [] };
 assert.deepEqual(pickTop("srivalli", only, ["Tamil", "Telugu"]), { kind: "song", track: sri[1] }, "same film, your language");
 assert.deepEqual(pickTop("srivalli", only), { kind: "song", track: sri[0] });
+const kala = [song("hit", 'Kalaavathi (From "Sarkaru Vaari Paata")'), song("indie", "KALAVATI")];
+assert.deepEqual(pickTop("kalavati", { songs: kala, artists: [], albums: [] }), { kind: "song", track: kala[0] }, "ranked phonetic hit beats obscure homonym");
 console.log("topResult ok");
