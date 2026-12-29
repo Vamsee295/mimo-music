@@ -114,7 +114,7 @@ type MimoMediaPlugin = {
   update(info: MediaInfo): Promise<void>;
   stop(): Promise<void>;
   audioUrl(o: { videoId: string; best?: boolean }): Promise<Stream>;
-  ytSearch(o: { query: string; max?: number }): Promise<{ results: { id: string; title: string; channel: string; seconds: number }[] }>;
+  ytSearch(o: { query: string; max?: number }): Promise<{ results: { id: string; title: string; channel: string; description?: string; seconds: number; views?: number; studio?: boolean; videoCut?: boolean }[] }>;
   download(o: { url: string; trackId: string }): Promise<{ url: string; bytes: number }>;
   downloaded(o: { trackId: string }): Promise<{ url?: string }>;
   deleteDownload(o: { trackId: string }): Promise<void>;

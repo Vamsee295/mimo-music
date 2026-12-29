@@ -2,12 +2,14 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { useLibrary, type Playlist } from "@/lib/library";
+import { reorderList } from "@/lib/arrange";
 import { search } from "@/lib/api";
 import { useData } from "@/lib/useData";
 import { cropPhoto } from "@/components/CropPhoto";
 import { PhotoPick } from "@/components/PhotoPick";
 import { TrackList } from "@/components/TrackRow";
 import { useSongTools } from "@/components/SongTools";
+import { useDragReorder } from "@/components/useDragReorder";
 import { Icon } from "@/components/Icon";
 import { askConfirm } from "@/components/Ask";
 import { toast } from "@/components/Swipe";
@@ -22,7 +24,14 @@ export default function PlaylistPage() {
   const { deletePlaylist, removeFromPlaylist } = useLibrary.getState();
   // a new, empty playlist opens with the song finder; it stays open while you add
   const [adding, setAdding] = useState(() => !useLibrary.getState().playlists.find((x) => x.id === id)?.tracks.length);
-  const [editing, setEditing] = useState(() => params.get("edit") === "1"); // Library menu → "Edit details"
+  const wantEdit = params.get("edit") === "1";
+  const [editing, setEditing] = useState(false); // "Edit playlist" button on this page
+  const showEdit = editing || wantEdit;
+
+  const closeEdit = () => {
+    setEditing(false);
+    if (wantEdit) router.replace(`/playlist?id=${id}`, { scroll: false });
+  };
 
   const songs = useSongTools(p?.tracks ?? []);
 
@@ -51,7 +60,7 @@ export default function PlaylistPage() {
         </PlayShuffle>
         <div className="mt-3 flex justify-center gap-6 text-[14px] text-ink/70 md:justify-start">
           <button onClick={() => setEditing(true)} className="tap flex items-center gap-1.5 py-1">
-            <Icon name="pencil" className="size-[18px]" /> Edit
+            <Icon name="pencil" className="size-[18px]" /> Edit playlist
           </button>
           <button
             className="tap flex items-center gap-1.5 py-1"
@@ -70,7 +79,7 @@ export default function PlaylistPage() {
       {songs.tools}
       {songs.none || (!!p.tracks.length && <TrackList tracks={songs.shown} onRemove={(i) => removeFromPlaylist(p.id, songs.at(i))} />)}
       {adding && <Finder p={p} onClose={() => setAdding(false)} />}
-      {editing && <DetailsDialog p={p} onClose={() => setEditing(false)} />}
+      {showEdit && <DetailsDialog p={p} onClose={closeEdit} />}
     </>
   );
 }
@@ -133,77 +142,136 @@ function Finder({ p, onClose }: { p: Playlist; onClose?: () => void }) {
   );
 }
 
-/** Spotify's "Edit details": cover photo, name, description. */
+/** Spotify/Apple-style "Edit playlist": cover photo, name, description, and drag-to-reorder songs. */
 function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [cover, setCover] = useState(p.cover);
+  const [tracks, setTracks] = useState(p.tracks);
   const [problem, setProblem] = useState(""); // a toast would be hidden under this dialog
   useEffect(() => ref.current?.showModal(), []);
+
+  const drag = useDragReorder({
+    last: tracks.length - 1,
+    onMove: (from, to) => setTracks((prev) => reorderList(prev, from, to)),
+    scrollRef,
+  });
 
   return (
     <dialog
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
-      className="ask m-auto w-[min(94vw,560px)] rounded-2xl bg-card p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
+      className="ask m-auto w-[min(94vw,560px)] overflow-hidden rounded-2xl bg-card p-0 text-ink backdrop:bg-black/50 backdrop:backdrop-blur-sm"
     >
       <form
-        className="p-5"
+        className="flex max-h-[88dvh] flex-col"
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           const name = String(f.get("name") ?? "").trim();
-          useLibrary.getState().editPlaylist(p.id, { name: name || p.name, desc: String(f.get("desc") ?? "").trim(), cover });
+          useLibrary.getState().editPlaylist(p.id, { name: name || p.name, desc: String(f.get("desc") ?? "").trim(), cover, tracks });
           ref.current?.close();
+          toast("Playlist updated");
         }}
       >
-        <div className="mb-4 flex items-center justify-between">
-          <p className="font-bold tracking-tight text-2xl">Edit details</p>
+        <div className="flex shrink-0 items-center justify-between border-b border-[var(--line)] px-5 py-4">
+          <p className="font-bold tracking-tight text-xl md:text-2xl">Edit playlist</p>
           <button type="button" onClick={() => ref.current?.close()} aria-label="Close" className="grid size-9 place-items-center rounded-full hover:bg-ink/[0.06]">
             <Icon name="close" className="size-5" />
           </button>
         </div>
-        <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-          <label className="group relative mx-auto block w-44 cursor-pointer sm:w-full" title="Choose photo">
-            <PlaylistCover p={{ cover, tracks: p.tracks }} />
-            <span className="absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-sm font-medium text-white opacity-0 transition group-hover:opacity-100 max-md:opacity-100">
-              <span className="flex flex-col items-center gap-1">
-                <Icon name="camera" className="size-6" />
-                Choose photo
+
+        <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-5 py-4">
+          <div className="grid gap-4 sm:grid-cols-[148px_1fr]">
+            <label className="group relative mx-auto block w-36 cursor-pointer sm:w-full" title="Choose photo">
+              <PlaylistCover p={{ cover, tracks }} />
+              <span className="absolute inset-0 grid place-items-center rounded-2xl bg-black/55 text-sm font-medium text-white opacity-0 transition group-hover:opacity-100 max-md:opacity-100">
+                <span className="flex flex-col items-center gap-1">
+                  <Icon name="camera" className="size-6" />
+                  Choose photo
+                </span>
               </span>
-            </span>
-            <input
-              type="file"
-              accept="image/*"
-              className="sr-only"
-              onChange={async (e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) await cropPhoto(file, 480).then((url) => (url && setCover(url), setProblem("")), (err: Error) => setProblem(err.message));
-              }}
-            />
-          </label>
-          <div className="flex flex-col gap-3">
-            <input
-              name="name"
-              defaultValue={p.name}
-              maxLength={80}
-              aria-label="Name"
-              className="w-full rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-base font-semibold outline-none focus:border-[var(--accent)]"
-            />
-            <textarea
-              name="desc"
-              defaultValue={p.desc}
-              maxLength={300}
-              rows={4}
-              placeholder="Add an optional description"
-              aria-label="Description"
-              className="w-full flex-1 resize-none rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-[15px] outline-none focus:border-[var(--accent)]"
-            />
+              <input
+                type="file"
+                accept="image/*"
+                className="sr-only"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = "";
+                  if (file) await cropPhoto(file, 480).then((url) => (url && setCover(url), setProblem("")), (err: Error) => setProblem(err.message));
+                }}
+              />
+            </label>
+            <div className="flex flex-col gap-3">
+              <input
+                name="name"
+                defaultValue={p.name}
+                maxLength={80}
+                aria-label="Name"
+                className="w-full rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-base font-semibold outline-none focus:border-[var(--accent)]"
+              />
+              <textarea
+                name="desc"
+                defaultValue={p.desc}
+                maxLength={300}
+                rows={3}
+                placeholder="Add an optional description"
+                aria-label="Description"
+                className="w-full flex-1 resize-none rounded-xl border border-[var(--line)] bg-paper px-3.5 py-2.5 text-[15px] outline-none focus:border-[var(--accent)]"
+              />
+            </div>
+          </div>
+
+          <p role="status" className="text-[13px] font-medium text-danger not-empty:mt-3">{problem}</p>
+
+          <div className="mt-5 border-t border-[var(--line)] pt-4">
+            <div className="mb-2 flex items-center justify-between gap-2">
+              <span className="text-xs font-semibold uppercase tracking-wider text-ink/65">
+                Songs · {tracks.length}
+              </span>
+              {tracks.length > 1 && <span className="text-xs text-ink/55">Drag handle up or down to reorder</span>}
+            </div>
+            {tracks.length ? (
+              <ul className="select-none" onDragStart={(e) => e.preventDefault()}>
+                {tracks.map((t, i) => (
+                  <li key={`${t.id}:${i}`} className={drag.rowClass(i)} style={drag.rowStyle(i)}>
+                    <div className="flex items-center gap-2.5 rounded-xl px-1.5 py-1.5 hover:bg-ink/[0.04]">
+                      <img src={t.art.replace("600x600", "100x100")} alt="" draggable={false} className="cover size-10 shrink-0 rounded-lg object-cover" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-[14px] font-medium">{t.title}</p>
+                        <p className="truncate text-[12px] text-ink/62">{t.artist}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setTracks((prev) => prev.filter((_, idx) => idx !== i))}
+                        aria-label={`Remove ${t.title} from playlist`}
+                        title="Remove from playlist"
+                        className="tap grid size-8 shrink-0 place-items-center rounded-full text-ink/45 hover:bg-ink/10 hover:text-danger"
+                      >
+                        <Icon name="close" className="size-4" />
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Reorder ${t.title}`}
+                        title="Drag up or down to reorder"
+                        data-drag-handle={i}
+                        className="grid size-9 shrink-0 cursor-grab touch-none select-none place-items-center rounded-lg text-ink/60 hover:bg-ink/10 hover:text-ink active:cursor-grabbing"
+                        {...drag.handleProps(i)}
+                      >
+                        <Icon name="drag" className="size-5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="py-4 text-center text-sm text-ink/55">No songs in this playlist.</p>
+            )}
           </div>
         </div>
-        <p role="status" className="text-[13px] font-medium text-danger not-empty:mt-3">{problem}</p>
-        <div className="mt-4 flex items-center justify-between gap-3">
+
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[var(--line)] px-5 py-3.5">
           {cover ? (
             <button type="button" onClick={() => setCover(undefined)} className="tap tap-lg text-sm text-ink/75 underline-offset-2 hover:underline">
               Remove photo
@@ -211,9 +279,14 @@ function DetailsDialog({ p, onClose }: { p: Playlist; onClose: () => void }) {
           ) : (
             <span />
           )}
-          <button type="submit" className="font-semibold h-11 rounded-full border border-transparent bg-accent px-7 text-[15px] text-paper">
-            Save
-          </button>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => ref.current?.close()} className="h-10 rounded-full px-4 text-sm font-medium text-ink/70 hover:bg-ink/[0.06]">
+              Cancel
+            </button>
+            <button type="submit" className="font-semibold h-10 rounded-full border border-transparent bg-accent px-6 text-[15px] text-paper">
+              Save
+            </button>
+          </div>
         </div>
       </form>
     </dialog>

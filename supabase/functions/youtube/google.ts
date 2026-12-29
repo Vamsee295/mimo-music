@@ -1,6 +1,6 @@
 // The YouTube Data API calls Mimo makes. Shared: the app uses them with your own key, the server (index.ts, for people
 // signed in with Google) with Mimo's key. No imports from the app here: this file is deployed on its own.
-export type Candidate = { id: string; title: string; channel: string; seconds: number; description?: string; views?: number; art?: string };
+export type Candidate = { id: string; title: string; channel: string; seconds: number; description?: string; views?: number; art?: string; studio?: boolean; videoCut?: boolean };
 export type GoogleError = { message?: string; errors?: { reason?: string }[]; details?: { reason?: string }[] };
 /** Google said no: its own words and the HTTP status. */
 export class GoogleFail extends Error {

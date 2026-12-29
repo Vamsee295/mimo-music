@@ -22,3 +22,12 @@ export function arrange(tracks: Track[], sort: Sort, q = ""): { track: Track; i:
   const way = sort === "za" || sort === "long" ? -1 : 1;
   return list.sort((a, b) => way * by(a.track, b.track));
 }
+
+/** Move one item from `from` to `to` without mutating the source array. */
+export function reorderList<T>(list: readonly T[], from: number, to: number): T[] {
+  if (from === to || from < 0 || to < 0 || from >= list.length || to >= list.length) return [...list];
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}

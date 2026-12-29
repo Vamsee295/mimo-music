@@ -42,7 +42,7 @@ async function shared(uid: string, key: string, days: number, ask: () => Promise
   return results;
 }
 
-/** Free unlimited YouTube Music search (WEB_REMIX) when Data API quota/daily cap is exhausted. */
+/** Free unlimited YouTube Music search (WEB_REMIX) prioritizing official ATV studio audio tracks. */
 async function ytMusicSearch(q: string, max: number): Promise<Candidate[]> {
   const r = await fetch("https://music.youtube.com/youtubei/v1/search?prettyPrint=false", {
     method: "POST",
@@ -57,11 +57,17 @@ async function ytMusicSearch(q: string, max: number): Promise<Candidate[]> {
   const j = await r.json();
   const sections = j.contents?.tabbedSearchResultsRenderer?.tabs?.[0]?.tabRenderer?.content?.sectionListRenderer?.contents ?? [];
   const out: Candidate[] = [];
-  const runs = (col: { musicResponsiveListItemFlexColumnRenderer?: { text?: { runs?: { text?: string }[] } } }) =>
-    (col?.musicResponsiveListItemFlexColumnRenderer?.text?.runs ?? []).map((x) => x.text ?? "").join("");
+  type RunsCol = { musicResponsiveListItemFlexColumnRenderer?: { text?: { runs?: { text?: string }[] } } };
+  const runs = (col: RunsCol) => (col?.musicResponsiveListItemFlexColumnRenderer?.text?.runs ?? []).map((x) => x.text ?? "").join("");
   const secs = (s: string) => {
     const p = s.trim().split(":").map(Number);
     return p.length >= 2 && p.every((n) => Number.isFinite(n)) ? p.reduce((a, b) => a * 60 + b, 0) : 0;
+  };
+  const parsePlays = (s: string) => {
+    const m = s.match(/([\d.]+)\s*([KMB])?/i);
+    if (!m) return 0;
+    const mul = m[2]?.toUpperCase() === "B" ? 1e9 : m[2]?.toUpperCase() === "M" ? 1e6 : m[2]?.toUpperCase() === "K" ? 1e3 : 1;
+    return Math.round(Number(m[1]) * mul);
   };
   for (const sec of sections) {
     for (const item of sec.musicShelfRenderer?.contents ?? []) {
@@ -71,7 +77,21 @@ async function ytMusicSearch(q: string, max: number): Promise<Candidate[]> {
       const cols = m.flexColumns ?? [];
       const sub = runs(cols[1]);
       const parts = sub.split(" • ");
-      out.push({ id, title: runs(cols[0]), channel: parts[0] ? `${parts[0].trim()} - Topic` : "", description: sub, seconds: secs(parts[parts.length - 1] ?? "") });
+      const mvType = m?.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint?.watchEndpoint?.watchEndpointMusicSupportedConfigs?.watchEndpointMusicConfig?.musicVideoType as string | undefined;
+      const artist = (/^(song|video)$/i.test((parts[0] ?? "").trim()) ? parts[1] : parts[0])?.trim() ?? "";
+      const videoCut = mvType === "MUSIC_VIDEO_TYPE_OMV" || /^video\s*•/i.test(sub);
+      const studio = mvType === "MUSIC_VIDEO_TYPE_ATV" || (!mvType && !videoCut);
+      const views = parsePlays(runs(cols[2]));
+      out.push({
+        id,
+        title: runs(cols[0]),
+        channel: artist ? (studio ? `${artist} - Topic` : artist) : "",
+        description: sub,
+        seconds: secs(parts[parts.length - 1] ?? ""),
+        views: views || undefined,
+        studio,
+        videoCut,
+      });
       if (out.length >= max) return out;
     }
   }
@@ -84,8 +104,13 @@ async function answer(uid: string, b: Record<string, unknown>): Promise<Candidat
     const max = Number(b.max);
     if (!q || q.length > 200 || !Number.isInteger(max) || max < 1 || max > 20) throw new Refused("bad");
     const any = b.any === true;
+    // For song audio playback (!any), try YouTube Music studio tracks (ATV) first before spending Data API quota.
+    if (!any) {
+      const music = await ytMusicSearch(q, max).catch(() => []);
+      if (music.some((c) => c.studio)) return music;
+    }
     try {
-      return await shared(uid, `s|${max}|${any ? 1 : 0}|${q}`, 20, () => search(q, any, max, KEY), (old) => details(old.map((c) => c.id), KEY));
+      return await shared(uid, `m|${max}|${any ? 1 : 0}|${q}`, 20, () => search(q, any, max, KEY), (old) => details(old.map((c) => c.id), KEY));
     } catch (e) {
       const free = await ytMusicSearch(q, max).catch(() => []);
       if (free.length) return free;

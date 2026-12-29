@@ -35,14 +35,25 @@ console.log("youtube pick ok");
 assert.equal(
   pickBest(
     [
-      { id: "film", title: "Maari - Don’u Don’u Don’u Video | Dhanush, Kajal | Anirudh |", channel: "SonyMusicSouthVEVO", seconds: 188 },
-      { id: "lyric", title: "Maari - Don’u Don’u Don’u Lyric | Dhanush, Kajal | Anirudh", channel: "SonyMusicSouthVEVO", seconds: 199 },
+      { id: "film", title: "Maari - Don’u Don’u Don’u Video | Dhanush, Kajal | Anirudh |", channel: "SonyMusicSouthVEVO", seconds: 188, views: 200_000_000 },
+      { id: "lyric", title: "Maari - Don’u Don’u Don’u Lyric | Dhanush, Kajal | Anirudh", channel: "SonyMusicSouthVEVO", seconds: 199, views: 5_000_000 },
       { id: "8k", title: "Don’u Don’u Don’u 8K/4K Video Song | Maari", channel: "Sony Music South", seconds: 186 },
       { id: "cover", title: "Don’U Don’U Don’U - Dance Cover by someone", channel: "Sony Music South", seconds: 219 },
     ],
     195.7,
   )?.id,
   "lyric",
+);
+// high-view film video song with dialogue length NEVER beats lower-view studio / Official Audio upload
+assert.equal(
+  pickBest(
+    [
+      { id: "vid", title: "Kalaavathi Full Video Song | Sarkaru Vaari Paata", channel: "Mythri Movie Makers", seconds: 254, views: 400_000_000 },
+      { id: "studio", title: "Kalaavathi (From \"Sarkaru Vaari Paata\")", channel: "Sid Sriram", description: "Provided to YouTube by Saregama India Ltd", seconds: 243, views: 50_000 },
+    ],
+    243,
+  )?.id,
+  "studio",
 );
 console.log("maari case ok");
 
@@ -123,7 +134,7 @@ globalThis.fetch = (async (u: string) => {
 }) as typeof fetch;
 const full = { ...vikram, id: "v1", artistId: "", albumId: "", art: "", src: "", explicit: false };
 void (async () => {
-  store.set("yt-ids-v3", JSON.stringify({ v1: "hindi", v2: "tamil" }));
+  store.set("yt-ids-v4", JSON.stringify({ v1: "hindi", v2: "tamil" }));
   searchDown = true;
   assert.equal(await findVideo(full, "k"), "hindi", "no quota left: plays as before");
   searchDown = false;
@@ -134,16 +145,26 @@ void (async () => {
   assert.equal(await findVideo({ ...full, id: "v2" }, "k"), "tamil");
   assert.deepEqual(calls, ["videos"], "a right match costs one cheap look, no search");
   forgetVideo("v2");
-  assert.equal(JSON.parse(store.get("yt-ids-v3")!).v2, undefined, "forgetVideo clears bad pick instead of poisoning with null");
+  assert.equal(JSON.parse(store.get("yt-ids-v4")!).v2, undefined, "forgetVideo clears bad pick instead of poisoning with null");
   assert.equal(await findVideo({ ...full, id: "v2" }, "k"), "tamil", "cleared song re-searches and recovers");
   console.log("right recording ok");
 })();
 
-// what gets typed into YouTube (real case: "Beautiful Love Vishal" only found other Vishals)
-import { queries } from "./youtube";
+// audio-first queries (never search "song", which surfaces film video songs with dialogue)
+import { musicQuery, queries } from "./youtube";
 const beautiful = { title: 'Beautiful Love (From "Naa Peru Surya Naa Illu India")', artist: "Vishal & Shekhar, Armaan Malik & Chaitra Ambadipudi", album: "2018 Block Buster Hits", genre: "Telugu", duration: 291 };
-assert.deepEqual(queries(beautiful), ["Beautiful Love Naa Peru Surya Naa Illu India telugu song", "Beautiful Love Naa Peru Surya Naa Illu India Vishal & Shekhar audio"]);
-assert.equal(queries({ title: "Blockbuster", artist: "Shreya Ghoshal", album: "Sarrainodu (Original Motion Picture Soundtrack)", genre: "Telugu", duration: 305 })[0], "Blockbuster Sarrainodu telugu song");
-assert.deepEqual(queries({ title: "Perfect", artist: "Ed Sheeran", album: "÷ (Deluxe)", genre: "Pop", duration: 263 }), ["Perfect Ed Sheeran", "Perfect Ed Sheeran audio"]);
+assert.deepEqual(queries(beautiful), ["Beautiful Love Naa Peru Surya Naa Illu India telugu audio", "Beautiful Love Naa Peru Surya Naa Illu India Vishal & Shekhar official audio"]);
+assert.equal(queries({ title: "Blockbuster", artist: "Shreya Ghoshal", album: "Sarrainodu (Original Motion Picture Soundtrack)", genre: "Telugu", duration: 305 })[0], "Blockbuster Sarrainodu telugu audio");
+assert.deepEqual(queries({ title: "Perfect", artist: "Ed Sheeran", album: "÷ (Deluxe)", genre: "Pop", duration: 263 }), ["Perfect Ed Sheeran audio", "Perfect Ed Sheeran topic"]);
+assert.equal(musicQuery(beautiful), "Beautiful Love Naa Peru Surya Naa Illu India Vishal & Shekhar");
 const sri = { title: "Srivalli", artist: "Javed Ali", album: "Pushpa - The Rise (Original Motion Picture Soundtrack)", genre: "Bollywood", duration: 224 };
 assert.equal(choose(sri, [cand("te", "Pushpa: Srivalli - Lyrical (Telugu) | Sid Sriram", 225, "Aditya Music"), cand("hi", "Srivalli (Video) | Pushpa | Javed Ali | DSP", 226, "T-Series")])?.id, "hi", "Bollywood = Hindi");
+// studio audio always beats closer-titled film video song within lengthClose
+assert.equal(
+  choose(sri, [
+    { id: "vid", title: "Srivalli Full Video Song (Hindi) | Pushpa | Javed Ali", channel: "T-Series", seconds: 235, views: 300_000_000 },
+    { id: "atv", title: "Srivalli", channel: "Javed Ali - Topic", seconds: 224, studio: true },
+  ])?.id,
+  "atv",
+  "studio ATV audio wins over viral film video song",
+);

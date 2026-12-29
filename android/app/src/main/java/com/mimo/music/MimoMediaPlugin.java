@@ -1227,13 +1227,36 @@ public class MimoMediaPlugin extends Plugin {
                         String sub = joinRuns(c1 == null ? null : c1.optJSONObject("musicResponsiveListItemFlexColumnRenderer"));
                         String[] parts = sub.split(" \\u2022 ");
                         int secs = parseClock(parts.length > 0 ? parts[parts.length - 1].trim() : "");
-                        String channel = parts.length > 0 ? parts[0].trim() + " - Topic" : "";
+                        org.json.JSONObject overlay = m.optJSONObject("overlay");
+                        org.json.JSONObject thumbOverlay = overlay == null ? null : overlay.optJSONObject("musicItemThumbnailOverlayRenderer");
+                        org.json.JSONObject overlayContent = thumbOverlay == null ? null : thumbOverlay.optJSONObject("content");
+                        org.json.JSONObject playBtn = overlayContent == null ? null : overlayContent.optJSONObject("musicPlayButtonRenderer");
+                        org.json.JSONObject nav = playBtn == null ? null : playBtn.optJSONObject("playNavigationEndpoint");
+                        org.json.JSONObject watch = nav == null ? null : nav.optJSONObject("watchEndpoint");
+                        org.json.JSONObject mCfgWrap = watch == null ? null : watch.optJSONObject("watchEndpointMusicSupportedConfigs");
+                        org.json.JSONObject mCfg = mCfgWrap == null ? null : mCfgWrap.optJSONObject("watchEndpointMusicConfig");
+                        String mvType = mCfg == null ? "" : mCfg.optString("musicVideoType", "");
+                        String first = parts.length > 0 ? parts[0].trim() : "";
+                        String artist = (first.equalsIgnoreCase("Song") || first.equalsIgnoreCase("Video")) && parts.length > 1
+                            ? parts[1].trim()
+                            : first;
+                        boolean videoCut = "MUSIC_VIDEO_TYPE_OMV".equals(mvType) || sub.toLowerCase(java.util.Locale.ROOT).startsWith("video •");
+                        boolean studio = "MUSIC_VIDEO_TYPE_ATV".equals(mvType) || (mvType.isEmpty() && !videoCut);
+                        String channel = artist.isEmpty() ? "" : (studio ? artist + " - Topic" : artist);
+                        long views = 0;
+                        if (cols.length() > 2) {
+                            org.json.JSONObject c2 = cols.optJSONObject(2);
+                            views = parsePlays(joinRuns(c2 == null ? null : c2.optJSONObject("musicResponsiveListItemFlexColumnRenderer")));
+                        }
                         JSObject item = new JSObject();
                         item.put("id", vid);
                         item.put("title", title);
                         item.put("channel", channel);
                         item.put("description", sub);
                         item.put("seconds", secs);
+                        if (views > 0) item.put("views", views);
+                        item.put("studio", studio);
+                        item.put("videoCut", videoCut);
                         results.put(item);
                     }
                 }
@@ -1268,6 +1291,20 @@ public class MimoMediaPlugin extends Plugin {
         try {
             for (String part : p) total = total * 60 + Integer.parseInt(part.trim());
             return total;
+        } catch (NumberFormatException ignored) {
+            return 0;
+        }
+    }
+
+    private static long parsePlays(String s) {
+        if (s == null || s.isEmpty()) return 0;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("([\\d.]+)\\s*([KMBkmb])?").matcher(s);
+        if (!m.find()) return 0;
+        try {
+            double val = Double.parseDouble(m.group(1));
+            String unit = m.group(2) == null ? "" : m.group(2).toUpperCase(java.util.Locale.ROOT);
+            double mul = "B".equals(unit) ? 1e9 : "M".equals(unit) ? 1e6 : "K".equals(unit) ? 1e3 : 1;
+            return Math.round(val * mul);
         } catch (NumberFormatException ignored) {
             return 0;
         }
