@@ -253,9 +253,9 @@ export function PlayerBar() {
                 } else if (e.data === api.PlayerState.PLAYING) {
                   setYtPlaying(keyRef.current);
                   setAudioBlocked(false);
-                  if (!st.playing) {
-                    // Your Play/Pause is the boss. YouTube can start again by itself (a pause sent while it was
-                    // loading or buffering, getting the audio back after a call): paused in Mimo = paused here too.
+                  if (!st.playing || streamKey.current) {
+                    // Your Play/Pause is the boss, and if native ExoPlayer is active YouTube must stay silent
+                    // so two songs can never play simultaneously.
                     p.pauseVideo();
                   } else if (isHost()) {
                     setTimeout(() => broadcastNow(), 50);
@@ -428,10 +428,13 @@ export function PlayerBar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curKey, retryTick, partyVid]);
 
-  // The song changed: stop the old video NOW. Loading the new one can take many seconds on weak data, and until
+  // The song changed: stop the old WebView players NOW. Loading the new one can take many seconds on weak data, and until
   // then you'd hear the previous song under the new song's title (and see its time on the new song).
   useEffect(() => {
-    if (cur) yt.current?.pauseVideo?.();
+    if (cur) {
+      yt.current?.pauseVideo?.();
+      audio.current?.pause();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [curKey]);
 
@@ -522,7 +525,7 @@ export function PlayerBar() {
       engine.unload();
       const id = src.yt;
       ensurePlayer().then((p) => {
-        if (keyRef.current !== curKey) return;
+        if (keyRef.current !== curKey || streamKey.current) return;
         const startPos = (isGuest() ? partyStartAt(cur.id)?.pos : undefined) ?? at;
         loaded.current = { key: curKey, at: Date.now() };
         setTime(startPos);
@@ -973,9 +976,9 @@ export function PlayerBar() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cur?.id, s.playing, mode]);
 
-  // OS media controls + lock screen
+  // OS media controls + lock screen (web only — native Android uses MimoMediaPlugin's MediaSession)
   useEffect(() => {
-    if (!cur || !("mediaSession" in navigator)) return;
+    if (media || !cur || !("mediaSession" in navigator)) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title: cur.title,
       artist: cur.artist,
@@ -996,7 +999,8 @@ export function PlayerBar() {
         /* position briefly past the end while a song changes */
       }
     }
-  });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [media, cur?.id, cur?.title, cur?.artist, cur?.album, cur?.art, dur]);
 
   // a downloaded / Your Music / native stream that won't play → refresh YT stream once or fall back to IFrame, else skip
   const onError = () => {

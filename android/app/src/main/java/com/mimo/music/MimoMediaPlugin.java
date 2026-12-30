@@ -254,11 +254,14 @@ public class MimoMediaPlugin extends Plugin {
     private static volatile boolean resumeOnReturn = false;
     /** Tracks a native notification/MediaSession play/pause until JS catches up via applyUpdate or play(). */
     private volatile Boolean pendingPlay = null;
+    private volatile long pendingPlayAt = 0L;
 
     /** Apply play/pause directly to ExoPlayer + notification/session so notification & lock-screen controls work even when WebView JS is throttled. */
     private void setNativePlaying(final boolean play) {
         main.post(() -> {
+            android.util.Log.d("MimoMedia", "setNativePlaying(" + play + ") exoItems=" + (exo == null ? -1 : exo.getMediaItemCount()));
             pendingPlay = play;
+            pendingPlayAt = System.currentTimeMillis();
             if (exo != null && exo.getMediaItemCount() > 0) {
                 exo.setPlayWhenReady(play);
                 positionMs = Math.max(0, exo.getCurrentPosition());
@@ -308,9 +311,11 @@ public class MimoMediaPlugin extends Plugin {
         if (exo != null && exo.getMediaItemCount() > 0 && exo.getPlaybackState() != Player.STATE_IDLE) positionMs = exo.getCurrentPosition();
         playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
         if (pendingPlay != null) {
-            if (playing == pendingPlay) pendingPlay = null;
-            else {
-                // Ignore stale JS state from before the notification tap and remind the page to sync.
+            if (playing == pendingPlay || System.currentTimeMillis() - pendingPlayAt > 2000L) {
+                pendingPlay = null;
+            } else {
+                // Ignore stale JS state from right before the notification tap and remind the page to sync.
+                android.util.Log.d("MimoMedia", "applyUpdate overriding stale JS playing=" + playing + " -> pendingPlay=" + pendingPlay);
                 playing = pendingPlay;
                 if (exo != null && exo.getMediaItemCount() > 0) exo.setPlayWhenReady(playing);
                 emit(playing ? "play" : "pause", -1);
@@ -352,6 +357,7 @@ public class MimoMediaPlugin extends Plugin {
     @PluginMethod
     public void stop(PluginCall call) {
         main.post(() -> {
+            pendingPlay = null;
             if (exo == null) return;
             exo.stop();
             exo.clearMediaItems();
@@ -364,14 +370,20 @@ public class MimoMediaPlugin extends Plugin {
         call.resolve();
     }
 
+    private String lastMetaKey = "";
+
     private void applySession() {
-        MediaMetadataCompat.Builder m = new MediaMetadataCompat.Builder()
-            .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-            .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
-            .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album);
-        if (durationMs > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs); // shows the seek bar
-        if (art != null) m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
-        session.setMetadata(m.build());
+        String metaKey = title + "\0" + artist + "\0" + album + "\0" + durationMs + "\0" + (art == null ? 0 : art.hashCode());
+        if (!metaKey.equals(lastMetaKey)) {
+            lastMetaKey = metaKey;
+            MediaMetadataCompat.Builder m = new MediaMetadataCompat.Builder()
+                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
+                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
+                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album);
+            if (durationMs > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs); // shows the seek bar
+            if (art != null) m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
+            session.setMetadata(m.build());
+        }
         boolean exoOwned = exo != null && exo.getMediaItemCount() > 0;
         boolean activeAudio = playing && !buffering && (!exoOwned || exo.isPlaying());
         int playbackState = !playing
@@ -558,9 +570,11 @@ public class MimoMediaPlugin extends Plugin {
 
             @Override
             public void onPlayWhenReadyChanged(boolean playWhenReady, int reason) {
-                // another app took the audio for good, or the headphones came out
+                // another app took the audio for good, or the headphones came out: keep notification + JS in sync
                 if (!playWhenReady && (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_FOCUS_LOSS
-                    || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)) emit("pause", -1);
+                    || reason == Player.PLAY_WHEN_READY_CHANGE_REASON_AUDIO_BECOMING_NOISY)) {
+                    setNativePlaying(false);
+                }
             }
         });
         if (resumed) main.post(tick);
@@ -751,6 +765,9 @@ public class MimoMediaPlugin extends Plugin {
     public void setPlaying(final PluginCall call) {
         final boolean play = Boolean.TRUE.equals(call.getBoolean("playing", false));
         main.post(() -> {
+            // Explicit play/pause from the app UI supersedes any pending notification tap.
+            pendingPlay = null;
+            playing = play;
             if (exo != null) exo.setPlayWhenReady(play);
             call.resolve();
         });
@@ -779,6 +796,7 @@ public class MimoMediaPlugin extends Plugin {
     @PluginMethod
     public void unload(final PluginCall call) {
         main.post(() -> {
+            pendingPlay = null;
             if (exo != null) {
                 exo.stop();
                 exo.clearMediaItems();
