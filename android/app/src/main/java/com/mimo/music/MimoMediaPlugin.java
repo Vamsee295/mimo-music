@@ -129,9 +129,9 @@ public class MimoMediaPlugin extends Plugin {
         levelOn = prefs.getBoolean("levelOn", false);
         fadeMs = prefs.getInt("fadeMs", 0);
         session.setCallback(new MediaSessionCompat.Callback() {
-            @Override public void onPlay() { emit("play", -1); }
-            @Override public void onPause() { emit("pause", -1); }
-            @Override public void onStop() { emit("pause", -1); }
+            @Override public void onPlay() { setNativePlaying(true); }
+            @Override public void onPause() { setNativePlaying(false); }
+            @Override public void onStop() { setNativePlaying(false); }
             @Override public void onSkipToNext() { emit("next", -1); }
             @Override public void onCustomAction(String action, android.os.Bundle extras) {
                 if (CUSTOM_LIKE.equals(action)) emit("like", -1);
@@ -245,11 +245,32 @@ public class MimoMediaPlugin extends Plugin {
         if (p == null) return;
         p.main.post(() -> {
             if (p.shown && !MimoPlaybackService.running && current != null) p.show();
+            // If notification/lock-screen play/pause happened while WebView was suspended, sync JS on resume.
+            if (p.pendingPlay != null) p.emit(p.pendingPlay ? "play" : "pause", -1);
         });
     }
 
     /** music was playing when the page died: the rebuilt page carries on (asked once, via takeResume) */
     private static volatile boolean resumeOnReturn = false;
+    /** Tracks a native notification/MediaSession play/pause until JS catches up via applyUpdate or play(). */
+    private volatile Boolean pendingPlay = null;
+
+    /** Apply play/pause directly to ExoPlayer + notification/session so notification & lock-screen controls work even when WebView JS is throttled. */
+    private void setNativePlaying(final boolean play) {
+        main.post(() -> {
+            pendingPlay = play;
+            if (exo != null && exo.getMediaItemCount() > 0) {
+                exo.setPlayWhenReady(play);
+                positionMs = Math.max(0, exo.getCurrentPosition());
+            }
+            playing = play;
+            if (session != null) applySession();
+            if (shown) show();
+            MimoWidget.refresh(getContext(), title, artist, playing, art, true);
+            holdLocks(playing);
+            emit(play ? "play" : "pause", -1);
+        });
+    }
 
     @PluginMethod
     public void takeResume(PluginCall call) {
@@ -263,8 +284,12 @@ public class MimoMediaPlugin extends Plugin {
         if (instance == null) return;
         if (ACTION_PREV.equals(action)) instance.emit("prev", -1);
         else if (ACTION_NEXT.equals(action)) instance.emit("next", -1);
-        else if (ACTION_TOGGLE.equals(action)) instance.emit(instance.playing ? "pause" : "play", -1);
-        else if (ACTION_LIKE.equals(action)) instance.emit("like", -1);
+        else if (ACTION_TOGGLE.equals(action)) {
+            boolean currentlyPlaying = instance.exo != null && instance.exo.getMediaItemCount() > 0
+                ? instance.exo.getPlayWhenReady()
+                : instance.playing;
+            instance.setNativePlaying(!currentlyPlaying);
+        } else if (ACTION_LIKE.equals(action)) instance.emit("like", -1);
     }
 
     @PluginMethod
@@ -282,6 +307,15 @@ public class MimoMediaPlugin extends Plugin {
         // the native player knows the real position; the page's copy goes stale while the screen is off
         if (exo != null && exo.getMediaItemCount() > 0 && exo.getPlaybackState() != Player.STATE_IDLE) positionMs = exo.getCurrentPosition();
         playing = Boolean.TRUE.equals(call.getBoolean("playing", false));
+        if (pendingPlay != null) {
+            if (playing == pendingPlay) pendingPlay = null;
+            else {
+                // Ignore stale JS state from before the notification tap and remind the page to sync.
+                playing = pendingPlay;
+                if (exo != null && exo.getMediaItemCount() > 0) exo.setPlayWhenReady(playing);
+                emit(playing ? "play" : "pause", -1);
+            }
+        }
         buffering = Boolean.TRUE.equals(call.getBoolean("buffering", false));
         liked = Boolean.TRUE.equals(call.getBoolean("liked", false));
         String url = call.getString("artwork", "");
@@ -581,6 +615,7 @@ public class MimoMediaPlugin extends Plugin {
             return;
         }
         main.post(() -> {
+            pendingPlay = null;
             if (at == 0 && passed.remove(key)) { // the page catching up on a song already played through
                 call.resolve();
                 return;
@@ -639,10 +674,7 @@ public class MimoMediaPlugin extends Plugin {
     // Sleep timer, kept here so it fires on time with the screen off even if the page's timers are slowed down.
     // At the time: pause the native player and tell the page ("pause"), which pauses YouTube songs and
     // clears its own timer. at = epoch ms, 0 = off.
-    private final Runnable sleepNow = () -> {
-        if (exo != null) exo.setPlayWhenReady(false);
-        emit("pause", -1);
-    };
+    private final Runnable sleepNow = () -> setNativePlaying(false);
 
     @PluginMethod
     public void setSleep(final PluginCall call) {
