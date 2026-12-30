@@ -26,12 +26,23 @@
 
         </activity>
 
-        <!-- "Now playing": media notification + foreground service (MimoMediaPlugin) — keeps Mimo playing
-             with the screen off; ⏮ ⏯ ⏭ taps come back through MimoActionReceiver (app-internal only) -->
+        <!-- "Now playing": Media3 MediaSessionService + notification + foreground service (MimoPlaybackService) -->
         <service
             android:name=".MimoPlaybackService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
+            android:exported="true"
+            android:foregroundServiceType="mediaPlayback">
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaSessionService" />
+                <action android:name="android.media.browse.MediaBrowserService" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="androidx.media3.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".MimoActionReceiver"
             android:exported="false" />
@@ -64,14 +75,6 @@
                 android:resource="@xml/mimo_widget_info" />
         </receiver>
 
-        <!-- Android Auto / media browsers: connect to Mimo's media session (MimoBrowserService) -->
-        <service
-            android:name=".MimoBrowserService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.media.browse.MediaBrowserService" />
-            </intent-filter>
-        </service>
         <meta-data
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />

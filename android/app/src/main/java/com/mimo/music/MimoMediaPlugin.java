@@ -1,9 +1,7 @@
 package com.mimo.music;
 
-import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
-import android.app.PendingIntent;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Bitmap;
@@ -18,15 +16,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.support.v4.media.MediaMetadataCompat;
-import android.support.v4.media.session.MediaSessionCompat;
-import android.support.v4.media.session.PlaybackStateCompat;
 import android.util.Base64;
-import androidx.core.app.NotificationCompat;
 import androidx.core.content.ContextCompat;
 import androidx.media3.common.AudioAttributes;
 import androidx.media3.common.C;
 import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.PlaybackException;
 import androidx.media3.common.Player;
 import androidx.media3.common.util.UnstableApi;
@@ -71,31 +66,26 @@ public class MimoMediaPlugin extends Plugin {
     static final String CUSTOM_LIKE = "mimo.like"; // lock-screen / system media controls ♥
 
     private static MimoMediaPlugin instance;
-    /** the notification MimoPlaybackService shows when it starts */
-    static Notification current;
+    private static final java.util.ArrayDeque<String> trace = new java.util.ArrayDeque<>(150);
 
-    private MediaSessionCompat session;
-
-    // One media session for the whole app: the plugin drives it, and Android Auto / other media browsers
-    // (MimoBrowserService) connect to the same one, so the car shows and controls what's playing.
-    private static MediaSessionCompat shared;
-
-    static synchronized MediaSessionCompat session(Context c) {
-        if (shared == null) shared = new MediaSessionCompat(c.getApplicationContext(), "Mimo");
-        return shared;
+    static synchronized void logTrace(String msg) {
+        android.util.Log.d("MimoMedia", msg);
+        String ts = new java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(new java.util.Date());
+        if (trace.size() >= 150) trace.removeFirst();
+        trace.addLast(ts + " | " + msg);
     }
+
     // Bounded pool so background next-song preloads never stall foreground song lookups.
     private final ExecutorService io = Executors.newFixedThreadPool(4);
     /** downloads, one at a time, apart from `io` so a song download never delays playback lookups */
     private final ExecutorService dl = Executors.newSingleThreadExecutor();
     private final Handler main = new Handler(Looper.getMainLooper());
-    // the notification is up (cleared by stop()). Whether the playback service runs is MimoPlaybackService.running:
-    // the service's own state, which survives this plugin being rebuilt with the screen (see handleOnDestroy)
     private boolean shown = false;
 
     private String title = "", artist = "", album = "", artUrl = "";
     private boolean liked = false; // the current song is in Liked Songs (♥ in the notification)
     private Bitmap art;
+    private byte[] artBytes;
     private long durationMs = 0, positionMs = 0;
     private boolean playing = false;
     private boolean buffering = false;
@@ -121,30 +111,19 @@ public class MimoMediaPlugin extends Plugin {
             wifiLock.setReferenceCounted(false);
         }
         audio().registerAudioDeviceCallback(devices, main);
-        session = session(ctx);
         android.content.SharedPreferences prefs = ctx.getSharedPreferences("mimo", Context.MODE_PRIVATE);
         eqOn = prefs.getBoolean("eqOn", false);
         eqLevels = prefs.getString("eqLevels", "");
         eqPreset = prefs.getInt("eqPreset", -1);
         levelOn = prefs.getBoolean("levelOn", false);
         fadeMs = prefs.getInt("fadeMs", 0);
-        session.setCallback(new MediaSessionCompat.Callback() {
-            @Override public void onPlay() { setNativePlaying(true); }
-            @Override public void onPause() { setNativePlaying(false); }
-            @Override public void onStop() { setNativePlaying(false); }
-            @Override public void onSkipToNext() { emit("next", -1); }
-            @Override public void onCustomAction(String action, android.os.Bundle extras) {
-                if (CUSTOM_LIKE.equals(action)) emit("like", -1);
-            }
-            @Override public void onSkipToPrevious() { emit("prev", -1); }
-            @Override public void onSeekTo(long pos) { emit("seek", pos / 1000.0); }
-        });
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, "Now playing", NotificationManager.IMPORTANCE_LOW);
             ch.setDescription("The current song, with controls. Keeps music playing with the screen off.");
             ch.setShowBadge(false);
             ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
+        logTrace("MimoMediaPlugin loaded");
     }
 
     // Where the sound comes out, for the output button in Now Playing.
@@ -224,27 +203,22 @@ public class MimoMediaPlugin extends Plugin {
      */
     static void onPageLost() {
         pageLost = true;
+        logTrace("onPageLost");
         final MimoMediaPlugin p = instance;
         if (p == null) return;
         p.main.post(() -> {
             resumeOnReturn = resumeOnReturn || p.playing;
             p.playing = false;
             p.holdLocks(false);
-            if (p.session != null) p.applySession();
-            if (p.shown) p.show();
+            p.applySession();
         });
     }
 
-    /**
-     * Mimo is on screen: if the playback service isn't in the foreground (Android refused it earlier, e.g. while the
-     * phone was locked, or from the background), start it now that it's allowed. Without it, Android treats a
-     * playing Mimo as a cached app and is the first to close it when another app needs memory.
-     */
     static void ensureService() {
         final MimoMediaPlugin p = instance;
         if (p == null) return;
         p.main.post(() -> {
-            if (p.shown && !MimoPlaybackService.running && current != null) p.show();
+            if (p.shown && !MimoPlaybackService.running) p.show();
             // If notification/lock-screen play/pause happened while WebView was suspended, sync JS on resume.
             if (p.pendingPlay != null) p.emit(p.pendingPlay ? "play" : "pause", -1);
         });
@@ -256,10 +230,10 @@ public class MimoMediaPlugin extends Plugin {
     private volatile Boolean pendingPlay = null;
     private volatile long pendingPlayAt = 0L;
 
-    /** Apply play/pause directly to ExoPlayer + notification/session so notification & lock-screen controls work even when WebView JS is throttled. */
+    /** Apply play/pause directly to ExoPlayer + Media3 session so notification & lock-screen controls work even when WebView JS is throttled. */
     private void setNativePlaying(final boolean play) {
         main.post(() -> {
-            android.util.Log.d("MimoMedia", "setNativePlaying(" + play + ") exoItems=" + (exo == null ? -1 : exo.getMediaItemCount()));
+            logTrace("setNativePlaying(" + play + ") exoItems=" + (exo == null ? -1 : exo.getMediaItemCount()));
             pendingPlay = play;
             pendingPlayAt = System.currentTimeMillis();
             if (exo != null && exo.getMediaItemCount() > 0) {
@@ -267,12 +241,112 @@ public class MimoMediaPlugin extends Plugin {
                 positionMs = Math.max(0, exo.getCurrentPosition());
             }
             playing = play;
-            if (session != null) applySession();
+            applySession();
             if (shown) show();
             MimoWidget.refresh(getContext(), title, artist, playing, art, true);
             holdLocks(playing);
             emit(play ? "play" : "pause", -1);
         });
+    }
+
+    // ── Media3 MediaSessionService bridge (MimoPlaybackService + MimoSessionPlayer) ──
+
+    static MimoSessionPlayer createSessionPlayer(Context ctx) {
+        MimoMediaPlugin p = instance;
+        if (p != null) return new MimoSessionPlayer(p.player());
+        return new MimoSessionPlayer(new ExoPlayer.Builder(ctx.getApplicationContext()).build());
+    }
+
+    static void onSessionPlay() {
+        MimoMediaPlugin p = instance;
+        if (p != null) p.setNativePlaying(true);
+    }
+
+    static void onSessionPause() {
+        MimoMediaPlugin p = instance;
+        if (p != null) p.setNativePlaying(false);
+    }
+
+    static void onSessionNext() {
+        MimoMediaPlugin p = instance;
+        if (p != null) { logTrace("session:next"); p.emit("next", -1); }
+    }
+
+    static void onSessionPrev() {
+        MimoMediaPlugin p = instance;
+        if (p != null) { logTrace("session:prev"); p.emit("prev", -1); }
+    }
+
+    static void onSessionSeek(long posMs) {
+        MimoMediaPlugin p = instance;
+        if (p != null) {
+            logTrace("session:seek " + posMs);
+            if (p.exo != null && p.exo.getMediaItemCount() > 0) p.exo.seekTo(posMs);
+            p.positionMs = Math.max(0, posMs);
+            p.emit("seek", posMs / 1000.0);
+        }
+    }
+
+    static void onSessionLike() {
+        MimoMediaPlugin p = instance;
+        if (p != null) { logTrace("session:like"); p.emit("like", -1); }
+    }
+
+    static boolean hasMetadata() {
+        MimoMediaPlugin p = instance;
+        return p != null && (!p.title.isEmpty() || !p.artist.isEmpty());
+    }
+
+    static boolean isLiked() {
+        MimoMediaPlugin p = instance;
+        return p != null && p.liked;
+    }
+
+    static int fallbackPlaybackState() {
+        MimoMediaPlugin p = instance;
+        if (p == null) return Player.STATE_IDLE;
+        return p.buffering ? Player.STATE_BUFFERING : Player.STATE_READY;
+    }
+
+    static boolean isFallbackPlaying() {
+        MimoMediaPlugin p = instance;
+        return p != null && p.playing;
+    }
+
+    static boolean isFallbackBuffering() {
+        MimoMediaPlugin p = instance;
+        return p != null && p.buffering;
+    }
+
+    static long fallbackDurationMs() {
+        MimoMediaPlugin p = instance;
+        return p == null ? C.TIME_UNSET : (p.durationMs > 0 ? p.durationMs : C.TIME_UNSET);
+    }
+
+    static long fallbackPositionMs() {
+        MimoMediaPlugin p = instance;
+        return p == null ? 0L : p.positionMs;
+    }
+
+    static MediaMetadata currentMediaMetadata() {
+        MimoMediaPlugin p = instance;
+        if (p == null) return MediaMetadata.EMPTY;
+        MediaMetadata.Builder b = new MediaMetadata.Builder()
+            .setTitle(p.title)
+            .setArtist(p.artist)
+            .setAlbumTitle(p.album)
+            .setIsPlayable(true);
+        if (p.artBytes != null) b.setArtworkData(p.artBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER);
+        return b.build();
+    }
+
+    @PluginMethod
+    public void logs(PluginCall call) {
+        JSObject r = new JSObject();
+        synchronized (MimoMediaPlugin.class) {
+            r.put("lines", new com.getcapacitor.JSArray(trace));
+        }
+        call.resolve(r);
     }
 
     @PluginMethod
@@ -328,9 +402,9 @@ public class MimoMediaPlugin extends Plugin {
         if (!url.equals(artUrl)) {
             artUrl = url;
             art = null;
+            artBytes = null;
             loadArt(url);
         }
-        session.setActive(true);
         applySession();
         show();
         MimoWidget.refresh(getContext(), title, artist, playing, art, true);
@@ -364,90 +438,27 @@ public class MimoMediaPlugin extends Plugin {
         });
         playing = false;
         holdLocks(false);
-        if (session != null) session.setActive(false);
         shown = false;
         if (MimoPlaybackService.running) getContext().stopService(new Intent(getContext(), MimoPlaybackService.class));
         call.resolve();
     }
 
-    private String lastMetaKey = "";
-
     private void applySession() {
-        String metaKey = title + "\0" + artist + "\0" + album + "\0" + durationMs + "\0" + (art == null ? 0 : art.hashCode());
-        if (!metaKey.equals(lastMetaKey)) {
-            lastMetaKey = metaKey;
-            MediaMetadataCompat.Builder m = new MediaMetadataCompat.Builder()
-                .putString(MediaMetadataCompat.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, artist)
-                .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, album);
-            if (durationMs > 0) m.putLong(MediaMetadataCompat.METADATA_KEY_DURATION, durationMs); // shows the seek bar
-            if (art != null) m.putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, art);
-            session.setMetadata(m.build());
-        }
-        boolean exoOwned = exo != null && exo.getMediaItemCount() > 0;
-        boolean activeAudio = playing && !buffering && (!exoOwned || exo.isPlaying());
-        int playbackState = !playing
-            ? PlaybackStateCompat.STATE_PAUSED
-            : activeAudio ? PlaybackStateCompat.STATE_PLAYING : PlaybackStateCompat.STATE_BUFFERING;
-        session.setPlaybackState(new PlaybackStateCompat.Builder()
-            .setActions(PlaybackStateCompat.ACTION_PLAY | PlaybackStateCompat.ACTION_PAUSE | PlaybackStateCompat.ACTION_PLAY_PAUSE
-                | PlaybackStateCompat.ACTION_SKIP_TO_NEXT | PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
-                | PlaybackStateCompat.ACTION_SEEK_TO | PlaybackStateCompat.ACTION_STOP)
-            // 1 = moving only while audio is actually outputting; 0 = still while paused/buffering/resolving
-            .setState(playbackState, positionMs, activeAudio ? 1f : 0f)
-            // ♥ on the lock screen / system media controls (Android 13+ draws these from the session)
-            .addCustomAction(new PlaybackStateCompat.CustomAction.Builder(CUSTOM_LIKE, liked ? "Unlove" : "Love",
-                liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline).build())
-            .build());
-    }
-
-    private PendingIntent button(String action, int code) {
-        Intent i = new Intent(getContext(), MimoActionReceiver.class).setAction(action);
-        return PendingIntent.getBroadcast(getContext(), code, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        MimoPlaybackService.refreshSession(liked);
     }
 
     private void show() {
         Context ctx = getContext();
-        Intent open = ctx.getPackageManager().getLaunchIntentForPackage(ctx.getPackageName());
-        PendingIntent openApp = open == null ? null : PendingIntent.getActivity(ctx, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-        NotificationCompat.Builder b = new NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_mimo)
-            .setContentTitle(title)
-            .setContentText(artist)
-            .setSubText(album)
-            .setLargeIcon(art)
-            .setContentIntent(openApp)
-            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC) // controls on the lock screen
-            .setOnlyAlertOnce(true)
-            .setSilent(true)
-            .setOngoing(playing)
-            .addAction(liked ? R.drawable.ic_heart : R.drawable.ic_heart_outline, liked ? "Unlove" : "Love", button(ACTION_LIKE, 4))
-            .addAction(android.R.drawable.ic_media_previous, "Previous", button(ACTION_PREV, 1))
-            .addAction(playing ? android.R.drawable.ic_media_pause : android.R.drawable.ic_media_play, playing ? "Pause" : "Play",
-                pageLost && openApp != null ? openApp : button(ACTION_TOGGLE, 2)) // page gone: ▶ opens Mimo, which continues
-            .addAction(android.R.drawable.ic_media_next, "Next", button(ACTION_NEXT, 3))
-            .setStyle(new androidx.media.app.NotificationCompat.MediaStyle()
-                .setMediaSession(session.getSessionToken())
-                .setShowActionsInCompactView(1, 2, 3)); // compact: ⏮ ⏯ ⏭ (♥ shows when expanded)
-        current = b.build();
         shown = true;
         if (!MimoPlaybackService.running) {
             try {
                 ContextCompat.startForegroundService(ctx, new Intent(ctx, MimoPlaybackService.class));
                 askBatteryExemption();
-                return; // the service posts the notification as it starts
             } catch (RuntimeException notAllowed) {
-                // Android 12+ refuses to start a foreground service while Mimo is in the background
-                // (ForegroundServiceStartNotAllowedException). Uncaught, that crashed the whole app, e.g. when the
-                // page restarted behind another app after Android reclaimed its memory. Post the notification on its
-                // own instead; the next update made while Mimo is allowed (opened, or a notification button) starts
-                // the service again.
+                logTrace("startForegroundService refused: " + notAllowed.getClass().getSimpleName());
             }
-        }
-        try {
-            ctx.getSystemService(NotificationManager.class).notify(NOTIFICATION_ID, current);
-        } catch (SecurityException ignored) {
-            // notifications turned off for Mimo: playback still continues
+        } else {
+            MimoPlaybackService.refreshSession(liked);
         }
     }
 
@@ -578,7 +589,7 @@ public class MimoMediaPlugin extends Plugin {
 
             @Override
             public void onIsPlayingChanged(boolean isPlaying) {
-                if (!playing || session == null) return;
+                if (!playing) return;
                 positionMs = Math.max(0, exo.getCurrentPosition());
                 applySession();
                 if (isPlaying) emitTime();
@@ -586,7 +597,8 @@ public class MimoMediaPlugin extends Plugin {
 
             @Override
             public void onPlayerError(PlaybackException e) {
-                if (playing && session != null) {
+                logTrace("onPlayerError: " + e.getErrorCodeName());
+                if (playing) {
                     positionMs = Math.max(0, exo.getCurrentPosition());
                     applySession(); // stops notification bar from ticking while recovering
                 }
@@ -1491,9 +1503,17 @@ public class MimoMediaPlugin extends Plugin {
                 // no art: the notification just shows without it
             }
             final Bitmap result = bm;
+            byte[] encoded = null;
+            if (result != null) {
+                java.io.ByteArrayOutputStream baos = new java.io.ByteArrayOutputStream();
+                result.compress(Bitmap.CompressFormat.JPEG, 90, baos);
+                encoded = baos.toByteArray();
+            }
+            final byte[] resultBytes = encoded;
             main.post(() -> {
                 if (!url.equals(artUrl) || result == null) return; // song changed meanwhile
                 art = result;
+                artBytes = resultBytes;
                 applySession();
                 if (shown) show();
                 MimoWidget.refresh(getContext(), title, artist, playing, art, true);
@@ -1509,7 +1529,6 @@ public class MimoMediaPlugin extends Plugin {
         main.removeCallbacks(sleepNow);
         if (exo != null) exo.release();
         exo = null;
-        if (session != null) session.setActive(false); // shared with Android Auto: kept, just inactive
         MimoWidget.refresh(getContext(), title, artist, false, null, false); // app closed: the widget's buttons open it
         releaseEq();
         main.removeCallbacks(fade);

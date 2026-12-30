@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { clearAudioCache, deleteAllDownloads, engine, isNative, storageUse, type EqState } from "@/lib/native";
+import { clearAudioCache, deleteAllDownloads, engine, isNative, playbackLogs, storageUse, type EqState } from "@/lib/native";
 import { Icon, type IconName } from "@/components/Icon";
 import { VersionStatus } from "@/components/UpdatePopup";
 import { VERSION } from "@/lib/update";
@@ -456,6 +456,22 @@ function SectionBody({ id }: { id: SectionId }) {
       <Row icon="note" label="Mimo" hint={`Version ${VERSION}`}>
         <VersionStatus />
       </Row>
+      {native && (
+        <Row icon="info" label="Playback diagnostics" hint="Copy recent native audio & notification logs for bug reports">
+          <button
+            className="text-[15px] text-accent"
+            onClick={async () => {
+              const lines = await playbackLogs();
+              const header = `Mimo ${VERSION} · ${navigator.userAgent}\n`;
+              const text = header + (lines.length ? lines.join("\n") : "(no playback events recorded yet)");
+              await navigator.clipboard?.writeText(text).catch(() => {});
+              toast("Playback logs copied");
+            }}
+          >
+            Copy logs
+          </button>
+        </Row>
+      )}
       <Row icon="search" label="Music catalog" hint="Apple iTunes public API · full songs via YouTube or Your Music" />
     </Group>
   );

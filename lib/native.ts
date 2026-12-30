@@ -138,6 +138,7 @@ type MimoMediaPlugin = {
   takeResume(): Promise<{ resume: boolean }>;
   output(): Promise<{ name: string }>;
   openOutput(): Promise<void>;
+  logs(): Promise<{ lines: string[] }>;
   addListener(event: "action", fn: (a: MediaAction) => void): Promise<PluginListenerHandle>;
   addListener(event: "output", fn: (o: { name: string }) => void): Promise<PluginListenerHandle>;
 };
@@ -290,6 +291,8 @@ export async function setStatusBarHidden(hidden: boolean) {
 /** Android: bytes used by the streaming cache and by songs kept inside the app (downloads + Your Music copies). */
 export const storageUse = () => (isNative() ? MimoMedia.storage().catch(() => null) : Promise.resolve(null));
 export const clearAudioCache = () => (isNative() ? MimoMedia.clearCache().catch(() => {}) : Promise.resolve());
+export const playbackLogs = (): Promise<string[]> =>
+  isNative() ? MimoMedia.logs().then((r) => r.lines ?? [], () => []) : Promise.resolve([]);
 
 /** Share a PNG (data: URL): the Android share sheet in the app; the browser's share or a download on the web. */
 /** Backing out of a share sheet rejects with "Share canceled": a choice, not an error. Anything else still throws. */
