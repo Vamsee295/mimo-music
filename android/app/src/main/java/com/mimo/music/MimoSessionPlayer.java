@@ -1,11 +1,14 @@
 package com.mimo.music;
 
 import androidx.annotation.NonNull;
+import androidx.media3.common.C;
 import androidx.media3.common.ForwardingPlayer;
 import androidx.media3.common.MediaItem;
 import androidx.media3.common.MediaMetadata;
 import androidx.media3.common.Player;
+import androidx.media3.common.Timeline;
 import androidx.media3.common.util.UnstableApi;
+import androidx.media3.exoplayer.source.SinglePeriodTimeline;
 import java.util.concurrent.CopyOnWriteArraySet;
 
 /**
@@ -165,13 +168,43 @@ public class MimoSessionPlayer extends ForwardingPlayer {
         return new MediaItem.Builder().setMediaId("mimo-fallback").setMediaMetadata(meta).build();
     }
 
+    @Override
+    @NonNull
+    public Timeline getCurrentTimeline() {
+        if (isExoActive() || !MimoMediaPlugin.hasMetadata()) return super.getCurrentTimeline();
+        MediaItem item = getCurrentMediaItem();
+        if (item == null) return Timeline.EMPTY;
+        return new SinglePeriodTimeline(
+            MimoMediaPlugin.fallbackDurationMs(),
+            true,
+            false,
+            false,
+            null,
+            item
+        );
+    }
+
+    @Override
+    public int getCurrentMediaItemIndex() {
+        if (isExoActive() || !MimoMediaPlugin.hasMetadata()) return super.getCurrentMediaItemIndex();
+        return 0;
+    }
+
+    @Override
+    public int getMediaItemCount() {
+        if (isExoActive() || !MimoMediaPlugin.hasMetadata()) return super.getMediaItemCount();
+        return 1;
+    }
+
     /** Notify Media3 MediaSession listeners when metadata or fallback WebView state changes. */
     void notifySessionChanged() {
         MediaMetadata meta = MimoMediaPlugin.currentMediaMetadata();
+        Timeline timeline = getCurrentTimeline();
         int state = getPlaybackState();
         boolean pwr = getPlayWhenReady();
         boolean playingNow = isPlaying();
         for (Listener l : listeners) {
+            l.onTimelineChanged(timeline, TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED);
             l.onMediaMetadataChanged(meta);
             l.onPlaybackStateChanged(state);
             l.onPlayWhenReadyChanged(pwr, PLAY_WHEN_READY_CHANGE_REASON_USER_REQUEST);

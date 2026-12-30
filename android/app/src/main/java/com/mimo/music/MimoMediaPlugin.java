@@ -66,6 +66,7 @@ public class MimoMediaPlugin extends Plugin {
     static final String CUSTOM_LIKE = "mimo.like"; // lock-screen / system media controls ♥
 
     private static MimoMediaPlugin instance;
+    private com.google.common.util.concurrent.ListenableFuture<androidx.media3.session.MediaController> controllerFuture;
     private static final java.util.ArrayDeque<String> trace = new java.util.ArrayDeque<>(150);
 
     static synchronized void logTrace(String msg) {
@@ -124,6 +125,15 @@ public class MimoMediaPlugin extends Plugin {
             ctx.getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
         logTrace("MimoMediaPlugin loaded");
+        connectService();
+    }
+
+    private void connectService() {
+        if (controllerFuture != null) return;
+        Context ctx = getContext().getApplicationContext();
+        androidx.media3.session.SessionToken token = new androidx.media3.session.SessionToken(
+            ctx, new android.content.ComponentName(ctx, MimoPlaybackService.class));
+        controllerFuture = new androidx.media3.session.MediaController.Builder(ctx, token).buildAsync();
     }
 
     // Where the sound comes out, for the output button in Now Playing.
@@ -448,18 +458,12 @@ public class MimoMediaPlugin extends Plugin {
     }
 
     private void show() {
-        Context ctx = getContext();
         shown = true;
         if (!MimoPlaybackService.running) {
-            try {
-                ContextCompat.startForegroundService(ctx, new Intent(ctx, MimoPlaybackService.class));
-                askBatteryExemption();
-            } catch (RuntimeException notAllowed) {
-                logTrace("startForegroundService refused: " + notAllowed.getClass().getSimpleName());
-            }
-        } else {
-            MimoPlaybackService.refreshSession(liked);
+            connectService();
+            askBatteryExemption();
         }
+        MimoPlaybackService.refreshSession(liked);
     }
 
     /**
@@ -1536,6 +1540,10 @@ public class MimoMediaPlugin extends Plugin {
         // closing: keep the playback service, or Mimo loses its protection exactly when memory is tight, and the new
         // page would have to restart the service from the background, which Android refuses.
         boolean rebuilding = MainActivity.rebuilding || (getActivity() != null && getActivity().isChangingConfigurations());
+        if (controllerFuture != null) {
+            androidx.media3.session.MediaController.releaseFuture(controllerFuture);
+            controllerFuture = null;
+        }
         if (!rebuilding && MimoPlaybackService.running) getContext().stopService(new Intent(getContext(), MimoPlaybackService.class));
         io.shutdownNow();
         dl.shutdownNow();
