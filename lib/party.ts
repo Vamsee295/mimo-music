@@ -125,6 +125,9 @@ const videos = new Map<string, string>(); // guest: track id → the host's vide
 let timers: ReturnType<typeof setTimeout>[] = [];
 let unsub: (() => void) | null = null;
 let lastSeek = 0;
+let lastHostTrackId = "";
+let lastHostPos = -1;
+let lastHostPosAt = 0;
 let stateSeq = 0; // host: monotonic sequence counter
 let lastHostSeq = -1; // guest: highest seq seen so far
 let alignedSeq = -1; // guest: last seq we snapped to cleanly
@@ -621,6 +624,14 @@ function correct() {
 
   const want = expectedPos(s, Date.now(), offset);
   if (s.track.duration > 0 && want >= s.track.duration - 1) return; // song ending: host's next state moves together
+  // If host is stuck at 0:00 across heartbeats while marked playing, don't repeatedly seek guest back to 0:00
+  if (s.track.id !== lastHostTrackId || Math.abs(s.pos - lastHostPos) > 0.25) {
+    lastHostTrackId = s.track.id;
+    lastHostPos = s.pos;
+    lastHostPosAt = Date.now();
+  } else if (s.pos < 0.5 && Date.now() - lastHostPosAt > 2000) {
+    return;
+  }
   const have = player.pos();
   const diff = Math.abs(have - want);
 

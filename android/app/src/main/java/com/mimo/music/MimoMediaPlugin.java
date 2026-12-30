@@ -540,9 +540,34 @@ public class MimoMediaPlugin extends Plugin {
             }
 
             @Override
+            public void onPositionDiscontinuity(Player.PositionInfo oldPosition, Player.PositionInfo newPosition, int reason) {
+                if (reason != Player.DISCONTINUITY_REASON_AUTO_TRANSITION || !repeatOne) return;
+                MediaItem cur = exo.getCurrentMediaItem();
+                if (cur != null && durationMs > 15_000 && oldPosition.positionMs < 5_000) {
+                    android.util.Log.w("MimoMedia", "Premature Repeat-One loop at " + oldPosition.positionMs + "ms (duration=" + durationMs + "ms), evicting cache for " + cur.mediaId);
+                    if (cache != null) {
+                        try { cache.removeResource(cur.mediaId); } catch (Exception ignored) {}
+                    }
+                    exo.setPlayWhenReady(false);
+                    emit("error", -1);
+                }
+            }
+
+            @Override
             public void onPlaybackStateChanged(int state) {
-                if (state == Player.STATE_ENDED) emit("ended", -1);
-                else if (state == Player.STATE_READY) {
+                if (state == Player.STATE_ENDED) {
+                    MediaItem cur = exo.getCurrentMediaItem();
+                    long pos = Math.max(0, exo.getCurrentPosition());
+                    if (cur != null && durationMs > 15_000 && pos < 5_000) {
+                        android.util.Log.w("MimoMedia", "Premature STATE_ENDED at " + pos + "ms (duration=" + durationMs + "ms), evicting cache for " + cur.mediaId);
+                        if (cache != null) {
+                            try { cache.removeResource(cur.mediaId); } catch (Exception ignored) {}
+                        }
+                        emit("error", -1);
+                        return;
+                    }
+                    emit("ended", -1);
+                } else if (state == Player.STATE_READY) {
                     long d = exo.getDuration();
                     if (d != C.TIME_UNSET && d > 0) durationMs = d;
                     positionMs = Math.max(0, exo.getCurrentPosition());
